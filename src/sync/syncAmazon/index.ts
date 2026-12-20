@@ -15,21 +15,21 @@ export default class SyncAmazon {
     }
 
     syncCancellation.start('amazon');
-    ee.emit('syncSessionStart', 'amazon');
-
-    const success = await this.login();
-
-    if (syncCancellation.isCancelled) {
-      syncCancellation.complete();
-      return;
-    }
-
-    if (!success) {
-      syncCancellation.reset();
-      return;
-    }
 
     try {
+      ee.emit('syncSessionStart', 'amazon');
+
+      const success = await this.login();
+
+      if (syncCancellation.isCancelled) {
+        syncCancellation.complete();
+        return;
+      }
+
+      if (!success) {
+        return;
+      }
+
       ee.emit('fetchingBooks');
 
       const remoteBooks = await scrapeBooks();
@@ -51,13 +51,16 @@ export default class SyncAmazon {
       if (syncCancellation.isCancelled) {
         syncCancellation.complete();
       } else {
-        syncCancellation.reset();
         ee.emit('syncSessionSuccess');
       }
     } catch (error) {
-      syncCancellation.reset();
       console.error('Error while trying fetch books and to sync', error);
       ee.emit('syncSessionFailure', String(error));
+    } finally {
+      // Whatever path we exit by (login aborted, cancelled, thrown), never leave the sync locked.
+      if (syncCancellation.isActive) {
+        syncCancellation.reset();
+      }
     }
   }
 

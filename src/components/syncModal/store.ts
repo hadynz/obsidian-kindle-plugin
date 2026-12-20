@@ -120,6 +120,10 @@ const createSyncModalStore = () => {
 
   ee.on('loginComplete', (success: boolean) => {
     addRootLog(success ? 'Login successful' : 'Login cancelled');
+    if (!success) {
+      // Otherwise status stays at 'sync:login' and the ribbon/status bar keep showing "Connecting…".
+      syncing('idle');
+    }
   });
 
   ee.on('fetchingBooks', () => {

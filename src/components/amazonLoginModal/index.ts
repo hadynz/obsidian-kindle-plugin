@@ -7,11 +7,18 @@ import { settingsStore } from '~/store';
 
 const { BrowserWindow: RemoteBrowserWindow } = remote;
 
+// Long enough for 2FA / CAPTCHA, short enough that an abandoned window doesn't block sync forever.
+const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+
 export default class AmazonLoginModal {
+  // Only one login window may exist; a stale one would otherwise keep its own promise pending.
+  private static activeModal: BrowserWindow | null = null;
+
   private modal: BrowserWindow;
   private waitForSignIn: Promise<boolean>;
   private resolvePromise!: (success: boolean) => void;
   private region: AmazonAccount;
+  private timeoutId: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.region = currentAmazonRegion();
@@ -19,6 +26,11 @@ export default class AmazonLoginModal {
     this.waitForSignIn = new Promise(
       (resolve: (success: boolean) => void) => (this.resolvePromise = resolve)
     );
+
+    const previous = AmazonLoginModal.activeModal;
+    if (previous && !previous.isDestroyed()) {
+      previous.destroy();
+    }
 
     this.modal = new RemoteBrowserWindow({
       parent: remote.getCurrentWindow(),
@@ -48,11 +60,13 @@ export default class AmazonLoginModal {
     });
 
     this.modal.on('closed', () => {
-      ee.off('syncCancelRequested', this.handleCancelDuringLogin);
+      this.cleanup();
       this.resolvePromise(false);
     });
 
     ee.on('syncCancelRequested', this.handleCancelDuringLogin);
+
+    AmazonLoginModal.activeModal = this.modal;
   }
 
   private handleCancelDuringLogin = (): void => {
@@ -61,13 +75,29 @@ export default class AmazonLoginModal {
     }
   };
 
-  async doLogin(): Promise<boolean> {
-    try {
-      await this.modal.loadURL(this.region.notebookUrl);
-    } catch (error) {
-      // Swallow error. `loadUrl` is interrupted on successful
-      // login as we immediately redirect if user is logged in
+  private cleanup(): void {
+    ee.off('syncCancelRequested', this.handleCancelDuringLogin);
+    if (this.timeoutId !== null) {
+      clearTimeout(this.timeoutId);
+      this.timeoutId = null;
     }
+    if (AmazonLoginModal.activeModal === this.modal) {
+      AmazonLoginModal.activeModal = null;
+    }
+  }
+
+  async doLogin(): Promise<boolean> {
+    this.timeoutId = setTimeout(() => {
+      console.warn('Kindle: Amazon login timed out');
+      this.resolvePromise(false);
+      if (!this.modal.isDestroyed()) {
+        this.modal.destroy();
+      }
+    }, LOGIN_TIMEOUT_MS);
+
+    // Not awaited: sign-in completion is driven by window events, and `loadURL` is interrupted
+    // (rejects) on successful login as we immediately redirect if user is logged in.
+    this.modal.loadURL(this.region.notebookUrl).catch(() => undefined);
 
     return this.waitForSignIn;
   }
