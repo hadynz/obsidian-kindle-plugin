@@ -10,6 +10,11 @@ import { hash } from '~/utils';
 
 import { loadRemoteDom } from './loadRemoteDom';
 
+const parseEnglishDate = (kindleDate: string): Date => {
+  const amazonDateString = kindleDate.substr(kindleDate.indexOf(' ') + 1);
+  return moment(amazonDateString, 'MMM DD, YYYY').toDate();
+};
+
 /**
  * Amazon dates in the Kindle notebook looks like "Sunday October 24, 2021"
  * This method will parse this string and return a valid Date object
@@ -17,15 +22,18 @@ import { loadRemoteDom } from './loadRemoteDom';
 export const parseToDateString = (kindleDate: string, region: AmazonAccountRegion): Date => {
   switch (region) {
     case 'japan': {
-      const amazonDateString = kindleDate.substring(0, kindleDate.indexOf(' '));
-      return moment(amazonDateString, 'YYYY MM DD', 'ja').toDate();
+      // The date follows the display language of the account, not the region:
+      // "2021年11月15日 月曜日" or "Monday, November 15, 2021"
+      const japaneseDate = /\d{4}年\d{1,2}月\d{1,2}日/.exec(kindleDate);
+      return japaneseDate
+        ? moment(japaneseDate[0], 'YYYY MM DD', 'ja').toDate()
+        : parseEnglishDate(kindleDate);
     }
     case 'france': {
       return moment(kindleDate, 'MMMM D, YYYY', 'fr').toDate();
     }
     default: {
-      const amazonDateString = kindleDate.substr(kindleDate.indexOf(' ') + 1);
-      return moment(amazonDateString, 'MMM DD, YYYY').toDate();
+      return parseEnglishDate(kindleDate);
     }
   }
 };
