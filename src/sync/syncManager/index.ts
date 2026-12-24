@@ -1,5 +1,6 @@
 import { get } from 'svelte/store';
 
+import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
@@ -9,7 +10,7 @@ import { settingsStore } from '~/store';
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
 
-import { diffBooks } from './diffBooks';
+import { planSync } from './diffBooks';
 
 export default class SyncManager {
   constructor(private fileManager: FileManager) {
@@ -17,35 +18,40 @@ export default class SyncManager {
   }
 
   public filterBooksToSync(remoteBooks: Book[]): Book[] {
-    const lastSyncDate = get(settingsStore).lastSyncDate;
     const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
     const vaultBooks = this.fileManager.getKindleFiles();
 
-    const booksToSync = diffBooks(
-      remoteBooks,
-      vaultBooks.map((v) => v.book),
-      lastSyncDate
-    );
-
-    if (ignoredBooks.length === 0) {
-      return booksToSync;
-    }
-
+    // Ignored books are never stamped as checked, so they have to be dropped before planning or
+    // they would permanently use up the routine recheck allowance.
     const ignoredLower = ignoredBooks.map((t) => t.toLowerCase().trim()).filter((t) => t !== '');
-    return booksToSync.filter((book) => {
+    const candidates = remoteBooks.filter((book) => {
       const titleLower = book.title.toLowerCase().trim();
       return !ignoredLower.some((pattern) => titleLower.includes(pattern));
     });
+
+    const { books, deferredCount } = planSync(
+      candidates,
+      vaultBooks.map((v) => v.book)
+    );
+
+    if (deferredCount > 0) {
+      ee.emit(
+        'syncLog',
+        `${deferredCount} more book(s) due a routine recheck, left for later syncs`
+      );
+    }
+
+    return books;
   }
 
   public async syncBook(book: Book, highlights: Highlight[]): Promise<void> {
-    if (highlights.length === 0) {
-      return; // No highlights for book. Skip sync
-    }
-
     const file = this.fileManager.getKindleFile(book);
 
     if (file == null) {
+      // Still create a file even with zero highlights - a book with no note has no lastChecked
+      // to compare against, so it looks "new" again on every single sync, forever, exactly like
+      // the bugs fixed elsewhere in this codebase. Recording that we checked it (even if there's
+      // nothing to show yet) is what lets it drop out of the diff once confirmed empty.
       await this.createBook(book, highlights);
     } else {
       await this.resyncBook(file, book, highlights);
@@ -61,9 +67,9 @@ export default class SyncManager {
 
     const diffs = diffManager.diff(remoteHighlights);
 
-    if (diffs.length > 0) {
-      await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs);
-    }
+    // Always write, even with zero diffs - this is what stamps lastChecked with today's date, so
+    // a book we just confirmed is unchanged doesn't look perpetually stale to diffBooks
+    await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs);
 
     return diffs;
   }

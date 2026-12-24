@@ -5,6 +5,7 @@ import { ee } from '~/eventEmitter';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
 
+import { assertNotebookPage } from './checkAmazonPage';
 import { loadRemoteDom } from './loadRemoteDom';
 
 type NextPageState = {
@@ -52,7 +53,10 @@ const parseHighlights = ($: Root): Highlight[] => {
 };
 
 const loadAndScrapeHighlights = async (book: Book, url: string) => {
-  const { dom } = await loadRemoteDom(url, 0, { log: false });
+  const page = await loadRemoteDom(url, 0, { log: false });
+  assertNotebookPage(page, currentAmazonRegion().notebookUrl);
+
+  const { dom } = page;
   const nextPageState = parseNextPageState(dom);
 
   return {
