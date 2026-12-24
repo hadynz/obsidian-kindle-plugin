@@ -8,6 +8,7 @@ import type { AmazonAccountRegion, Book } from '~/models';
 import { settingsStore } from '~/store';
 import { hash } from '~/utils';
 
+import { assertNotebookPage } from './checkAmazonPage';
 import { loadRemoteDom } from './loadRemoteDom';
 
 /**
@@ -72,7 +73,7 @@ const NotebookBookSelector = '.kp-notebook-library-each-book';
 const scrapeBooks = async (): Promise<Book[]> => {
   const region = currentAmazonRegion();
   ee.emit('syncLog', `Loading Kindle notebook from ${region.hostname}…`);
-  const { dom } = await loadRemoteDom(region.notebookUrl, 0, {
+  const page = await loadRemoteDom(region.notebookUrl, 0, {
     scrollToLoadAll: {
       itemSelector: NotebookBookSelector,
       // Large libraries (hundreds+ of books) need more, and slower-loading, scrolls than the
@@ -82,7 +83,9 @@ const scrapeBooks = async (): Promise<Book[]> => {
       stableIterations: 3,
     },
   });
-  const books = parseBooks(dom);
+  assertNotebookPage(page, region.notebookUrl);
+
+  const books = parseBooks(page.dom);
 
   ee.emit('syncLog', `Found ${books.length} book(s) in Kindle notebook`);
 

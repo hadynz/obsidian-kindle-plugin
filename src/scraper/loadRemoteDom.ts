@@ -11,6 +11,7 @@ const { BrowserWindow: RemoteBrowserWindow } = remote;
 type DomResult = {
   dom: Root;
   didNavigateUrl: string;
+  httpStatus: number | null;
 };
 
 type LoadRemoteDomOptions = {
@@ -57,6 +58,7 @@ export const loadRemoteDom = async (
 
   return new Promise<DomResult>((resolveWrapper, rejectWrapper) => {
     let didNavigateUrl: string = null;
+    let httpStatus: number | null = null;
     let settled = false;
     let lastLoggedCount: number | undefined;
 
@@ -91,8 +93,10 @@ export const loadRemoteDom = async (
       });
     });
 
-    window.webContents.on('did-navigate', (_event, url) => {
+    window.webContents.on('did-navigate', (_event, url, httpResponseCode: number) => {
       didNavigateUrl = url;
+      // -1 for navigations that aren't HTTP
+      httpStatus = httpResponseCode > 0 ? httpResponseCode : null;
 
       if (url !== targetUrl) {
         if (shouldLog) {
@@ -177,6 +181,7 @@ export const loadRemoteDom = async (
             resolveWrapper({
               dom: $,
               didNavigateUrl: didNavigateUrl,
+              httpStatus,
             });
           });
         })

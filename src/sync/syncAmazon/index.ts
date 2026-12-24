@@ -2,6 +2,7 @@ import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, KindleFile } from '~/models';
 import { scrapeBooks, scrapeHighlightsForBook } from '~/scraper';
+import type { UnexpectedAmazonPageError } from '~/scraper/checkAmazonPage';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
 
@@ -57,7 +58,7 @@ export default class SyncAmazon {
     } catch (error) {
       syncCancellation.reset();
       console.error('Error while trying fetch books and to sync', error);
-      ee.emit('syncSessionFailure', String(error));
+      ee.emit('syncSessionFailure', error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -114,6 +115,13 @@ export default class SyncAmazon {
           book,
           () => syncCancellation.isCancelled
         );
+
+        // Cancelling stops the scrape part-way through, so these highlights may be incomplete.
+        // Saving them would stamp the book as checked and hide whatever was missed.
+        if (syncCancellation.isCancelled) {
+          break;
+        }
+
         await this.syncManager.syncBook(book, highlights);
 
         syncCancellation.incrementSynced();
@@ -125,6 +133,10 @@ export default class SyncAmazon {
       } catch (error) {
         console.error('Error syncing book', book, error);
         ee.emit('syncBookFailure', book, String(error));
+
+        if ((error as UnexpectedAmazonPageError)?.isUnexpectedAmazonPage) {
+          throw error;
+        }
       }
     }
   }
