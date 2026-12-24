@@ -1,9 +1,10 @@
 import faker from 'faker';
+import _ from 'lodash';
 import moment from 'moment';
 
 import type { Book } from '~/models';
 
-import { diffBooks } from './diffBooks';
+import { diffBooks, MAX_ROUTINE_RECHECKS, planSync } from './diffBooks';
 
 const book = (id: string, lastAnnotatedDate?: Date, lastChecked?: Date): Book => {
   return {
@@ -86,5 +87,32 @@ describe('diffBooks', () => {
 
     const actualBooks = diffBooks(remoteBooks, vaultBooks);
     expect(actualBooks).toHaveLength(0);
+  });
+});
+
+describe('planSync', () => {
+  const daysAgo = (days: number): Date => moment().subtract(days, 'days').toDate();
+
+  const overdue = _.range(MAX_ROUTINE_RECHECKS + 10).map((i) => {
+    const checked = daysAgo(100 + i);
+    return book(`old-${i}`, checked, checked);
+  });
+
+  it('Limits routine rechecks, longest-unchecked first, and reports the rest', () => {
+    const { books, deferredCount } = planSync(overdue, overdue);
+
+    expect(books).toHaveLength(MAX_ROUTINE_RECHECKS);
+    expect(deferredCount).toBe(10);
+    expect(books[0].id).toBe(`old-${overdue.length - 1}`);
+    expect(books.map((b) => b.id)).not.toContain('old-0');
+  });
+
+  it('Never limits new books or books with new activity', () => {
+    const active = _.range(60).map((i) => book(`active-${i}`, new Date(), daysAgo(5)));
+    const fresh = _.range(60).map((i) => book(`new-${i}`, new Date()));
+
+    const { books } = planSync([...overdue, ...active, ...fresh], [...overdue, ...active]);
+
+    expect(books).toHaveLength(120 + MAX_ROUTINE_RECHECKS);
   });
 });

@@ -1,5 +1,6 @@
 import { get } from 'svelte/store';
 
+import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
@@ -9,7 +10,7 @@ import { settingsStore } from '~/store';
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
 
-import { diffBooks } from './diffBooks';
+import { planSync } from './diffBooks';
 
 export default class SyncManager {
   constructor(private fileManager: FileManager) {
@@ -20,20 +21,27 @@ export default class SyncManager {
     const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
     const vaultBooks = this.fileManager.getKindleFiles();
 
-    const booksToSync = diffBooks(
-      remoteBooks,
-      vaultBooks.map((v) => v.book)
-    );
-
-    if (ignoredBooks.length === 0) {
-      return booksToSync;
-    }
-
+    // Ignored books are never stamped as checked, so they have to be dropped before planning or
+    // they would permanently use up the routine recheck allowance.
     const ignoredLower = ignoredBooks.map((t) => t.toLowerCase().trim()).filter((t) => t !== '');
-    return booksToSync.filter((book) => {
+    const candidates = remoteBooks.filter((book) => {
       const titleLower = book.title.toLowerCase().trim();
       return !ignoredLower.some((pattern) => titleLower.includes(pattern));
     });
+
+    const { books, deferredCount } = planSync(
+      candidates,
+      vaultBooks.map((v) => v.book)
+    );
+
+    if (deferredCount > 0) {
+      ee.emit(
+        'syncLog',
+        `${deferredCount} more book(s) due a routine recheck, left for later syncs`
+      );
+    }
+
+    return books;
   }
 
   public async syncBook(book: Book, highlights: Highlight[]): Promise<void> {

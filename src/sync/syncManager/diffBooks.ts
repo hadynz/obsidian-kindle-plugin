@@ -8,9 +8,9 @@ import type { Book } from '~/models';
 // another on the same day, synced from a device that behaves differently, etc).
 const REFRESH_INTERVAL_DAYS = 90;
 
-const isEqual = (book1: Book, book2: Book): boolean => {
-  return book1.id === book2.id;
-};
+// Books synced together also fall due together, so without a limit a whole library checked on one
+// day would all be rechecked in a single sync 90 days later.
+export const MAX_ROUTINE_RECHECKS = 50;
 
 // Amazon's "last annotated date" is really a "last accessed" date - it updates whenever the
 // book's notebook page is viewed, including by our own scrape. Comparing it against the date we
@@ -19,24 +19,51 @@ const isEqual = (book1: Book, book2: Book): boolean => {
 // which poisons it again. Comparing against our own `lastChecked` bookkeeping instead breaks the
 // loop, since both values land on "today" at the moment we check, and only genuine outside
 // activity after that point will move Amazon's date past it again.
-const needsRecheck = (remote: Book, vault: Book): boolean => {
+const hasNewActivity = (remote: Book, vault: Book): boolean => {
   if (vault.lastChecked == null) {
     return true;
   }
 
-  if (remote.lastAnnotatedDate != null && moment(remote.lastAnnotatedDate).isAfter(vault.lastChecked, 'day')) {
-    return true;
-  }
-
-  return moment().diff(vault.lastChecked, 'days') > REFRESH_INTERVAL_DAYS;
-};
-
-export const diffBooks = (remoteBooks: Book[], vaultBooks: Book[]): Book[] => {
-  const newBooks = remoteBooks.filter((remote) => !vaultBooks.some((v) => isEqual(v, remote)));
-
-  const booksNeedingRecheck = remoteBooks.filter((remote) =>
-    vaultBooks.some((v) => isEqual(v, remote) && needsRecheck(remote, v))
+  return (
+    remote.lastAnnotatedDate != null &&
+    moment(remote.lastAnnotatedDate).isAfter(vault.lastChecked, 'day')
   );
-
-  return _.uniqBy([...newBooks, ...booksNeedingRecheck], (book) => book.id);
 };
+
+const isOverdue = (vault: Book): boolean =>
+  vault.lastChecked != null &&
+  moment().diff(vault.lastChecked, 'days') > REFRESH_INTERVAL_DAYS;
+
+type SyncPlan = {
+  books: Book[];
+  /** Overdue books left for a later sync because of MAX_ROUTINE_RECHECKS */
+  deferredCount: number;
+};
+
+/**
+ * New books and books with new activity are always synced. Books that are only due a routine
+ * recheck are limited to MAX_ROUTINE_RECHECKS per sync, longest-unchecked first.
+ */
+export const planSync = (remoteBooks: Book[], vaultBooks: Book[]): SyncPlan => {
+  const vaultById = _.groupBy(vaultBooks, (book) => book.id);
+  const unique = _.uniqBy(remoteBooks, (book) => book.id);
+
+  const [priority, rest] = _.partition(unique, (remote) => {
+    const matches = vaultById[remote.id];
+    return matches == null || matches.some((vault) => hasNewActivity(remote, vault));
+  });
+
+  const overdue = rest.filter((remote) => vaultById[remote.id].some(isOverdue));
+  const oldestFirst = _.sortBy(overdue, (remote) =>
+    Math.min(...vaultById[remote.id].map((vault) => vault.lastChecked.getTime()))
+  );
+  const rechecks = oldestFirst.slice(0, MAX_ROUTINE_RECHECKS);
+
+  return {
+    books: [...priority, ...rechecks],
+    deferredCount: overdue.length - rechecks.length,
+  };
+};
+
+export const diffBooks = (remoteBooks: Book[], vaultBooks: Book[]): Book[] =>
+  planSync(remoteBooks, vaultBooks).books;
