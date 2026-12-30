@@ -54,7 +54,7 @@ export default class SyncModal extends Modal {
 
     this.unsubscribe = store.subscribe((state) => {
       this.titleEl.innerText =
-        state.status === 'sync:complete' && state.erroredJobs.length
+        state.status === 'sync:complete' && (state.erroredJobs.length || state.importWarning)
           ? 'Sync finished with errors'
           : SyncModalTitle[state.status];
     });

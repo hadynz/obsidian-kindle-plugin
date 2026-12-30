@@ -1,6 +1,8 @@
 import faker from 'faker';
 
 import type { BookHighlight } from '~/models';
+import bookTemplate from '~/rendering/templates/bookTemplate.njk';
+import defaultHighlightTemplate from '~/rendering/templates/defaultHighlightTemplate.njk';
 
 import FileRenderer from './fileRenderer';
 
@@ -13,6 +15,26 @@ describe('FileRenderer', () => {
   });
 
   describe('render', () => {
+    it('renders the book and separate highlight links to their respective locations', () => {
+      const bookHighlight: BookHighlight = {
+        book: { id: '1', title: 'Book', author: 'Author', asin: 'A1234' },
+        highlights: [
+          { id: 'H1', text: 'First highlight', location: '100' },
+          { id: 'H2', text: 'Second highlight', location: '200' },
+          { id: 'H3', text: 'Third highlight', location: '300-305' },
+        ],
+      };
+      const renderer = new FileRenderer(bookTemplate, defaultHighlightTemplate);
+      const content = renderer.render(bookHighlight);
+
+      expect(content).toContain('[Kindle link](kindle://book?action=open&asin=A1234)');
+      expect(content).toContain('[100](kindle://book?action=open&asin=A1234&location=100)');
+      expect(content).toContain('[200](kindle://book?action=open&asin=A1234&location=200)');
+      expect(content).toContain(
+        '[300-305](kindle://book?action=open&asin=A1234&location=300)'
+      );
+    });
+
     describe('file template variables', () => {
       const bookHighlight: BookHighlight = {
         book: {

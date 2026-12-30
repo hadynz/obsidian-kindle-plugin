@@ -75,6 +75,12 @@ method of syncing by uploading your `My Clippings.txt` file instead.
 For several reasons (see [here][5] and [here][6]) the Kindle platform can sometimes limit the amount
 of highlighted text that can be exported from a particular book. This limit varies from book to book and depends on whether the book was purchased from Amazon or has DRM protection. There is currently no known alternative to work around this.
 
+### Kindle App Links
+
+Some versions of the Kindle desktop app have been reported to ignore links to a new location
+while the book is already open (see [issue #330](https://github.com/hadynz/obsidian-kindle-plugin/issues/330)).
+If this happens, close the Kindle app and then open the next highlight link.
+
 ## Say Thanks
 
 If you like this plugin and would like to buy me a coffee, you can!

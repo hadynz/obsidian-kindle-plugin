@@ -23,6 +23,7 @@ export type DiffResult = {
 
 export class DiffManager {
   private fileBuffer: StringBuffer;
+  private renderedHighlights: RenderedHighlight[];
 
   public static async create(
     fileManager: FileManager,
@@ -38,11 +39,11 @@ export class DiffManager {
   private async load(): Promise<void> {
     const fileContents = await this.fileManager.readFile(this.kindleFile);
     this.fileBuffer = sb(fileContents);
+    this.renderedHighlights = this.parseRenderedHighlights();
   }
 
-  public diff(remoteHighlights: Highlight[]): DiffResult[] {
-    const renderedHighlights = this.parseRenderedHighlights();
-    return diffLists(remoteHighlights, renderedHighlights);
+  public diff(remoteHighlights: Highlight[], byLocation = false): DiffResult[] {
+    return diffLists(remoteHighlights, this.renderedHighlights, byLocation);
   }
 
   private parseRenderedHighlights(): RenderedHighlight[] {
@@ -53,11 +54,13 @@ export class DiffManager {
       .match(endsWithRegex)
       .filter((lem) => lem.match != null)
       .map((lem) => {
-        const location = /[?&]location=(\d+)|location:\s*\[([\d–—-]+)\]/i.exec(lem.content);
+        const location = /[?&]location=(\d+)|location:\s*\[?([\d–—-]+)/i.exec(lem.content);
         return {
           line: lem.line,
           highlightId: lem.match[1],
-          location: startLocation(location?.[1] ?? location?.[2]),
+          location:
+            /-l(\d+)-[a-f0-9]{20}(?:-\d+)?$/.exec(lem.match[1])?.[1] ??
+            startLocation(location?.[1] ?? location?.[2]),
           content: lem.content,
         };
       });
@@ -75,7 +78,8 @@ export class DiffManager {
       .map((d) => ({
         line: d.nextRenderedHighlight?.line,
         content: highlightRenderer.render(d.remoteHighlight, this.kindleFile.book),
-      }));
+      }))
+      .sort((a, b) => a.line - b.line);
 
     const appendList = diffs
       .filter((d) => d.nextRenderedHighlight == null)
@@ -90,7 +94,7 @@ export class DiffManager {
       this.kindleFile,
       remoteBook,
       modifiedFileContents,
-      remoteHighlights.length
+      Math.max(remoteHighlights.length, this.renderedHighlights.length + diffs.length)
     );
   }
 }
