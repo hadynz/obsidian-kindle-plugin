@@ -13,26 +13,22 @@
 - **Pre-commit hooks**: lint-staged runs on staged files. Will reject commits with lint errors. Never bypass with `--no-verify`.
 - **Node version**: 20.x in CI; 24.x also works locally. Older Node versions (15, 19) break with modern deps.
 
-## Versioning
-
-Three files must be updated together for any version bump:
-
-1. `package.json` — `version` field
-2. `manifest.json` — `version` field
-3. `versions.json` — add entry mapping version → minAppVersion
-
-`manifest.json` also contains `minAppVersion` (currently `0.10.2` — should be updated in a future session).
-
 ## Release Process
 
-1. Ensure lint/test/build all pass locally
-2. Bump version in all three files (see above)
-3. Commit, push to master
-4. `git tag <version> && git push origin <version>`
-5. Create GitHub release: `gh release create <version> --title "..." --notes "..."`
-6. Release workflow (`.github/workflows/releases.yml`) triggers on `release: [published]`
-7. Workflow builds and uploads: `main.js`, `manifest.json`, `styles.css`, `obsidian-kindle-plugin.zip`
-8. Obsidian's community plugin registry picks up the new release automatically
+**Merging a new version to master releases it to users.** Nothing else does.
+
+1. On a branch, run `node scripts/release.mjs bump <version>`. It sets the version in `package.json`, `manifest.json` and `versions.json`, and starts a section in `CHANGELOG.md`.
+2. Write that section for users: what they will notice, with thanks to contributors. It becomes the release notes.
+3. Open a PR. CI fails if the version files disagree or the notes are missing.
+4. Try the build in Obsidian, then merge.
+5. The release workflow (`.github/workflows/releases.yml`) lints, tests and builds. It then creates the tag and publishes the release with `main.js`, `manifest.json`, `styles.css` and the zip.
+6. Obsidian offers the new version to users.
+
+If the workflow fails, nothing is published. Obsidian reads the version from master, so fix it soon: for a temporary problem, re-run the failed job; otherwise merge a fix, and the workflow tries again.
+
+Don't create releases by hand: the workflow skips a version that already has one, so its files would be missing.
+
+`manifest.json` also contains `minAppVersion` (currently `0.10.2` — should be updated in a future session).
 
 ## Local Testing in Obsidian
 
@@ -64,9 +60,8 @@ cp /tmp/kindle-release/* "$PLUGIN_DIR/"
 ## CI/CD
 
 - **CI** (`.github/workflows/main.yml`): Runs on PRs to master. Lint + test only.
-- **Release** (`.github/workflows/releases.yml`): Runs on release published. Full build + asset upload.
+- **Release** (`.github/workflows/releases.yml`): Runs on pushes to master. Publishes a release if the version has none.
 - Both use Node 20, `actions/checkout@v4`, `actions/setup-node@v4`
-- Release uses `softprops/action-gh-release@v2` for asset uploads
 
 ## GitHub Auth
 
