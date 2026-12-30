@@ -68,6 +68,12 @@ export default async function (o) {
   await o.expect('Bring your highlights into Obsidian', 1);
   await selectFolder('Reading/Kindle');
   await o.expect('5 books · 25 highlights', 1);
+  await click('.modal .promo a');
+  await o.until(
+    'Re:read landing page sent to the browser',
+    () => o.sentToBrowser().includes('https://hady.geek.nz/reread/'),
+    5
+  );
   await click('.modal .promo button');
   await o.closeModals();
   await o.command('kindle-sync');
