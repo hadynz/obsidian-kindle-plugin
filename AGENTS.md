@@ -7,7 +7,7 @@ Working conventions and decisions for AI-assisted development on this repo.
 ## Project Overview
 
 - **What**: Obsidian plugin for syncing Kindle highlights/notes into an Obsidian vault
-- **Tech**: TypeScript, Rollup bundler, Obsidian Plugin API
+- **Tech**: TypeScript, Svelte, webpack, Obsidian Plugin API
 - **Stars**: 1,200+ | **Forks**: 86 | **Status**: Revived (Feb 2026 after ~3 year hiatus)
 - **Owner**: hadynz (GitHub SSH) — note: `gh` CLI may be authenticated as a different account
 
@@ -16,9 +16,24 @@ Working conventions and decisions for AI-assisted development on this repo.
 | Command         | Expected               |
 | --------------- | ---------------------- |
 | `npm run lint`  | 0 errors (warnings OK) |
-| `npm run test`  | All pass (127+ tests)  |
+| `npm run test`  | All pass (145+ tests)  |
 | `npm run build` | `dist/main.js` (~1MB)  |
-| Node version    | 20.x only              |
+| Node version    | 20.x (CI) or 24.x      |
+
+## Set Up and Check a Fresh Copy
+
+No tools are needed beyond git and Node. There is no lockfile, on purpose (`.npmrc`), so use `npm install`, not `npm ci`.
+
+```bash
+npm install     # about 2 minutes; also installs the pre-commit hook
+npm run lint    # tsc, svelte-check, eslint
+npm run test    # jest; specs sit beside the code as src/**/*.spec.ts
+npm run build   # webpack; CI does not run this on PRs, so run it yourself
+```
+
+Run all three checks before opening a PR. If `tsc` reports errors inside `node_modules`, suspect a newly released dependency, not your change.
+
+**What cannot be tested in a container or CI:** Amazon login, a live Amazon sync, and anything shown in the Obsidian UI. Cover the logic with unit tests, and list in the PR what the owner should check by hand in Obsidian. Never claim to have tested these.
 
 ## Documentation
 
@@ -32,7 +47,7 @@ Working conventions and decisions for AI-assisted development on this repo.
 ## Critical Conventions
 
 - **Version bumps** touch 3 files: `package.json`, `manifest.json`, `versions.json`
-- **Merges** use `--no-ff` (preserves PR history)
+- **Merges** use `--no-ff` (preserves PR history). Exception: Foreman, the owner's automation, squash-merges its own PRs
 - **Batch work** (3+ PRs) uses an integration branch, not direct-to-master
 - **Pre-commit hooks** run lint-staged. Never bypass with `--no-verify`
 - **`gh` CLI auth** may differ from SSH auth. Verify with `gh auth status` at session start
