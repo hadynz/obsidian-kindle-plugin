@@ -2,14 +2,14 @@ import fs from 'fs';
 
 import { parseBooks } from './parseBooks';
 
+afterEach(() => jest.restoreAllMocks());
+
+const readClippings = (content: string, onWarning?: (message: string) => void) => {
+  jest.spyOn(fs, 'readFileSync').mockReturnValueOnce(content);
+  return parseBooks('My Clippings.txt', onWarning);
+};
+
 describe('Chinese My Clippings timestamps', () => {
-  afterEach(() => jest.restoreAllMocks());
-
-  const readClippings = (content: string) => {
-    jest.spyOn(fs, 'readFileSync').mockReturnValueOnce(content);
-    return parseBooks('My Clippings.txt');
-  };
-
   it.each([
     ['2022年12月17日星期六 下午5:11:41', '2022-12-17T17:11:41.000Z'],
     ['2021年8月28日 上午1:47:38', '2021-08-28T01:47:38.000Z'],
@@ -64,4 +64,130 @@ describe('Chinese My Clippings timestamps', () => {
     });
     expect(book.highlights[1].createdDate).toEqual(new Date('2023-01-02T13:00:00.000Z'));
   });
+});
+
+describe('My Clippings records', () => {
+  const header = '- Your Highlight on page 12-13 | Location 40-45 | Added on 2024-01-01';
+
+  it('joins wrapped titles and imports a final entry without a trailing separator', () => {
+    const [book] = readClippings(
+      [
+        'Butch Cassidy and',
+        'the Sundance Kid (William Goldman)',
+        header,
+        '',
+        'Keep ========== here',
+      ].join('\r\n')
+    );
+    expect(book.book).toMatchObject({
+      title: 'Butch Cassidy and the Sundance Kid',
+      author: 'William Goldman',
+    });
+    expect(book.highlights).toHaveLength(1);
+    expect(book.highlights[0]).toMatchObject({
+      text: 'Keep ========== here',
+      page: '12',
+      location: '40',
+    });
+  });
+
+  it('keeps both sides of a malformed entry and reports its source line without its text', () => {
+    const warn = jest.fn();
+    const [book] = readClippings(
+      [
+        'Book',
+        header,
+        '',
+        'Before',
+        '==========',
+        '',
+        'Private title',
+        'Damaged header',
+        '',
+        header,
+        'Private body',
+        '==========',
+        'Book',
+        header,
+        'After',
+      ].join('\n'),
+      warn
+    );
+    expect(book.highlights.map(({ text }) => text)).toEqual(['Before', 'After']);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'Skipped 1 unreadable My Clippings entry starting at line 7.'
+    );
+  });
+
+  it('fails with the entry lines when there are no readable records', () => {
+    expect(() =>
+      readClippings('Private title\n==========\nSecond title\n- Broken metadata')
+    ).toThrow('Skipped 2 unreadable My Clippings entries starting at lines 1, 3.');
+  });
+
+  it('accepts the reported Chinese page-only bookmark and imports a following page-range highlight', () => {
+    const warn = jest.fn();
+    const [book] = readClippings(
+      [
+        '完全失踪手冊',
+        '- 您在第 4 页的书签 | 添加于 2015年3月31日星期二 下午2:25:19',
+        '==========',
+        '完全失踪手冊',
+        '- 您在第 5-6 页的标注 | 添加于 2015年3月31日星期二 下午2:25:19',
+        'Text',
+        '==========',
+      ].join('\n'),
+      warn
+    );
+    expect(warn).not.toHaveBeenCalled();
+    expect(book.highlights).toHaveLength(1);
+    expect(book.highlights[0]).toMatchObject({
+      text: 'Text',
+      page: '5',
+      createdDate: new Date('2015-03-31T14:25:19Z'),
+    });
+  });
+});
+
+it('orders new highlights numerically by location and preserves ties', () => {
+  const input = ['100', '20', '2', '20']
+    .map((location, i) =>
+      [
+        'Book',
+        '- Your Highlight on Location ' +
+          location +
+          ' | Added on Monday, January 2, 2023 1:00:00 PM',
+        '',
+        'Passage ' + String(i),
+        '==========',
+        '',
+      ].join('\n')
+    )
+    .join('');
+  const [book] = readClippings(input);
+  expect(book.highlights.map((h) => h.text)).toEqual([
+    'Passage 2',
+    'Passage 1',
+    'Passage 3',
+    'Passage 0',
+  ]);
+});
+
+it('associates an authorless location range with a note inside it', () => {
+  const [book] = readClippings(
+    [
+      'Book',
+      '- Your Highlight on Location 10 – 12 | Added on Monday, January 2, 2023 1:00:00 PM',
+      '',
+      'Excerpt',
+      '==========',
+      'Book',
+      '- Your Note on Location 11 | Added on Monday, January 2, 2023 1:01:00 PM',
+      '',
+      'Memo',
+    ].join('\n')
+  );
+  expect(book.highlights).toMatchObject([{ text: 'Excerpt', location: '10', note: 'Memo' }]);
+  expect(book.highlights[0].page).toBeUndefined();
 });

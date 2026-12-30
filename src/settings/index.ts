@@ -1,5 +1,4 @@
-import _ from 'lodash';
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, normalizePath, PluginSettingTab, Setting } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
@@ -10,13 +9,10 @@ import type { AmazonAccountRegion } from '~/models';
 import { clearSessionData } from '~/scraper';
 import { settingsStore } from '~/store';
 
+import { highlightsFolderPaths } from './highlightsFolderPaths';
 import TemplateEditorModal from './templateEditorModal';
 
 const { moment } = window;
-
-type AdapterFile = {
-  type: 'folder' | 'file';
-};
 
 export class SettingsTab extends PluginSettingTab {
   constructor(app: App, plugin: KindlePlugin, private fileManager: FileManager) {
@@ -119,16 +115,15 @@ export class SettingsTab extends PluginSettingTab {
       .setName('Highlights folder location')
       .setDesc('Vault folder to use for writing book highlight notes')
       .addDropdown((dropdown) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
-        const files = (this.app.vault.adapter as any).files as AdapterFile[];
-        const folders = _.pickBy(files, (val) => {
-          return val.type === 'folder';
+        const currentFolder = normalizePath(get(settingsStore).highlightsFolder) || '/';
+        const folders = highlightsFolderPaths(this.app.vault);
+        folders.forEach((folder) => {
+          dropdown.addOption(folder, folder);
         });
-
-        Object.keys(folders).forEach((val) => {
-          dropdown.addOption(val, val);
-        });
-        return dropdown.setValue(get(settingsStore).highlightsFolder).onChange((value) => {
+        if (!folders.includes(currentFolder)) {
+          dropdown.addOption(currentFolder, `${currentFolder} (missing)`);
+        }
+        return dropdown.setValue(currentFolder).onChange((value) => {
           settingsStore.actions.setHighlightsFolder(value);
         });
       });

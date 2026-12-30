@@ -1,5 +1,5 @@
-{{ text }} — location: [{{ location }}]({{ appLink }})
+{{ text }}{% if not text %}{{ note }}{% endif %}{% if location %} — location: {% if appLink %}[{{ location }}]({{ appLink }}){% else %}{{ location }}{% endif %}{% endif %}
 
-{% if note %}{{note}}{% endif %}
+{% if text and note %}{{note}}{% endif %}
 
 ---

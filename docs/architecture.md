@@ -28,9 +28,17 @@ New Obsidian block references retain the old checksum as a prefix. The suffix in
 
 My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
 
+### My Clippings imports
+
+The importer parses each delimited entry separately. Unreadable entries show a count and starting line numbers. A partial run leaves the previous success date unchanged. If all records are unreadable, the import fails before scanning the vault.
+
+Incoming highlights with numeric locations are ordered by starting location. When the device export omits passages that are already in the note, the importer can still insert before a later known location. Existing Markdown stays in place, including manually rearranged passages. Unlocated rows retain their relative order. New Kindle links use the start of a range and require an ASIN.
+
 ### Offline sync check
 
 Run `npm run build` and then `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/notebook.mjs` on a machine with Obsidian and Xvfb. The test points only the disposable vault's plugin copy at a local notebook and turns off product metadata. It exercises cancellation and retry, both levels of pagination, repeat request counts, a date change with identical highlights, the first highlight in an empty notebook, expired authentication, unavailable metadata, duplicate notes and preservation of personal text and properties. Live Amazon behavior needs a separate check.
+
+Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/clippings.mjs` to verify folder selection, partial imports, insertion order, user edits and repeat imports. The test intercepts repeated clicks in Obsidian before they reach an external app. Verify actual navigation separately in Kindle for Windows.
 
 See the [roadmap](roadmap.md) for known gaps and validation before release.
 

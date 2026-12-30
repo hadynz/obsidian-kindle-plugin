@@ -66,18 +66,24 @@ export default class SyncManager {
     }
     // Keep the Amazon identity and Kindle links when adding device highlights.
     const identity = !book.asin && file.book.asin ? file.book : book;
-    const diffs = await this.resyncBook({ ...file, book: identity }, identity, highlights);
+    const diffs = await this.resyncBook(
+      { ...file, book: identity },
+      identity,
+      highlights,
+      !book.asin
+    );
     return diffs.length;
   }
 
   public async resyncBook(
     file: KindleFile,
     remoteBook: Book,
-    remoteHighlights: Highlight[]
+    remoteHighlights: Highlight[],
+    byLocation = false
   ): Promise<DiffResult[]> {
     const diffManager = await DiffManager.create(this.fileManager, file);
 
-    const diffs = diffManager.diff(remoteHighlights);
+    const diffs = diffManager.diff(remoteHighlights, byLocation);
 
     if (diffs.length > 0 && !syncCancellation.isCancelled) {
       await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs);
