@@ -12,7 +12,12 @@
 //   openSettings()            this plugin's settings, which open in a window titled "Settings"
 //   command(id)               one of this plugin's commands, such as 'kindle-sync'
 //   importClippings(file)     a My Clippings import, without the file picker
-//   expect(text)              wait until the main window shows this text, and fail if it never does
+//   expect(text, seconds)     wait until the main window shows this text, and fail if it never does
+//   window(test, seconds)     wait for another window; `test` gets { url, title }. Returns the
+//                             window: evaluate(code), screenshot(name), type(text), click(selector)
+//                             with a real mouse, url(), isOpen(), close() (stops controlling it)
+//   sentToBrowser()           the addresses Obsidian has opened in the system browser instead
+//   until(what, check, seconds)   wait until check() returns something
 //   openNote(path), closeModals(), closeSettings(), sleep(ms), vault (the vault's folder)
 //
 // A screenshot is saved whatever is on screen, so `expect` what it should show first.
@@ -63,12 +68,38 @@ async function connect(url) {
       console.log('console.error:', ...params.args.map((a) => a.value ?? a.description));
     }
   };
+  socket.onclose = () => {
+    waiting.forEach(({ reject }) => reject(new Error('The window closed')));
+    waiting.clear();
+  };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (socket.readyState !== WebSocket.OPEN) return reject(new Error('The window closed'));
       waiting.set(++last, { resolve, reject });
       socket.send(JSON.stringify({ id: last, method, params }));
     });
   return { send, close: () => socket.close() };
+}
+
+/** Runs code in a window and returns its value. */
+async function run(connection, code) {
+  const { result, exceptionDetails } = await connection.send('Runtime.evaluate', {
+    expression: `(async () => { ${code} })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (exceptionDetails) {
+    throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  }
+  return result.value;
+}
+
+async function capture(connection, name) {
+  await sleep(1000); // let animations finish
+  const { data } = await connection.send('Page.captureScreenshot', { format: 'png' });
+  const file = path.join(out, `${name}.png`);
+  fs.writeFileSync(file, Buffer.from(data, 'base64'));
+  console.log('saved', file);
 }
 
 if (typeof WebSocket === 'undefined') throw new Error('This script needs Node 22 or newer');
@@ -105,6 +136,14 @@ async function main() {
   );
   fs.mkdirSync(out, { recursive: true });
 
+  // Obsidian opens links with xdg-open. This one, found first, writes them down instead.
+  const opened = path.join(work, 'opened-in-browser');
+  const bin = path.join(work, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\necho "$1" >> '${opened}'\n`, {
+    mode: 0o755,
+  });
+
   // Xvfb picks a free display and writes its number to file descriptor 3.
   const screen = start(
     'Xvfb',
@@ -126,7 +165,12 @@ async function main() {
       `--user-data-dir=${path.join(config, 'obsidian')}`,
     ],
     {
-      env: { ...process.env, DISPLAY: `:${display.trim()}`, XDG_CONFIG_HOME: config },
+      env: {
+        ...process.env,
+        DISPLAY: `:${display.trim()}`,
+        XDG_CONFIG_HOME: config,
+        PATH: `${bin}:${process.env.PATH}`,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     }
   );
@@ -147,38 +191,47 @@ async function main() {
   const main = await connect(page.webSocketDebuggerUrl);
   await main.send('Runtime.enable');
 
-  const evaluate = async (code) => {
-    const { result, exceptionDetails } = await main.send('Runtime.evaluate', {
-      expression: `(async () => { ${code} })()`,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (exceptionDetails) {
-      throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-    }
-    return result.value;
-  };
+  const evaluate = (code) => run(main, code);
 
   const o = {
     evaluate,
     sleep,
     vault,
-    screenshot: async (name, window) => {
-      await sleep(1000); // let animations finish
-      const other =
-        window &&
-        (await until(
-          `window "${window}"`,
-          find((w) => w.title.startsWith(window)),
-          10
-        ));
-      const target = other ? await connect(other.webSocketDebuggerUrl) : main;
-      const { data } = await target.send('Page.captureScreenshot', { format: 'png' });
-      if (other) target.close();
-      const file = path.join(out, `${name}.png`);
-      fs.writeFileSync(file, Buffer.from(data, 'base64'));
-      console.log('saved', file);
+    until,
+    screenshot: async (name, title) => {
+      if (!title) return capture(main, name);
+      const other = await o.window((w) => w.title.startsWith(title));
+      await other.screenshot(name);
+      other.close();
     },
+    window: async (test, seconds = 10) => {
+      const { id, webSocketDebuggerUrl } = await until('another window', find(test), seconds);
+      const connection = await connect(webSocketDebuggerUrl);
+      return {
+        evaluate: (code) => run(connection, code),
+        screenshot: (name) => capture(connection, name),
+        type: (text) => connection.send('Input.insertText', { text }),
+        click: async (selector) => {
+          const at = await run(
+            connection,
+            `const e = [...document.querySelectorAll(${JSON.stringify(selector)})]
+              .find((e) => e.offsetParent); if (!e) return null;
+            e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect();
+            return { x: b.x + b.width / 2, y: b.y + b.height / 2 }`
+          );
+          if (!at) throw new Error(`Nothing to click matches ${selector}`);
+          const mouse = { ...at, button: 'left', clickCount: 1 };
+          for (const type of ['mousePressed', 'mouseReleased']) {
+            await connection.send('Input.dispatchMouseEvent', { type, ...mouse });
+          }
+        },
+        url: async () => (await windows()).find((w) => w.id === id)?.url,
+        isOpen: async () => (await windows()).some((w) => w.id === id),
+        close: connection.close,
+      };
+    },
+    sentToBrowser: () =>
+      fs.existsSync(opened) ? fs.readFileSync(opened, 'utf8').split('\n').filter(Boolean) : [],
     openSettings: () =>
       evaluate(`app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN)})`),
     closeSettings: async () => {
@@ -193,11 +246,11 @@ async function main() {
       );
       if (!ran) throw new Error(`No command "${id}"`);
     },
-    expect: (text) =>
+    expect: (text, seconds = 10) =>
       until(
         `"${text}" on screen`,
         () => evaluate(`return document.body.innerText.includes(${JSON.stringify(text)})`),
-        10
+        seconds
       ),
     importClippings: (file = path.join(here, 'clippings.txt')) =>
       evaluate(
