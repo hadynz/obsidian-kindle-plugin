@@ -61,3 +61,32 @@ it('distinguishes different text even with the same old checksum and position', 
     diffLists([other, first], [{ line: 1, highlightId: first.id, content: first.text }])
   ).toMatchObject([{ remoteHighlight: { text: other.text } }]);
 });
+
+it('uses existing location anchors when the export contains only new rows', () => {
+  const rows = [
+    { line: 3, highlightId: 'a', location: '20' },
+    { line: 8, highlightId: 'b', location: '100' },
+  ];
+  const additions = [passage('2'), passage('30'), passage('200')];
+  expect(diffLists(additions, rows, true).map((d) => d.nextRenderedHighlight?.line)).toEqual([
+    3,
+    8,
+    undefined,
+  ]);
+  expect(diffLists(additions, rows).map((d) => d.nextRenderedHighlight)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+  ]);
+});
+
+it('keeps a nearer existing location ahead of the next anchor in a partial export', () => {
+  const [later] = blocks([passage('500')]);
+  const anchor = { line: 1, highlightId: 'earlier', location: '200' };
+  const diff = diffLists(
+    [passage('30'), passage('500')],
+    [anchor, { ...later, location: '500' }],
+    true
+  );
+  expect(diff[0].nextRenderedHighlight).toBe(anchor);
+});

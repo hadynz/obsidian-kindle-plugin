@@ -1,9 +1,10 @@
-import _ from 'lodash';
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, normalizePath, PluginSettingTab, Setting } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
 import { AmazonRegions, orderedAmazonRegions } from '~/amazonRegion';
+import { openFolderPicker } from '~/components/folderPicker';
+import { isVaultFolder } from '~/components/folderPicker/folders';
 import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import type { AmazonAccountRegion } from '~/models';
@@ -13,10 +14,6 @@ import { settingsStore } from '~/store';
 import TemplateEditorModal from './templateEditorModal';
 
 const { moment } = window;
-
-type AdapterFile = {
-  type: 'folder' | 'file';
-};
 
 export class SettingsTab extends PluginSettingTab {
   constructor(app: App, plugin: KindlePlugin, private fileManager: FileManager) {
@@ -47,11 +44,9 @@ export class SettingsTab extends PluginSettingTab {
       .setName('Templates')
       .setDesc('Manage and edit templates for file names and highlight note content')
       .addButton((button) => {
-        button
-          .setButtonText('Manage')
-          .onClick(() => {
-            new TemplateEditorModal(this.app).show();
-          });
+        button.setButtonText('Manage').onClick(() => {
+          new TemplateEditorModal(this.app).show();
+        });
       });
   }
 
@@ -115,23 +110,16 @@ export class SettingsTab extends PluginSettingTab {
   }
 
   private highlightsFolder(): void {
-    new Setting(this.containerEl)
-      .setName('Highlights folder location')
-      .setDesc('Vault folder to use for writing book highlight notes')
-      .addDropdown((dropdown) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
-        const files = (this.app.vault.adapter as any).files as AdapterFile[];
-        const folders = _.pickBy(files, (val) => {
-          return val.type === 'folder';
-        });
+    const setting = new Setting(this.containerEl).setName('Highlights folder location');
+    const showFolder = (path: string) => {
+      const label = path === '/' ? 'Vault root' : path;
+      setting.setDesc(isVaultFolder(this.app.vault, path) ? label : label + ' (missing)');
+    };
 
-        Object.keys(folders).forEach((val) => {
-          dropdown.addOption(val, val);
-        });
-        return dropdown.setValue(get(settingsStore).highlightsFolder).onChange((value) => {
-          settingsStore.actions.setHighlightsFolder(value);
-        });
-      });
+    showFolder(normalizePath(get(settingsStore).highlightsFolder) || '/');
+    setting.addButton((button) =>
+      button.setButtonText('Browse').onClick(() => openFolderPicker(this.app, showFolder))
+    );
   }
 
   private downloadBookMetadata(): void {

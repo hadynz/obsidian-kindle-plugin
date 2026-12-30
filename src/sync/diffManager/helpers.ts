@@ -33,7 +33,11 @@ export function withBlockIds(highlights: Highlight[]): Highlight[] {
   });
 }
 
-export function diffLists(remotes: Highlight[], renders: RenderedHighlight[]): DiffResult[] {
+export function diffLists(
+  remotes: Highlight[],
+  renders: RenderedHighlight[],
+  byLocation = false
+): DiffResult[] {
   const identified = withBlockIds(remotes);
   const blocks = new Map<string, RenderedHighlight[]>();
   for (const block of renders) {
@@ -86,5 +90,27 @@ export function diffLists(remotes: Highlight[], renders: RenderedHighlight[]): D
     if (matches[i]) next = matches[i];
     else additions.push({ remoteHighlight: identified[i], nextRenderedHighlight: next });
   }
-  return additions.reverse();
+  additions.reverse();
+  if (byLocation) {
+    // A partial export may omit the later highlight we need to insert before.
+    // Both the incoming located rows and the anchors here are in numeric order.
+    const anchors = renders
+      .filter((r) => r.location)
+      .sort((a, b) => Number(a.location) - Number(b.location));
+    let index = 0;
+    for (const diff of additions) {
+      const location = startLocation(diff.remoteHighlight.location);
+      if (!location) continue;
+      while (index < anchors.length && Number(anchors[index].location) <= Number(location))
+        index++;
+      const nextLocation = diff.nextRenderedHighlight?.location;
+      if (
+        anchors[index] &&
+        (nextLocation == null || Number(anchors[index].location) < Number(nextLocation))
+      ) {
+        diff.nextRenderedHighlight = anchors[index];
+      }
+    }
+  }
+  return additions;
 }

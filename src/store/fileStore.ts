@@ -4,9 +4,10 @@ import { readable } from 'svelte/store';
 import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 
+import { settingsStore } from './settingsStore';
+
 type BookCoverInfo = {
   title: string;
-  author: string;
   imageUrl: string;
 };
 
@@ -39,15 +40,18 @@ const createFileStore = () => {
 
         const files = _fileManager.getKindleFiles();
         const books: BookCoverInfo[] = files
-          .filter((f) => f.frontmatter?.bookImageUrl)
+          .sort((a, b) => b.file.stat.mtime - a.file.stat.mtime)
+          .slice(0, 5)
           .map((f) => ({
             title: f.frontmatter.title,
-            author: f.frontmatter.author,
             imageUrl: f.frontmatter.bookImageUrl,
           }));
         set({
           fileCount: files.length,
-          highlightCount: _.sumBy(files, (file) => file.frontmatter?.highlightsCount || 0),
+          highlightCount: _.sumBy(
+            files,
+            (file) => Number(file.frontmatter?.highlightsCount) || 0
+          ),
           books,
         });
       } catch (error) {
@@ -64,7 +68,12 @@ const createFileStore = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(updateFileCount, 500);
     };
-    const initial = window.setTimeout(updateFileCount, 0);
+    let folder: string | undefined;
+    const unsubscribe = settingsStore.subscribe(({ highlightsFolder }) => {
+      if (folder === highlightsFolder) return;
+      folder = highlightsFolder;
+      updateFileCount();
+    });
     timer = window.setTimeout(updateFileCount, 2000);
     ee.on('obsidianReady', refresh);
     ee.on('syncSessionSuccess', refresh);
@@ -72,7 +81,7 @@ const createFileStore = () => {
     ee.on('syncCancelled', refresh);
     ee.on('resyncComplete', refresh);
     return () => {
-      window.clearTimeout(initial);
+      unsubscribe();
       window.clearTimeout(timer);
       ee.off('obsidianReady', refresh);
       ee.off('syncSessionSuccess', refresh);

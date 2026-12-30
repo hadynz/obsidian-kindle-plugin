@@ -9,6 +9,8 @@ type Job = {
   book: Book;
 };
 
+const MAX_UPDATED_BOOKS = 6;
+
 type JobError = {
   book: Book;
   reason: string;
@@ -43,6 +45,9 @@ export type SyncModalState = {
   syncError: string | undefined;
   jobs?: Job[] | undefined;
   erroredJobs: JobError[];
+  updatedBooks: { book: Book; added: number }[];
+  updatedBookCount: number;
+  importWarning?: string;
   isCancelling?: boolean;
   totalBooks?: number;
   remoteBookCount?: number;
@@ -58,6 +63,8 @@ const InitialState: SyncModalState = {
   status: 'idle',
   syncError: undefined,
   erroredJobs: [],
+  updatedBooks: [],
+  updatedBookCount: 0,
   activityLog: [],
 };
 
@@ -168,26 +175,24 @@ const createSyncModalStore = () => {
     store.set({
       ...InitialState,
       status: 'sync:syncing',
+      syncMode: 'amazon',
       currentJob: { book: file.book, index: 0 },
     });
   });
 
-  const finish = (message: string) => {
+  const finish = (message: string, importWarning?: string) => {
     addRootLog(message);
     store.update((state) => ({
-      ...InitialState,
-      status: 'sync:complete' as const,
-      erroredJobs: state.erroredJobs,
-      syncedCount: state.syncedCount,
-      totalBooks: state.totalBooks,
-      highlightsSynced: state.highlightsSynced,
-      highlightsAdded: state.highlightsAdded,
+      ...state,
+      status: 'sync:complete',
+      jobs: undefined,
+      currentJob: undefined,
+      importWarning,
       syncDurationMs: state.syncStartedAt ? Date.now() - state.syncStartedAt : undefined,
-      activityLog: state.activityLog,
     }));
   };
   ee.on('syncSessionSuccess', () => finish('Sync complete'));
-  ee.on('syncSessionPartial', () => finish('Sync finished with errors'));
+  ee.on('syncSessionPartial', (warning) => finish('Sync finished with errors', warning));
 
   ee.on('resyncComplete', () => syncing('idle'));
 
@@ -217,9 +222,14 @@ const createSyncModalStore = () => {
     }));
   });
 
-  ee.on('syncBookSuccess', (_book: Book, highlights: Highlight[], added: number) => {
+  ee.on('syncBookSuccess', (book: Book, highlights: Highlight[], added: number) => {
     store.update((state) => ({
       ...state,
+      updatedBooks:
+        added > 0 && state.updatedBooks.length < MAX_UPDATED_BOOKS
+          ? [...state.updatedBooks, { book, added }]
+          : state.updatedBooks,
+      updatedBookCount: state.updatedBookCount + (added > 0 ? 1 : 0),
       syncedCount: (state.syncedCount ?? 0) + 1,
       highlightsAdded: (state.highlightsAdded ?? 0) + added,
       highlightsSynced: (state.highlightsSynced ?? 0) + highlights.length,
@@ -238,12 +248,14 @@ const createSyncModalStore = () => {
   ee.on('syncCancelled', (summary) => {
     addRootLog('Sync cancelled');
     store.update((state) => ({
-      ...InitialState,
+      ...state,
       status: 'sync:cancelled',
+      jobs: undefined,
+      currentJob: undefined,
+      isCancelling: false,
       syncedCount: summary.syncedCount,
       totalBooks: summary.totalCount,
       syncDurationMs: state.syncStartedAt ? Date.now() - state.syncStartedAt : undefined,
-      activityLog: state.activityLog,
     }));
   });
 
@@ -251,7 +263,7 @@ const createSyncModalStore = () => {
     addLog(message);
   });
 
-  return store;
+  return { ...store, reset: () => store.set(InitialState) };
 };
 
 export const store = createSyncModalStore();

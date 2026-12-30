@@ -190,3 +190,22 @@ describe('Amazon check history', () => {
     settingsStore.actions.setHighlightsFolder('/');
   });
 });
+
+it('matches the whole library but fetches only the books requested for retry', async () => {
+  const other = { ...book, asin: 'OTHER' };
+  mockBooks.mockResolvedValueOnce([other, book]);
+  manager.planAmazonSync.mockResolvedValueOnce({ books: [other, book], files: {} });
+  const lastFullSync = get(settingsStore).lastSyncDate;
+  await amazon.startSync([book.asin]);
+  expect(get(settingsStore).lastSyncDate).toBe(lastFullSync);
+  expect(manager.planAmazonSync).toHaveBeenCalledWith([other, book]);
+  expect(mockRows).toHaveBeenCalledTimes(1);
+  expect(mockRows).toHaveBeenCalledWith(book, expect.any(Function), expect.any(Function));
+  expect(get(store).status).toBe('sync:complete');
+});
+
+it('does not claim a successful retry when a book is missing', async () => {
+  await amazon.startSync(['MISSING']);
+  expect(mockRows).not.toHaveBeenCalled();
+  expect(get(store).syncError).toContain('full sync');
+});

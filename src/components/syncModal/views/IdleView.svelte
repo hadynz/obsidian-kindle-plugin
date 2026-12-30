@@ -1,281 +1,219 @@
 <script lang="ts">
+  import { App, normalizePath, setIcon } from 'obsidian';
+  import { openFolderPicker } from '~/components/folderPicker';
+  import { isVaultFolder } from '~/components/folderPicker/folders';
+  import type { SyncMode } from '~/models';
   import { fileStore, settingsStore } from '~/store';
   import { store } from '../store';
   import SyncStats from './SyncStats.svelte';
-  import type { SyncMode } from '~/models';
 
+  export let app: App;
   export let onSync: (mode: SyncMode) => void;
-  let selectedMode: SyncMode | '' = '';
 
-  $: books = $fileStore.books;
-  $: visibleCovers = books.slice(0, 36);
+  let selectedMode = $settingsStore.lastSyncMode;
+  $: folder = normalizePath($settingsStore.highlightsFolder) || '/';
+  $: missing = !isVaultFolder(app.vault, folder);
+  $: ignored = $settingsStore.ignoredBooks?.length ?? 0;
+  $: amazon = selectedMode === 'amazon';
 
-  type CoverItem =
-    | { kind: 'real'; imageUrl: string; title: string }
-    | { kind: 'placeholder'; seed: number };
-
-  const TARGET_PER_ROW = 18;
-
-  $: rows = [[], [], []] as Array<CoverItem[]>;
-  $: {
-    rows = [[], [], []];
-    visibleCovers.forEach((book, index) => {
-      rows[index % 3].push({ kind: 'real', imageUrl: book.imageUrl, title: book.title });
-    });
-
-    let seed = 0;
-    for (let rowIndex = 0; rowIndex < 3; rowIndex++) {
-      const missing = Math.max(0, TARGET_PER_ROW - rows[rowIndex].length);
-      for (let i = 0; i < missing; i++) {
-        rows[rowIndex].push({ kind: 'placeholder', seed: seed++ + rowIndex * 1000 });
-      }
-    }
+  function start() {
+    missing = !isVaultFolder(app.vault, folder);
+    if (!missing) onSync(selectedMode);
   }
-
-  $: shouldAnimate = rows.some((r) => r.length >= 12);
-  $: animatedRows = shouldAnimate ? rows.map((r) => [...r, ...r]) : rows;
-  $: isSyncing = $store.status.startsWith('sync:');
-  $: hasChosenSyncMethodBefore =
-    $settingsStore.hasStartedSync === true || $settingsStore.lastSyncDate != null;
-  $: lastSyncMode = $settingsStore.lastSyncMode;
-  $: if (selectedMode === '' && hasChosenSyncMethodBefore) {
-    selectedMode = lastSyncMode;
-  }
-
-  $: isSelectionValid = selectedMode !== '';
-  $: isSyncDisabled = isSyncing || !isSelectionValid;
-
-  $: ignoredCount = $settingsStore.ignoredBooks?.length ?? 0;
-  $: highlightsFolder = $settingsStore.highlightsFolder;
 </script>
 
-<div class="kp-idle--library">
-  <div
-    class="kp-idle--cover-rows"
-    class:kp-idle--cover-rows-animate={shouldAnimate}
-    aria-hidden="true"
+<SyncStats />
+<div class="choices">
+  <label class="row">
+    <span use:setIcon={'cloud'} /> Source
+    <select bind:value={selectedMode}>
+      <option value="amazon">Amazon Kindle</option>
+      <option value="my-clippings">My Clippings.txt</option>
+    </select>
+    <span use:setIcon={'chevron-down'} />
+  </label>
+  <button
+    class="row destination"
+    on:click={() => openFolderPicker(app, () => (missing = false))}
   >
-    {#each animatedRows as row, rowIndex (rowIndex)}
-      {#if row.length > 0}
-        <div
-          class="kp-idle--cover-row"
-          style="--scroll-duration: {rowIndex === 1
-            ? '115s'
-            : rowIndex === 2
-            ? '105s'
-            : '95s'}; --scroll-direction: normal"
-        >
-          <div class="kp-idle--cover-track">
-            {#each row as item, i (item.kind === 'real' ? item.imageUrl + i : `ph-${item.seed}-${i}`)}
-              <div class="kp-idle--cover-item">
-                {#if item.kind === 'real'}
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    class="kp-idle--cover-img"
-                    loading="lazy"
-                  />
-                {:else}
-                  <div class="kp-idle--cover-placeholder" style="--cover-seed: {item.seed}" />
-                {/if}
-              </div>
-            {/each}
-          </div>
-        </div>
-      {/if}
-    {/each}
-  </div>
-
-  <div class="kp-idle--overlay">
-    <SyncStats />
-    <div class="kp-idle--actions">
-      <div class="kp-idle--controls">
-        <select aria-label="Sync method" class="dropdown" bind:value={selectedMode} disabled={isSyncing}>
-          <option value="" disabled>Select a sync method…</option>
-          <option value="amazon">Amazon Cloud</option>
-          <option value="my-clippings">Upload "My Clippings" file</option>
-        </select>
-
-        <button
-          class="mod-cta"
-          disabled={isSyncDisabled}
-          on:click={() => {
-            if (selectedMode !== '') {
-              onSync(selectedMode);
-            }
-          }}
-        >
-          Sync
-        </button>
-      </div>
-
-      <div class="kp-idle--meta">
-        {#if ignoredCount > 0}
-          <span>Ignored: {ignoredCount} book pattern{ignoredCount === 1 ? '' : 's'}</span>
-          <span class="kp-idle--dot">·</span>
-        {/if}
-        <span class="kp-idle--folder" title={highlightsFolder}>
-          Library folder:
-          <code class="kp-idle--folder-path">{highlightsFolder}</code>
-        </span>
-      </div>
-    </div>
-  </div>
+    <span use:setIcon={'folder'} /> Save to
+    <strong title={folder} dir="rtl"
+      ><bdi>{folder === '/' ? 'Vault root' : folder.split('/').join(' / ')}</bdi></strong
+    >
+    <span use:setIcon={'chevron-down'} />
+  </button>
 </div>
+{#if missing}
+  <p role="alert">This folder is missing. Choose or create a folder in Save to.</p>
+{:else if $store.syncError}
+  <p role="alert">{$store.syncError}</p>
+{/if}
+{#if ignored}
+  <p>{ignored} {ignored === 1 ? 'book is' : 'books are'} excluded in settings.</p>
+{/if}
+<button class="mod-cta sync" disabled={missing} on:click={start}>
+  {#if amazon}
+    <span use:setIcon={'refresh-cw'} />
+    {$fileStore.fileCount ? 'Sync highlights' : 'Import highlights'}
+  {:else}
+    <span use:setIcon={'file-text'} /> Choose My Clippings.txt
+  {/if}
+</button>
+{#if !$settingsStore.rereadDismissed}
+  <div class="promo">
+    <a href="https://hady.geek.nz/reread/" target="_blank" rel="noreferrer">
+      <span class="logo" aria-hidden="true">re<span>:</span></span>
+      <span class="copy"
+        ><strong>Re:read for iPhone</strong>Take your Kindle highlights with you.</span
+      >
+      <span use:setIcon={'chevron-right'} />
+    </a>
+    <button aria-label="Dismiss Re:read" on:click={settingsStore.actions.dismissReread}>
+      <span use:setIcon={'x'} />
+    </button>
+  </div>
+{/if}
 
 <style>
-  .kp-idle--library {
-    position: relative;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    min-height: 360px;
-  }
-
-  .kp-idle--cover-rows {
-    width: calc(100% + var(--size-4-5, 20px) + var(--size-4-5, 20px));
-    margin-left: calc(0px - var(--size-4-5, 20px));
-    margin-right: calc(0px - var(--size-4-5, 20px));
-    padding: 0;
-    opacity: 1;
-  }
-
-  .kp-idle--cover-row {
-    overflow: hidden;
-    padding: 6px 0;
-  }
-
-  .kp-idle--cover-track {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 12px;
-    justify-content: center;
-    width: max-content;
-    padding: 0 var(--size-4-5, 20px);
-    will-change: transform;
-  }
-
-  .kp-idle--cover-rows-animate .kp-idle--cover-track {
-    justify-content: flex-start;
-    animation: kp-idle-scroll var(--scroll-duration, 95s) linear infinite;
-    animation-direction: var(--scroll-direction, normal);
-  }
-
-  .kp-idle--cover-item {
-    flex: 0 0 auto;
-    width: 78px;
-    height: 112px;
-    border-radius: 6px;
-    overflow: hidden;
-  }
-
-  .kp-idle--cover-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: 0.2;
-  }
-
-  .kp-idle--cover-placeholder {
-    width: 100%;
-    height: 100%;
-    border-radius: 6px;
+  .choices {
     border: 1px solid var(--background-modifier-border);
-    background: #ffffff;
-    opacity: 0.05;
+    border-radius: 12px;
+    overflow: hidden;
   }
-
-  .kp-idle--overlay {
+  .row,
+  .sync,
+  .promo,
+  .promo a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .row,
+  .promo button,
+  .row select {
+    box-shadow: none;
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 0;
+  }
+  .row {
+    position: relative;
+    justify-content: flex-start;
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
+    white-space: nowrap;
+  }
+  .row:hover,
+  .promo button:hover {
+    background: var(--background-modifier-hover);
+  }
+  .row:focus-visible,
+  .row:has(select:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--interactive-accent);
+  }
+  .row :global(svg),
+  .sync :global(svg),
+  .promo :global(svg) {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+  .row span:last-child :global(svg),
+  .promo :global(svg) {
+    width: 14px;
+    height: 14px;
+  }
+  .row + .row {
+    border-top: 1px solid var(--background-modifier-border);
+  }
+  .row strong,
+  .row select {
+    color: var(--text-normal);
+    font-size: inherit;
+    font-weight: var(--font-semibold);
+    margin-left: auto;
+    min-width: 0;
+  }
+  .row strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row select {
+    appearance: none;
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 10px 0;
+    width: 100%;
+    height: 100%;
+    padding: 0 38px 0 80px;
+    text-align: right;
+    text-align-last: right;
   }
-
-  .kp-idle--actions {
-    margin-top: 8px;
+  .row select + span {
+    margin-left: auto;
+    pointer-events: none;
   }
-
-  .kp-idle--meta {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    margin-top: 10px;
+  .sync {
+    width: 100%;
+    height: 44px;
+    margin-top: 16px;
+    font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
+    font-weight: var(--font-semibold);
+    border-radius: 9px;
+  }
+  p {
+    font-size: var(--font-ui-small);
     color: var(--text-muted);
-    font-size: 0.8em;
+    overflow-wrap: anywhere;
   }
-
-  .kp-idle--dot {
-    color: var(--text-faint);
+  p[role='alert'] {
+    color: var(--text-error);
   }
-
-  .kp-idle--folder {
-    max-width: 320px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  .promo {
+    margin-top: 21px;
+    padding-top: 16px;
+    border-top: 1px solid var(--background-modifier-border);
   }
-
-  .kp-idle--folder-path {
-    display: inline-block;
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-family: var(--font-monospace);
-    font-size: 0.95em;
-    padding: 2px 6px;
+  .promo a {
+    flex: 1;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: var(--font-ui-small);
+    gap: 12px;
+  }
+  .promo button {
+    padding: 6px;
     border-radius: 6px;
-    border: 1px solid var(--background-modifier-border);
-    background: var(--background-secondary);
+  }
+  .copy {
+    flex: 1;
+  }
+  .copy strong {
+    display: block;
     color: var(--text-normal);
+    font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
+    margin-bottom: 3px;
   }
-
-  .kp-idle--overlay :global(.kp-stats--wrapper) {
-    margin: 0;
-    padding: 42px 54px;
-    border: 1px solid var(--background-modifier-border);
+  .promo a:hover strong {
+    color: var(--text-accent);
+  }
+  .logo {
+    flex: none;
+    width: 41px;
+    text-align: center;
     border-radius: 10px;
-    background: var(--background-primary);
-    opacity: 0.95;
+    font: bold 27px/41px Georgia, serif;
+    letter-spacing: -0.06em;
+    color: white;
+    background: #1d1b24;
   }
-
-  .kp-idle--overlay :global(.kp-stats--value) {
-    font-size: 2.4em;
-  }
-
-  .kp-idle--controls {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    justify-content: flex-end;
-  }
-
-  .kp-idle--controls :global(select.dropdown) {
-    width: 220px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .kp-idle--cover-rows-animate .kp-idle--cover-track {
-      animation: none;
-    }
-  }
-
-  @keyframes kp-idle-scroll {
-    0% {
-      transform: translateX(0);
-    }
-    100% {
-      transform: translateX(-50%);
-    }
+  .logo span {
+    color: #ffd43b;
   }
 </style>

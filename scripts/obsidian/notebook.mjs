@@ -232,6 +232,15 @@ export default async (o) => {
     assert.deepEqual(await notes(), duplicated);
     console.log('existing duplicates flagged and left untouched');
     await o.screenshot('ambiguous');
+    // Remove only the fixture's duplicate from matching, then retry via the UI.
+    await o.evaluate(`
+      await app.vault.rename(app.vault.getAbstractFileByPath('Duplicate.md'), 'Archive/Duplicate.md');
+      document.querySelector('.kp-shelf-modal .actions .mod-cta').click()
+    `);
+    await o.expect('Sync complete');
+    await o.expect('0 added');
+    await o.expect('1 book checked');
+    console.log('retried the failed book from the completion screen');
   } finally {
     server.close();
     login.close();

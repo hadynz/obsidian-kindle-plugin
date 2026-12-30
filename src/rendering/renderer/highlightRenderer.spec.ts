@@ -109,6 +109,28 @@ describe('HighlightRenderer', () => {
       );
     });
 
+    it.each([
+      [' 123 ', '&location=123'],
+      ['345 – 350', '&location=345'],
+      ['', ''],
+      [undefined, ''],
+      ['100&location=200', ''],
+    ])('generates a valid Kindle location parameter for %s', (location, expected) => {
+      const renderer = new HighlightRenderer('{{appLink}}');
+      const highlight: Highlight = { id: 'H1', text: 'Highlight', location, page: '4' };
+      expect(renderer.render(highlight, { ...book, asin: ' A1234 ' })).toBe(
+        'kindle://book?action=open&asin=A1234' + expected
+      );
+    });
+
+    it('encodes an ASIN as one query parameter', () => {
+      const renderer = new HighlightRenderer('{{appLink}}');
+      const highlight: Highlight = { id: 'H1', text: 'Highlight', location: '100' };
+      expect(renderer.render(highlight, { ...book, asin: 'One&two=3' })).toBe(
+        'kindle://book?action=open&asin=One%26two%3D3&location=100'
+      );
+    });
+
     it('Only leading and trailing lines in a template are always trimmed', () => {
       const templateWithTrailingLines = '\n\n{{text}}\n\n{{location}}\n\n';
       const highlight: Highlight = {

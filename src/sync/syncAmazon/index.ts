@@ -15,7 +15,7 @@ import { annotationDay, BookChecks } from '../syncManager/diffBooks';
 export default class SyncAmazon {
   constructor(private syncManager: SyncManager) {}
 
-  public async startSync(): Promise<void> {
+  public async startSync(retryAsins?: string[]): Promise<void> {
     if (syncCancellation.isActive) {
       console.warn('Kindle: Sync already in progress, ignoring request');
       return;
@@ -31,10 +31,16 @@ export default class SyncAmazon {
       const remoteBooks = await scrapeBooks();
       if (syncCancellation.isCancelled) return;
 
-      const { books, files } = await this.syncManager.planAmazonSync(remoteBooks);
+      const { books: planned, files } = await this.syncManager.planAmazonSync(remoteBooks);
+      // Match against the complete library before narrowing a retry to failed books.
+      const targets = retryAsins && new Set(retryAsins);
+      const books = targets ? planned.filter((book) => targets.has(book.asin)) : planned;
+      if (targets && (!targets.size || targets.size !== books.length)) {
+        throw new Error('The Kindle library changed. Run a full sync to check all books.');
+      }
       if (syncCancellation.isCancelled) return;
       syncCancellation.setTotalCount(books.length);
-      ee.emit('fetchingBooksSuccess', books, remoteBooks);
+      ee.emit('fetchingBooksSuccess', books, targets ? books : remoteBooks);
       // Keep only entries in this complete notebook. Flush once per run, also
       // when interrupted, so already finished books need not be fetched again.
       const checks: BookChecks = Object.create(null) as BookChecks;
@@ -50,6 +56,7 @@ export default class SyncAmazon {
       }
       if (syncCancellation.isCancelled) return;
       if (failed) ee.emit('syncSessionPartial');
+      else if (targets && planned.length > books.length) ee.emit('syncSessionSuccess', 'retry');
       else ee.emit('syncSessionSuccess');
     } catch (error) {
       if (!syncCancellation.isCancelled) ee.emit('syncSessionFailure', String(error));
