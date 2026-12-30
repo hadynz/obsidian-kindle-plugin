@@ -1,40 +1,69 @@
-name: Build obsidian plugin
+name: Release
 
+# Publishes a release when a version that has none reaches master. Any other push does nothing.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: release
 
 env:
   PLUGIN_NAME: obsidian-kindle-plugin
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/master'
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Installed packages run code: leave them no token to push with
+          persist-credentials: false
+
+      - name: Look for a release of this version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er .version manifest.json)
+          released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "$version" <<< "$released"; then
+            echo "$version is already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$version has no release yet"
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Use Node.js
+        if: steps.version.outputs.new == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '20.x'
 
       - name: Build
-        id: build
+        if: steps.version.outputs.new == 'true'
         run: |
+          node scripts/release.mjs check
           npm install
           npm run lint
           npm run test-verbose
           npm run build
-          zip -r -j ${{ env.PLUGIN_NAME }}.zip dist -x "*.map"
-          ls
-          echo "tag_name=$(git tag --sort version:refname | tail -n 1)" >> $GITHUB_OUTPUT
+          zip -r -j "$PLUGIN_NAME.zip" dist -x "*.map"
 
-      - name: Upload release assets
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ./dist/main.js
-            ./dist/manifest.json
-            ./dist/styles.css
-            ./${{ env.PLUGIN_NAME }}.zip
+      # The files are attached before the release becomes public
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node scripts/release.mjs notes > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            dist/main.js dist/manifest.json dist/styles.css "$PLUGIN_NAME.zip"

@@ -62,16 +62,16 @@ node scripts/obsidian/run.mjs out scripts/obsidian/amazon-login.mjs
 
 ## Documentation
 
-| Document                                           | Contents                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [Architecture](docs/architecture.md)               | Key files, sync behavior, properties format, Amazon regions                                                   |
-| [Build & Release](docs/build-and-release.md)       | Build commands, versioning (3-file bump), release process, local testing, CI/CD, git conventions, GitHub auth |
-| [Decisions](docs/decisions.md)                     | Deferred work, excluded PRs, open design questions                                                            |
-| [Engineering Journal](docs/engineering-journal.md) | Session-by-session learnings, gotchas, and metrics                                                            |
+| Document                                           | Contents                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Architecture](docs/architecture.md)               | Key files, sync behavior, properties format, Amazon regions                                        |
+| [Build & Release](docs/build-and-release.md)       | Build commands, release process, version bumps, local testing, CI/CD, git conventions, GitHub auth |
+| [Decisions](docs/decisions.md)                     | Deferred work, excluded PRs, open design questions                                                 |
+| [Engineering Journal](docs/engineering-journal.md) | Session-by-session learnings, gotchas, and metrics                                                 |
 
 ## Critical Conventions
 
-- **Version bumps** touch 3 files: `package.json`, `manifest.json`, `versions.json`
+- **Merging a new version releases it to users.** Change the version only when asked for a release, with `node scripts/release.mjs bump <version>`, and write its notes in `CHANGELOG.md`
 - **Merges** use `--no-ff` (preserves PR history). Exception: Foreman, the owner's automation, squash-merges its own PRs
 - **Batch work** (3+ PRs) uses an integration branch, not direct-to-master
 - **Pre-commit hooks** run lint-staged. Never bypass with `--no-verify`

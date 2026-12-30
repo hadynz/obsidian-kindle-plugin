@@ -14,6 +14,9 @@ jobs:
         with:
           node-version: '20.x'
 
+      - name: Check version files and release notes
+        run: node scripts/release.mjs check
+
       - name: Install modules
         run: npm install
 
