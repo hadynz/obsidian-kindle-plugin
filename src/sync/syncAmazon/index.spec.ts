@@ -4,6 +4,7 @@ import { store } from '~/components/syncModal/store';
 import { ee } from '~/eventEmitter';
 import type { KindleFile } from '~/models';
 import { NotebookError } from '~/scraper/notebook';
+import { settingsStore } from '~/store';
 import type SyncManager from '~/sync/syncManager';
 
 import { syncCancellation } from '../syncCancellation';
@@ -17,7 +18,7 @@ jest.mock('electron', () => ({ remote: {} }));
 jest.mock('~/components/amazonLoginModal', () => jest.fn(() => ({ doLogin: mockLogin })));
 jest.mock('~/scraper', () => ({
   scrapeBooks: () => mockBooks() as Promise<unknown>,
-  scrapeHighlightsForBook: () => mockRows() as Promise<unknown>,
+  scrapeHighlightsForBook: (...args: unknown[]) => mockRows(...args) as Promise<unknown>,
 }));
 
 const book = { title: 'Example', author: 'Example', id: '1', asin: 'TEST' };
@@ -30,6 +31,8 @@ const amazon = new SyncAmazon(manager as unknown as SyncManager);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  settingsStore.actions.logout();
+  manager.syncBook.mockResolvedValue(0);
   manager.planAmazonSync.mockResolvedValue({ books: [book], files: {} });
   mockLogin.mockResolvedValue(true);
   mockBooks.mockResolvedValue([book]);
@@ -102,4 +105,88 @@ it('allows a clean retry when the vault index cannot be read', async () => {
   await amazon.startSync();
   expect(manager.syncBook).toHaveBeenCalledTimes(1);
   expect(get(store).status).toBe('sync:complete');
+});
+
+describe('Amazon check history', () => {
+  const dated = { ...book, lastAnnotatedDate: new Date(2021, 10, 16) };
+  const older = { ...book, lastAnnotatedDate: new Date(2021, 10, 15) };
+  const files = { find: () => ({ book: older }) };
+  const readChecks = () => get(settingsStore).amazonChecks;
+
+  beforeEach(() => {
+    mockBooks.mockResolvedValue([dated]);
+    manager.planAmazonSync.mockResolvedValue({ books: [dated], files });
+  });
+
+  it('remembers a date-only change while leaving the old property intact', async () => {
+    mockRows.mockResolvedValueOnce([{ text: 'Already saved' }]);
+    await amazon.startSync();
+    expect(readChecks().TEST).toMatchObject({
+      annotated: '2021-11-16',
+      noteDate: '2021-11-15',
+      empty: false,
+    });
+    expect(get(store).highlightsAdded).toBe(0);
+    expect(get(store).highlightsSynced).toBe(1);
+  });
+
+  it('reports newly written highlights separately from those checked', async () => {
+    mockRows.mockResolvedValueOnce([{ text: 'Old' }, { text: 'New' }]);
+    manager.syncBook.mockResolvedValueOnce(1);
+    await amazon.startSync();
+    expect(get(store).highlightsAdded).toBe(1);
+    expect(get(store).highlightsSynced).toBe(2);
+    expect(readChecks().TEST.noteDate).toBeUndefined();
+  });
+
+  it('retains completed empty checks across an interruption and retries the failed book', async () => {
+    const next = { ...dated, asin: 'TWO' };
+    mockBooks.mockResolvedValueOnce([dated, next]);
+    manager.planAmazonSync.mockResolvedValueOnce({ books: [dated, next], files });
+    mockRows.mockResolvedValueOnce([]).mockRejectedValueOnce(new NotebookError('Expired'));
+    await amazon.startSync();
+    expect(readChecks().TEST.empty).toBe(true);
+    expect(readChecks().TWO).toBeNull();
+    expect(get(store).syncError).toContain('Expired');
+  });
+
+  it('does not reuse old results after failed or cancelled writes', async () => {
+    await amazon.startSync();
+    expect(readChecks().TEST.empty).toBe(true);
+    manager.syncBook.mockRejectedValueOnce(new Error('Could not save'));
+    await amazon.startSync();
+    expect(readChecks().TEST).toBeNull();
+    manager.syncBook.mockImplementationOnce(() => syncCancellation.cancel());
+    await amazon.startSync();
+    expect(readChecks().TEST).toBeNull();
+  });
+
+  it('does not mistake inaccessible highlights for an empty notebook', async () => {
+    mockRows.mockImplementationOnce(
+      (_book: unknown, _cancel: unknown, skipped: () => void) => {
+        skipped();
+        return [];
+      }
+    );
+    await amazon.startSync();
+    expect(readChecks().TEST).toBeNull();
+  });
+
+  it('invalidates old and in-flight checks on folder, region or account changes', async () => {
+    await amazon.startSync();
+    const stale = readChecks();
+    settingsStore.actions.setHighlightsFolder('Other');
+    expect(readChecks()).toEqual({});
+    settingsStore.actions.saveAmazonChecks(stale, stale);
+    expect(readChecks()).toEqual({});
+    await amazon.startSync();
+    expect(readChecks().TEST).toBeDefined();
+    settingsStore.actions.setAmazonRegion('japan');
+    expect(readChecks()).toEqual({});
+    await amazon.startSync();
+    settingsStore.actions.logout();
+    expect(readChecks()).toEqual({});
+    settingsStore.actions.setAmazonRegion('global');
+    settingsStore.actions.setHighlightsFolder('/');
+  });
 });

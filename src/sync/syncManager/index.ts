@@ -12,6 +12,7 @@ import { DiffManager } from '../diffManager';
 
 import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
+import { templatesRequireBookMetadata } from './metadataTemplates';
 
 export default class SyncManager {
   constructor(private fileManager: FileManager) {
@@ -26,22 +27,22 @@ export default class SyncManager {
   public async planAmazonSync(
     remoteBooks: Book[]
   ): Promise<{ books: Book[]; files: BookIndex<KindleFile> }> {
-    const lastSyncDate = get(settingsStore).lastSyncDate;
-    const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
+    const { lastSyncDate, ignoredBooks, amazonChecks } = get(settingsStore);
+    // All editions participate in matching, even when a title is ignored.
     const files = await this.indexVault(remoteBooks);
-    const booksToSync = diffBooks(remoteBooks, (book) => files.find(book)?.book, lastSyncDate);
-
-    if (ignoredBooks.length === 0) {
-      return { books: booksToSync, files };
-    }
-
-    const ignoredLower = ignoredBooks
-      .map((t) => t.toLowerCase().trim())
-      .filter((t) => t !== '');
-    const books = booksToSync.filter((book) => {
-      const titleLower = book.title.toLowerCase().trim();
-      return !ignoredLower.some((pattern) => titleLower.includes(pattern));
-    });
+    const ignored = (ignoredBooks ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const included = remoteBooks.filter(
+      (book) => !ignored.some((pattern) => book.title.toLowerCase().includes(pattern))
+    );
+    const books = diffBooks(
+      included,
+      (book) => {
+        const file = files.find(book);
+        return file === null ? null : file?.book;
+      },
+      lastSyncDate,
+      amazonChecks
+    );
     return { books, files };
   }
 
@@ -49,11 +50,7 @@ export default class SyncManager {
     book: Book,
     highlights: Highlight[],
     files: BookIndex<KindleFile>
-  ): Promise<void> {
-    if (highlights.length === 0) {
-      return; // No highlights for book. Skip sync
-    }
-
+  ): Promise<number> {
     const file = files.find(book);
     if (file === null) {
       throw new Error(
@@ -61,11 +58,13 @@ export default class SyncManager {
       );
     }
 
+    if (highlights.length === 0) return 0;
     if (file == null) {
       await this.createBook(book, highlights);
-    } else {
-      await this.resyncBook({ ...file, book }, book, highlights);
+      return highlights.length;
     }
+    const diffs = await this.resyncBook({ ...file, book }, book, highlights);
+    return diffs.length;
   }
 
   public async resyncBook(
@@ -97,7 +96,12 @@ export default class SyncManager {
     let metadata: BookMetadata;
 
     try {
-      if (get(settingsStore).downloadBookMetadata && book.asin) {
+      const { downloadBookMetadata, fileTemplate, fileNameTemplate } = get(settingsStore);
+      if (
+        downloadBookMetadata &&
+        book.asin &&
+        templatesRequireBookMetadata(fileTemplate, fileNameTemplate)
+      ) {
         metadata = await scrapeBookMetadata(book);
       }
     } catch (error) {

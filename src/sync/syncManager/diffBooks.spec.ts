@@ -95,3 +95,90 @@ it('does not let multiple editions share one legacy note', () => {
   expect(diffBooks(editions, [legacy], new Date())).toEqual(editions);
   expect(diffBooks([editions[0]], [legacy], new Date())).toEqual([]);
 });
+
+describe('per-book Amazon checks', () => {
+  const remote = { ...book('1', new Date(2024, 2, 9)), asin: 'A' };
+  const check = { annotated: '2024-03-09', checked: '2024-03-11', empty: false };
+  const now = new Date('2024-06-08T23:59:00Z');
+
+  it('skips a confirmed empty notebook until its date changes in either direction', () => {
+    const empty = { A: { ...check, empty: true } };
+    expect(selectBooks([remote], () => undefined, now, empty, now)).toEqual([]);
+    expect(selectBooks([remote], () => remote, now, empty, now)).toEqual([]);
+    for (const day of [8, 10]) {
+      const updated = { ...remote, lastAnnotatedDate: new Date(2024, 2, day) };
+      expect(selectBooks([updated], () => undefined, now, empty, now)).toEqual([updated]);
+      expect(selectBooks([updated], () => updated, now, { A: check }, now)).toEqual([updated]);
+    }
+  });
+
+  it('retries deleted notes and ambiguous matches, even if an ambiguous notebook was empty', () => {
+    expect(selectBooks([remote], () => undefined, now, { A: check }, now)).toEqual([remote]);
+    const empty = { A: { ...check, empty: true } };
+    expect(selectBooks([remote], () => null, now, empty, now)).toEqual([remote]);
+  });
+
+  it('only skips the same local date left by a no-op', () => {
+    const older = { ...remote, lastAnnotatedDate: new Date(2024, 2, 1) };
+    const undated = { ...remote, lastAnnotatedDate: undefined };
+    const noOp = { A: { ...check, noteDate: '2024-03-01' } };
+    expect(selectBooks([remote], () => older, now, noOp, now)).toEqual([]);
+    expect(selectBooks([remote], () => older, now, { A: check }, now)).toEqual([remote]);
+    expect(selectBooks([remote], () => undated, now, noOp, now)).toEqual([remote]);
+    const missingDate = { A: { ...check, noteDate: '' } };
+    expect(selectBooks([remote], () => undated, now, missingDate, now)).toEqual([]);
+  });
+
+  it('uses the individual UTC check day across daylight saving time, even after later syncs', () => {
+    for (const checked of ['2024-03-09', '2024-03-10']) {
+      const checks = { A: { ...check, checked, empty: true } };
+      expect(selectBooks([remote], () => undefined, now, checks, now)).toEqual([remote]);
+      expect(selectBooks([remote], () => remote, now, checks, now)).toEqual([remote]);
+    }
+    expect(selectBooks([remote], () => remote, now, { A: check }, now)).toEqual([]);
+  });
+
+  it('retries missing and invalid Amazon dates even with a check', () => {
+    for (const lastAnnotatedDate of [undefined, new Date(NaN)]) {
+      const invalid = { ...remote, lastAnnotatedDate };
+      const checks = { A: { ...check, annotated: '', empty: true } };
+      expect(selectBooks([invalid], () => invalid, now, checks, now)).toEqual([invalid]);
+      expect(selectBooks([invalid], () => invalid, now)).toEqual([invalid]);
+    }
+  });
+
+  it('retries invalid checks even when the local and remote dates match', () => {
+    for (const invalid of [
+      null,
+      {},
+      { ...check, empty: 'false' },
+      { ...check, checked: '2024-02-30' },
+      { ...check, checked: '2024-06-09' },
+      { ...check, noteDate: null },
+      { ...check, annotated: '' },
+    ]) {
+      const checks = { A: invalid as typeof check };
+      expect(selectBooks([remote], () => remote, now, checks, now)).toEqual([remote]);
+    }
+  });
+
+  it('limits only routine rechecks to 50 distinct books, oldest first, starting on day 90', () => {
+    const due = Array.from({ length: 51 }, (_, i) => ({ ...remote, asin: String(i) }));
+    const oldest = { ...remote, asin: 'oldest' };
+    const fresh = { ...remote, asin: 'new' };
+    const changed = { ...remote, asin: 'changed' };
+    const recent = { ...remote, asin: 'recent' };
+    const checks = {
+      ...Object.fromEntries(due.map((b) => [b.asin, check])),
+      oldest: { ...check, checked: '2024-03-10', empty: true, annotated: '2024-03-01' },
+      changed: { ...check, annotated: '2024-03-08' },
+      recent: { ...check, checked: '2024-03-10' },
+    };
+    const onDay90 = new Date('2024-06-09T00:00:00Z');
+    oldest.lastAnnotatedDate = new Date(2024, 2, 1);
+    const books = [due[0], ...due, recent, changed, fresh, oldest];
+    const find = (b: Book) => (b === oldest || b === fresh ? undefined : b);
+    const selected = selectBooks(books, find, now, checks, onDay90);
+    expect(selected).toEqual([fresh, changed, recent, oldest, ...due.slice(0, 49)]);
+  });
+});

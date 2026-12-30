@@ -195,13 +195,13 @@
         <div class="kp-syncmodal--complete-stats">
           <span class="kp-syncmodal--complete-count">{synced}</span>
           <span class="kp-syncmodal--complete-label">
-            {synced === 1 ? 'book' : 'books'} synced
+            {synced === 1 ? 'book' : 'books'} checked
           </span>
         </div>
         {#if highlights > 0}
           <div class="kp-syncmodal--complete-highlights">
             {highlights}
-            {highlights === 1 ? 'highlight' : 'highlights'} checked
+            {highlights === 1 ? 'highlight' : 'highlights'} checked · {$store.highlightsAdded ?? 0} added
           </div>
         {/if}
         {#if duration}

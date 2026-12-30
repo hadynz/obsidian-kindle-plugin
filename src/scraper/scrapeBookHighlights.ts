@@ -53,7 +53,8 @@ const parseHighlights = ($: Root): Highlight[] => {
 
 const scrapeBookHighlights = async (
   book: Book,
-  isCancelled?: () => boolean
+  isCancelled?: () => boolean,
+  onSkipped?: () => void
 ): Promise<Highlight[]> => {
   const results: Highlight[] = [];
   const seen = new Set<string>();
@@ -78,13 +79,15 @@ const scrapeBookHighlights = async (
   } while (token);
 
   ee.emit('syncLog', `Highlights and notes found: ${results.length}`);
-  if (skipped)
+  if (skipped) {
+    onSkipped?.();
     ee.emit(
       'syncLog',
       `Skipped ${skipped} ${
         skipped === 1 ? 'highlight' : 'highlights'
       } Amazon could not display`
     );
+  }
   return results;
 };
 

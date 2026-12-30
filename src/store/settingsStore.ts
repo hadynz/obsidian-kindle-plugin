@@ -3,8 +3,10 @@ import { writable } from 'svelte/store';
 import type KindlePlugin from '~/.';
 import { ee } from '~/eventEmitter';
 import type { AmazonAccountRegion, SyncMode } from '~/models';
+import type { BookChecks } from '~/sync/syncManager/diffBooks';
 
 type Settings = {
+  amazonChecks: BookChecks;
   amazonRegion: AmazonAccountRegion;
   highlightsFolder: string;
   lastSyncDate?: Date;
@@ -24,6 +26,7 @@ type Settings = {
 };
 
 const DEFAULT_SETTINGS: Settings = {
+  amazonChecks: {},
   amazonRegion: 'global',
   highlightsFolder: '/',
   lastSyncMode: 'amazon',
@@ -35,7 +38,8 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 const createSettingsStore = () => {
-  const store = writable(DEFAULT_SETTINGS);
+  const store = writable({ ...DEFAULT_SETTINGS });
+  let saving = Promise.resolve();
 
   let _plugin!: KindlePlugin;
 
@@ -45,6 +49,7 @@ const createSettingsStore = () => {
 
     const settings: Settings = {
       ...data,
+      amazonChecks: data.amazonChecks ?? {},
       lastSyncDate: data.lastSyncDate ? new Date(data.lastSyncDate) : undefined,
     };
 
@@ -84,14 +89,24 @@ const createSettingsStore = () => {
         lastSyncDate: settings.lastSyncDate ? settings.lastSyncDate.toJSON() : undefined,
       };
 
-      _plugin
-        .saveData(data)
+      // A slow earlier write must not replace the check results from a later one.
+      const plugin = _plugin;
+      saving = saving
+        .then(() => plugin.saveData(data))
         .catch((err) => console.error(`Error saving settings: ${String(err)}`));
     }
   });
 
+  const saveAmazonChecks = (previous: BookChecks, checks: BookChecks) => {
+    // A folder, store or account change during a run invalidates the snapshot.
+    store.update((state) =>
+      state.amazonChecks === previous ? { ...state, amazonChecks: checks } : state
+    );
+  };
+
   const setHighlightsFolder = (value: string) => {
     store.update((state) => {
+      if (state.highlightsFolder !== value) state.amazonChecks = {};
       state.highlightsFolder = value;
       return state;
     });
@@ -106,6 +121,7 @@ const createSettingsStore = () => {
 
   const logout = () => {
     store.update((state) => {
+      state.amazonChecks = {};
       state.isLoggedIn = false;
       return state;
     });
@@ -142,6 +158,7 @@ const createSettingsStore = () => {
 
   const setAmazonRegion = (value: AmazonAccountRegion) => {
     store.update((state) => {
+      if (state.amazonRegion !== value) state.amazonChecks = {};
       state.amazonRegion = value;
       return state;
     });
@@ -159,6 +176,7 @@ const createSettingsStore = () => {
     subscribe: store.subscribe,
     initialize,
     actions: {
+      saveAmazonChecks,
       setHighlightsFolder,
       login,
       logout,
