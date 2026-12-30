@@ -12,6 +12,10 @@ export class SyncCancellation {
     return this._cancelled;
   }
 
+  get totalCount(): number {
+    return this._totalCount;
+  }
+
   get isActive(): boolean {
     return this._active;
   }

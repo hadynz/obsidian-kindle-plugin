@@ -90,7 +90,7 @@
     <SyncStats />
     <div class="kp-idle--actions">
       <div class="kp-idle--controls">
-        <select class="dropdown" bind:value={selectedMode} disabled={isSyncing}>
+        <select aria-label="Sync method" class="dropdown" bind:value={selectedMode} disabled={isSyncing}>
           <option value="" disabled>Select a sync method…</option>
           <option value="amazon">Amazon Cloud</option>
           <option value="my-clippings">Upload "My Clippings" file</option>
@@ -262,6 +262,12 @@
 
   .kp-idle--controls :global(select.dropdown) {
     width: 220px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kp-idle--cover-rows-animate .kp-idle--cover-track {
+      animation: none;
+    }
   }
 
   @keyframes kp-idle-scroll {

@@ -13,10 +13,12 @@
 
 ## Sync Behavior
 
-- `diffBooks()` determines what to sync. Uses `updatedSince()` with `lastSyncDate`
-- If `lastSyncDate` is old/stale, ALL books come through (expected, not a bug)
-- Sync-on-boot uses `setTimeout` (from PR #328) to avoid "taking too long to load"
-- After a full re-sync, subsequent syncs are incremental
+- The sign-in window and the notebook client use the same persistent Electron session. `src/scraper/notebook.ts` uses session.fetch, available in recent desktop installers. Each page has a 30-second deadline. Cancellation stops waiting and ignores late responses.
+- The full notebook must have its validity marker. Later list fragments follow `library=list` with the already encoded token. Per-book fragments must omit that marker and contain both pagination fields. Empty values indicate the end of pagination. A missing field or repeated cursor is an error.
+- `planAmazonSync` scans the folder once. `BookIndex` matches Amazon books by ASIN and uses title plus legacy ID for notes without an ASIN. `diffBooks` selects new books, changed or unknown dates and recent activity. Single-note resync goes straight to that ASIN.
+- Per-book vault errors remain on the completion screen. Partial Amazon runs do not advance the last successful sync date. Optional product metadata and logout still use a rendered window.
+
+See the [roadmap](roadmap.md) for known gaps and validation before release.
 
 ## Properties Format (v2.0.0)
 

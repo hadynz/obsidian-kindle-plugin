@@ -4,6 +4,7 @@ import { get } from 'svelte/store';
 
 import type { Book, BookMetadata, KindleFile, KindleFrontmatter } from '~/models';
 import { settingsStore } from '~/store';
+import { BookIndex } from '~/sync/syncManager/bookIndex';
 import { mergeFrontmatter } from '~/utils';
 
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
@@ -21,7 +22,7 @@ export default class FileManager {
   public getKindleFile(book: Book): KindleFile | undefined {
     const allSyncedFiles = this.getKindleFiles();
 
-    const kindleFile = allSyncedFiles.find((file) => file.frontmatter.bookId === book.id);
+    const kindleFile = new BookIndex(allSyncedFiles, (file) => file.book).find(book);
 
     return kindleFile == null ? undefined : { ...kindleFile, book };
   }
@@ -155,12 +156,7 @@ export default class FileManager {
         return [];
       }
       
-      // Limit the number of files we process to prevent blocking
-      // Process files in smaller batches
-      const maxFilesToProcess = 1000;
-      const filesToProcess = filesInFolder.slice(0, maxFilesToProcess);
-      
-      return filesToProcess
+      return filesInFolder
         .map((file) => {
           try {
             return this.mapToKindleFile(file);
@@ -248,9 +244,7 @@ export default class FileManager {
   private generateUniqueFilePath(book: Book, metadata: BookMetadata): string {
     const filePath = bookFilePath(book, metadata);
 
-    const isDuplicate = this.vault
-      .getMarkdownFiles()
-      .some((v) => v.path === normalizePath(filePath));
+    const isDuplicate = this.vault.getAbstractFileByPath(normalizePath(filePath));
 
     if (isDuplicate) {
       const currentTime = new Date().getTime().toString();

@@ -8,7 +8,7 @@ import type { AmazonAccountRegion, Book } from '~/models';
 import { settingsStore } from '~/store';
 import { hash } from '~/utils';
 
-import { loadRemoteDom } from './loadRemoteDom';
+import { cursor, notebookPage, requireNotebook } from './notebook';
 
 /**
  * Amazon dates in the Kindle notebook looks like "Sunday October 24, 2021"
@@ -35,7 +35,7 @@ export const parseAuthor = (scrapedAuthor: string): string => {
 };
 
 export const parseImageUrl = (scrapedImageUrl: string): string => {
-  return scrapedImageUrl.replace(/\._SY\d+\./, '._SX1024.')?.trim();
+  return scrapedImageUrl?.replace(/\._SY\d+\./, '._SX1024.')?.trim();
 };
 
 export const parseBooks = ($: Root): Book[] => {
@@ -44,23 +44,25 @@ export const parseBooks = ($: Root): Book[] => {
   const booksEl = $('.kp-notebook-library-each-book').toArray();
 
   return booksEl.map((bookEl): Book => {
-    const title = $('h2.kp-notebook-searchable', bookEl).text()?.trim();
+    const asin = $(bookEl).attr('id');
+    requireNotebook(!!asin && /^[A-Za-z0-9_-]{1,64}$/.test(asin));
+    const title = $('h2.kp-notebook-searchable', bookEl).text()?.trim() || asin;
 
     const scrapedLastAnnotatedDate = $('[id^="kp-notebook-annotated-date"]', bookEl).val();
+    const date = scrapedLastAnnotatedDate
+      ? parseToDateString(scrapedLastAnnotatedDate, get(settingsStore).amazonRegion)
+      : undefined;
     const scrapedAuthor = $('p.kp-notebook-searchable', bookEl).text();
     const scrapedImageUrl = $('.kp-notebook-cover-image', bookEl).attr('src');
 
     return {
       id: hash(title),
-      asin: $(bookEl).attr('id'),
+      asin,
       title,
       author: parseAuthor(scrapedAuthor),
-      url: `${domainURL}/dp/${$(bookEl).attr('id')}`,
+      url: `${domainURL}/dp/${asin}`,
       imageUrl: parseImageUrl(scrapedImageUrl),
-      lastAnnotatedDate: parseToDateString(
-        scrapedLastAnnotatedDate,
-        get(settingsStore).amazonRegion
-      ),
+      lastAnnotatedDate: date && !isNaN(date.getTime()) ? date : undefined,
     };
   });
 };
@@ -68,22 +70,22 @@ export const parseBooks = ($: Root): Book[] => {
 const scrapeBooks = async (): Promise<Book[]> => {
   const region = currentAmazonRegion();
   ee.emit('syncLog', `Loading Kindle notebook from ${region.hostname}…`);
-  const { dom } = await loadRemoteDom(region.notebookUrl, 30000);
-  const books = parseBooks(dom);
-
-  // Amazon's Kindle notebook page typically shows up to 54 books per page
-  // If we get exactly 54, there may be more books on additional pages
-  // However, pagination requires complex interaction with Amazon's interface
-  // Users with more than 54 books may need to sync multiple times
-  // The sync process is intelligent and will only sync new/changed books
-  if (books.length === 54) {
-    console.log(
-      'Found 54 books. If you have more books, you may need to sync multiple times to get them all.'
-    );
-    ee.emit('syncLog', 'Note: Kindle notebook may show only 54 books per page');
-  }
-
-  return books;
+  const books = new Map<string, Book>();
+  const seen = new Set<string>();
+  let token = '';
+  do {
+    const dom = await notebookPage(token ? '?library=list&token=' + token : '');
+    const page = parseBooks(dom);
+    requireNotebook(!token || page.length > 0);
+    for (const book of page) {
+      if (!books.has(book.asin)) books.set(book.asin, book);
+    }
+    ee.emit('syncLog', `Found ${books.size} books in the Kindle notebook…`);
+    token = cursor(dom, 'library-next-page-start');
+    requireNotebook(!seen.has(token));
+    seen.add(token);
+  } while (token);
+  return [...books.values()];
 };
 
 export default scrapeBooks;

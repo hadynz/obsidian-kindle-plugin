@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile, SyncMode } from '~/models';
+import { syncCancellation } from '~/sync/syncCancellation';
 import { shortenTitle } from '~/utils';
 
 type Job = {
@@ -119,6 +120,7 @@ const createSyncModalStore = () => {
   });
 
   ee.on('loginComplete', (success: boolean) => {
+    if (!success) syncing('idle');
     addRootLog(success ? 'Login successful' : 'Login cancelled');
   });
 
@@ -157,6 +159,7 @@ const createSyncModalStore = () => {
       ...state,
       status: 'sync:syncing',
       currentJob: { book, index },
+      totalBooks: syncCancellation.totalCount,
     }));
   });
 
@@ -168,18 +171,21 @@ const createSyncModalStore = () => {
     });
   });
 
-  ee.on('syncSessionSuccess', () => {
-    addRootLog('Sync complete');
+  const finish = (message: string) => {
+    addRootLog(message);
     store.update((state) => ({
       ...InitialState,
       status: 'sync:complete' as const,
+      erroredJobs: state.erroredJobs,
       syncedCount: state.syncedCount,
       totalBooks: state.totalBooks,
       highlightsSynced: state.highlightsSynced,
       syncDurationMs: state.syncStartedAt ? Date.now() - state.syncStartedAt : undefined,
       activityLog: state.activityLog,
     }));
-  });
+  };
+  ee.on('syncSessionSuccess', () => finish('Sync complete'));
+  ee.on('syncSessionPartial', () => finish('Sync finished with errors'));
 
   ee.on('resyncComplete', () => syncing('idle'));
 

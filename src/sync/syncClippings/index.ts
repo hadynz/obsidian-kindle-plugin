@@ -44,22 +44,21 @@ export default class SyncKindleClippings {
         .map((t) => t.toLowerCase().trim())
         .filter((t) => t !== '');
 
-      syncCancellation.setTotalCount(bookHighlights.length);
+      const included = bookHighlights.filter(({ book }) => {
+        const title = book.title.toLowerCase().trim();
+        return !ignoredLower.some((pattern) => title.includes(pattern));
+      });
+      syncCancellation.setTotalCount(included.length);
 
-      for (const { book, highlights } of bookHighlights) {
+      for (const [index, { book, highlights }] of included.entries()) {
         if (syncCancellation.isCancelled) {
           break;
         }
 
-        const titleLower = book.title.toLowerCase().trim();
-        if (
-          ignoredLower.length > 0 &&
-          ignoredLower.some((pattern) => titleLower.includes(pattern))
-        ) {
-          continue;
-        }
+        ee.emit('syncBook', book, index);
         await this.syncManager.syncBook(book, highlights);
         syncCancellation.incrementSynced();
+        ee.emit('syncBookSuccess', book, highlights);
       }
 
       if (syncCancellation.isCancelled) {
