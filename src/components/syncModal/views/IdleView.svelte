@@ -61,7 +61,7 @@
 </button>
 {#if !$settingsStore.rereadDismissed}
   <div class="promo">
-    <a href="https://hady.geek.nz/reread/" target="_blank" rel="noreferrer">
+    <a href="https://hady.geek.nz/reread/?utm_source=obsidian" target="_blank" rel="noreferrer">
       <span class="logo" aria-hidden="true">re<span>:</span></span>
       <span class="copy"
         ><strong>Re:read for iPhone</strong>Take your Kindle highlights with you.</span
