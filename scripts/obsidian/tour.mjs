@@ -5,7 +5,7 @@ export default async (o) => {
   await o.screenshot('settings', 'Settings');
 
   await o.command('kindle-sync');
-  await o.expect('Choose a sync method');
+  await o.expect('Import highlights');
   await o.screenshot('sync-window');
 
   await o.importClippings();

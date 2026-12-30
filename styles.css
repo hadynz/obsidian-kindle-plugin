@@ -28,3 +28,116 @@
     );
   }
 }
+
+/* Highlights folder picker */
+.modal.kp-folder-picker {
+  width: min(480px, 94vw);
+}
+
+.kp-folder-browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  overflow-wrap: anywhere;
+}
+
+.kp-folder-browser nav,
+.kp-folder-browser form,
+.kp-folder-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.kp-folder-browser nav,
+.kp-folder-actions {
+  flex-wrap: wrap;
+}
+
+.kp-folder-browser nav {
+  gap: 2px;
+}
+
+.kp-folder-browser input {
+  width: 100%;
+  min-width: 0;
+}
+
+.kp-folder-browser nav button,
+.kp-folder-browser .kp-folder-row {
+  height: auto;
+  box-shadow: none;
+  background: transparent;
+  padding: 6px;
+  white-space: normal;
+  color: var(--text-muted);
+}
+
+.kp-folder-browser nav button:last-child {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.kp-folder-browser .svg-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.kp-folder-list {
+  height: min(32vh, 234px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.kp-folder-browser .kp-folder-row {
+  width: 100%;
+  justify-content: start;
+  gap: var(--size-4-2);
+  padding: 10px;
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.kp-folder-row span:last-child {
+  margin-inline-start: auto;
+}
+
+.kp-folder-browser nav button:enabled:hover,
+.kp-folder-browser .kp-folder-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.kp-folder-browser button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.kp-folder-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--text-muted);
+}
+
+.kp-folder-hint {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.kp-folder-browser [role='alert'] {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+.kp-folder-actions {
+  justify-content: flex-end;
+}
+
+.kp-folder-new {
+  gap: 6px;
+  margin-inline-end: auto;
+}

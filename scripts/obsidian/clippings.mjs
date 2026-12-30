@@ -19,26 +19,68 @@ const entry = (location, text, type = 'Highlight') =>
 
 export default async function (o) {
   const folder = 'lit/Highlights/Kindle/2026';
-  await o.evaluate("await app.vault.createFolder('lit/Highlights/Kindle/2026')");
   await o.openSettings();
   const settings = await o.window((w) => w.title.startsWith('Settings'));
-  try {
-    const selected = await settings.evaluate(
-      [
-        "const select = [...document.querySelectorAll('select')].find(s=>[...s.options].some(x=>x.value==='lit/Highlights/Kindle/2026'));",
-        'if (!select) return null;',
-        "select.value='lit/Highlights/Kindle/2026';",
-        "select.dispatchEvent(new Event('change',{bubbles:true}));",
-        'return select.value;',
-      ].join('\n')
+  const click = (page, selector) =>
+    page.evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');
+  const enter = (page, value) =>
+    page.evaluate(
+      'const input=document.querySelector(".kp-folder-picker input");input.value=' +
+        JSON.stringify(value) +
+        ';input.dispatchEvent(new Event("input", {bubbles:true}))'
     );
-    assert.equal(selected, folder);
+  try {
+    await settings.evaluate(
+      "Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Browse').click()"
+    );
+    await o.until(
+      'folder picker in settings',
+      () => settings.evaluate("return !!document.querySelector('.kp-folder-picker input')"),
+      5
+    );
+    await enter(settings, 'highlights/kindle');
+    await click(settings, '.kp-folder-row[data-path="lit/Highlights/Kindle"]');
+    await click(settings, '.kp-folder-actions .mod-cta');
+    assert(
+      await settings.evaluate(
+        "return document.body.innerText.includes('lit/Highlights/Kindle')"
+      )
+    );
     await settings.screenshot('nested-folder');
   } finally {
     settings.close();
   }
 
   await o.command('kindle-sync');
+  await o.expect('lit / Highlights / Kindle');
+  await click(o, '.destination');
+  await click(o, '.kp-folder-crumb[data-path="/"]');
+  await o.screenshot('browse');
+  await click(o, '.kp-folder-row[data-path="lit"]');
+  await click(o, '.kp-folder-row[data-path="lit/Highlights"]');
+  await click(o, '.kp-folder-new');
+  await enter(o, 'Kindle');
+  await click(o, '.kp-folder-picker form button');
+  await o.expect('already exists');
+  await click(o, '.kp-folder-actions button');
+  await click(o, '.kp-folder-row[data-path="lit/Highlights/Kindle"]');
+  await click(o, '.kp-folder-new');
+  await enter(o, '2026');
+  await o.screenshot('new-folder');
+  await click(o, '.kp-folder-picker form button');
+  await o.expect('No subfolders');
+  await click(o, '.kp-folder-actions button:nth-child(2)');
+  assert.equal(
+    await o.evaluate("return document.querySelector('.destination strong').title"),
+    'lit/Highlights/Kindle'
+  );
+  await click(o, '.destination');
+  await click(o, '.kp-folder-row[data-path="lit/Highlights/Kindle/2026"]');
+  await click(o, '.kp-folder-actions .mod-cta');
+  await o.expect('lit / Highlights / Kindle / 2026');
+  await o.closeModals();
+  await o.command('kindle-sync');
+  await o.expect('lit / Highlights / Kindle / 2026');
   const file = path.join(o.vault, 'My Clippings.txt');
   const read = () =>
     o.evaluate(

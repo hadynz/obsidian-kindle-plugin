@@ -19,6 +19,7 @@ type Settings = {
   syncOnBoot: boolean;
   downloadBookMetadata: boolean;
   ignoredBooks: string[];
+  rereadDismissed?: boolean;
 
   // Deprecated - delete eventually
   noteTemplate?: string;
@@ -73,7 +74,8 @@ const createSettingsStore = () => {
     });
   });
 
-  ee.on('syncSessionSuccess', () => {
+  ee.on('syncSessionSuccess', (scope) => {
+    if (scope === 'retry') return;
     store.update((state) => {
       state.lastSyncDate = new Date();
       return state;
@@ -106,7 +108,10 @@ const createSettingsStore = () => {
 
   const setHighlightsFolder = (value: string) => {
     store.update((state) => {
-      if (state.highlightsFolder !== value) state.amazonChecks = {};
+      if (state.highlightsFolder !== value) {
+        state.amazonChecks = {};
+        state.lastSyncDate = undefined;
+      }
       state.highlightsFolder = value;
       return state;
     });
@@ -176,6 +181,7 @@ const createSettingsStore = () => {
     subscribe: store.subscribe,
     initialize,
     actions: {
+      dismissReread: () => store.update((state) => ({ ...state, rereadDismissed: true })),
       saveAmazonChecks,
       setHighlightsFolder,
       login,

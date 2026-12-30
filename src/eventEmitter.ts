@@ -13,7 +13,7 @@ interface MessageEvents {
   fetchingBooks: () => void;
   fetchingBooksSuccess: (booksToSync: Book[], remoteBooks: Book[]) => void;
   syncSessionStart: (mode: SyncMode) => void;
-  syncSessionSuccess: () => void;
+  syncSessionSuccess: (scope?: 'retry') => void;
   syncSessionPartial: (warning?: string) => void;
   syncSessionFailure: (message: string) => void;
   syncBook: (book: Book, index: number) => void;

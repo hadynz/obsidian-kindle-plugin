@@ -11,6 +11,14 @@
 | `src/amazonRegion.ts`        | Amazon region definitions (10 regions supported)                   |
 | `src/models.ts`              | TypeScript interfaces (Book, BookHighlight, etc.)                  |
 
+## Shelf and destination
+
+The sync window reads cached note counts for the selected destination. It shows up to five recently modified books with local illustrations when Kindle cover images are missing. The Re:read link opens the public information page on click. Dismissal is stored with the vault's plugin settings.
+
+**Save to** and **Settings → Browse** use the same picker. Search matches full paths across the vault. **New folder** creates a child in the current folder and enters it. **Use this folder** saves the destination for future syncs and clears per-book checks and the previous sync time when the path changes. Cancelling leaves created folders in place. Existing notes stay where they are. As before, vault root includes only top-level notes, while a named destination includes nested notes.
+
+Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/shelf.mjs` after building to check populated shelves, folder changes, dismissal and missing folders with a disposable vault.
+
 ## Sync Behavior
 
 - The sign-in window and the notebook client use the same persistent Electron session. Sign-in ends on a matching regional reader origin and protocol, closure, cancellation, a fatal load failure or five minutes without completion. A retry replaces any outstanding window. `src/scraper/notebook.ts` uses session.fetch, available in recent desktop installers. Each page has a 30-second deadline. Cancellation stops waiting and ignores late responses.
@@ -19,7 +27,7 @@
 - After a successful Amazon check, `amazonChecks` in the plugin's data records the ASIN, Amazon annotation date, UTC check day and whether the notebook was empty. When a check adds nothing, the plugin remembers any different date left in the note. It leaves the note untouched and creates no file for empty notebooks. Logout, region changes and folder changes clear the checks.
 - A matching check can skip a download once the check day is at least two calendar days past the annotation date. Missing or ambiguous notes, changed or unknown dates, interrupted checks and unavailable highlights prompt a retry. A confirmed empty notebook needs no note. After 90 days, each run revisits up to 50 of the oldest matching checks. New and changed books have no cap. Notes without a check still use the previous sync date for recent activity.
 - On new notes, the plugin skips optional product metadata when neither template references it. It checks both templates with the Nunjucks parser and keeps downloads enabled for unrecognized syntax or included templates when the setting allows downloads.
-- Per-book vault errors remain on the completion screen. Partial Amazon runs do not advance the last successful sync date. Optional product metadata and logout still use a rendered window.
+- Per-book vault errors remain on the completion screen. Partial Amazon runs do not advance the last successful sync date. Retrying failed books indexes the full notebook for safe matching, then downloads only the requested ASINs. The retry preserves the previous sync time if other planned books remain. Optional product metadata and logout still use a rendered window.
 - Ambiguous matches and occupied filenames fail without changing those notes. Before an update, the plugin checks identity against the file on disk. It compares the contents again inside `Vault.process` to avoid losing concurrent edits. Older Obsidian versions fall back to a separate read and write, which leaves a race between the two operations.
 
 ### Annotation identity

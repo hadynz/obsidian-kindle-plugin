@@ -22,7 +22,7 @@ export default async (o) => {
   if (!email) console.log('no test account set: checking the email step only');
 
   await o.command('kindle-sync');
-  await o.expect('Choose a sync method');
+  await o.expect('Import highlights');
   await o.evaluate(`const select = document.querySelector('.modal select');
     select.value = 'amazon'; select.dispatchEvent(new Event('change', { bubbles: true }))`);
   await o.evaluate(`document.querySelector('.modal button.mod-cta').click()`);

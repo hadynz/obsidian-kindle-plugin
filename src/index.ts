@@ -167,13 +167,13 @@ export default class KindlePlugin extends Plugin {
 
   private showSyncModal(): void {
     new SyncModal(this.app, {
-      onOnlineSync: () => this.startAmazonSync(),
+      onOnlineSync: (retryAsins) => this.startAmazonSync(retryAsins),
       onMyClippingsSync: () => this.syncClippings.startSync(),
     }).show();
   }
 
-  private async startAmazonSync(): Promise<void> {
-    await this.syncAmazon.startSync();
+  private async startAmazonSync(retryAsins?: string[]): Promise<void> {
+    await this.syncAmazon.startSync(retryAsins);
   }
 
   private async migrateProperties(): Promise<void> {
