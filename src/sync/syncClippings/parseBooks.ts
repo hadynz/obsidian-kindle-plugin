@@ -1,4 +1,5 @@
-import { Book, readMyClippingsFile } from '@hadynz/kindle-clippings';
+import type { Book } from '@hadynz/kindle-clippings';
+import { ParsedBlock } from '@hadynz/kindle-clippings/dist/blocks/ParsedBlock';
 import fs from 'fs';
 import moment from 'moment';
 
@@ -37,20 +38,54 @@ const normalizeMetadataDate = (line: string): string => {
   return date.isValid() ? prefix + date.toISOString() : prefix;
 };
 
-const normalizeClippingDates = (content: string): string => {
-  if (!content.includes('年')) return content;
-  let nonemptyLines = 0;
-  return content
-    .split('\n')
-    .map((line) => {
-      if (line.includes('==========')) nonemptyLines = 0;
-      else if (line.trim() && ++nonemptyLines === 2) return normalizeMetadataDate(line);
-      return line;
-    })
-    .join('\n');
+// Kindle can wrap a book title onto several lines. The metadata is the first
+// dashed header line, and all lines after it belong to the clipping body.
+const parseEntry = (lines: string[]): ParsedBlock => {
+  let metadataIndex = 1;
+  while (lines[metadataIndex] === '') metadataIndex++;
+  const firstCandidate = metadataIndex;
+  while (lines[metadataIndex] && !lines[metadataIndex].startsWith('-')) {
+    // Preserve the parser's support for a metadata line without a leading dash.
+    if (metadataIndex === firstCandidate && lines[metadataIndex].includes('|')) break;
+    metadataIndex++;
+  }
+  const header = lines[metadataIndex];
+  if (!header?.includes('|')) throw new Error('Missing clipping metadata');
+
+  // The library treats 页 as a separator before a location, even on entries
+  // that only give a page. Keep the Chinese annotation type for its parser.
+  const metadata = normalizeMetadataDate(header)
+    .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1-')
+    .replace(
+      /第\s*(\d+(?:\s*[-–]\s*\d+)?)\s*页\s*(的(?:书签|标注|笔记))(?=\s*\|)/,
+      '$2 on page $1'
+    );
+
+  const block = new ParsedBlock({
+    titleLine: lines.slice(0, metadataIndex).filter(Boolean).join(' '),
+    metadataLine: metadata,
+    contentLines: lines
+      .slice(metadataIndex + 1)
+      .filter(Boolean)
+      .join('\n'),
+  });
+  // The upstream parser guesses 'page' for authorless books, even when
+  // the device explicitly labels the position as a Kindle location.
+  if (!block.location && block.page && /(?:\blocation\b|位置)/i.test(header.split('|')[0])) {
+    block.location = block.page;
+    block.page = undefined;
+  }
+  if (block.type !== 'BOOKMARK' && !block.content) throw new Error('Empty clipping body');
+  return block;
 };
 
 const toBookHighlight = (book: Book): BookHighlight => {
+  // Leave unlocated records in their original slots. Sorting only comparable
+  // positions keeps location 100 after 20 and preserves ties in file order.
+  const located = book.annotations
+    .filter((entry) => entry.location?.from != null)
+    .sort((a, b) => a.location.from - b.location.from);
+  let next = 0;
   return {
     book: {
       id: hash(book.title),
@@ -58,6 +93,7 @@ const toBookHighlight = (book: Book): BookHighlight => {
       author: book.author,
     },
     highlights: book.annotations
+      .map((entry) => (entry.location?.from != null ? located[next++] : entry))
       .filter(
         (entry) =>
           entry.type === 'HIGHLIGHT' || entry.type === 'UNKNOWN' || entry.type === 'NOTE'
@@ -75,11 +111,44 @@ const toBookHighlight = (book: Book): BookHighlight => {
   };
 };
 
-export const parseBooks = (file: string): BookHighlight[] => {
-  const clippingsFileContent = fs.readFileSync(file, 'utf8');
+export const parseBooks = (
+  file: string,
+  onWarning: (message: string) => void = console.warn
+): BookHighlight[] => {
+  const rows: ParsedBlock[] = [];
+  const skipped: number[] = [];
+  let entry: string[] = [];
+  let firstLine = 1;
 
-  const parsedRows = readMyClippingsFile(normalizeClippingDates(clippingsFileContent));
-  const books = groupClippings(parsedRows);
+  const finishEntry = () => {
+    if (!entry.length) return;
+    try {
+      rows.push(parseEntry(entry));
+    } catch {
+      skipped.push(firstLine);
+    }
+    entry = [];
+  };
 
-  return books.map(toBookHighlight);
+  const content = fs.readFileSync(file, 'utf8');
+  for (const [index, rawLine] of content.split(/\r\n|[\r\n]/).entries()) {
+    const line = rawLine.trim();
+    if (/^={10,}$/.test(line)) {
+      finishEntry();
+    } else if (line || entry.length) {
+      if (!entry.length) firstLine = index + 1;
+      entry.push(line);
+    }
+  }
+  finishEntry();
+
+  if (skipped.length) {
+    const lines = skipped.slice(0, 10).join(', ') + (skipped.length > 10 ? ', …' : '');
+    const message = `Skipped ${skipped.length} unreadable My Clippings ${
+      skipped.length === 1 ? 'entry' : 'entries'
+    } starting at ${skipped.length === 1 ? 'line' : 'lines'} ${lines}.`;
+    if (!rows.length) throw new Error(message);
+    onWarning(message);
+  }
+  return groupClippings(rows).map(toBookHighlight);
 };

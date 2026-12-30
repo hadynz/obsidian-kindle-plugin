@@ -5,11 +5,16 @@ export const trimMultipleLines = (content: string): string => {
 };
 
 export const generateAppLink = (bookAsin: string, highlight?: Highlight): string => {
-  if (bookAsin == null) {
+  const asin = bookAsin?.trim();
+  if (!asin) {
     return null;
   }
-  if (highlight?.location != null) {
-    return `kindle://book?action=open&asin=${bookAsin}&location=${highlight.location}`;
+
+  const params = new URLSearchParams({ action: 'open', asin });
+  // Kindle links need a single location. A clippings range links to its start.
+  const location = /^(\d+)(?:\s*[-–—]\s*\d+)?$/.exec(highlight?.location?.trim() ?? '')?.[1];
+  if (location) {
+    params.set('location', location);
   }
-  return `kindle://book?action=open&asin=${bookAsin}`;
+  return `kindle://book?${params.toString()}`;
 };

@@ -43,6 +43,7 @@ export type SyncModalState = {
   syncError: string | undefined;
   jobs?: Job[] | undefined;
   erroredJobs: JobError[];
+  importWarning?: string;
   isCancelling?: boolean;
   totalBooks?: number;
   remoteBookCount?: number;
@@ -172,12 +173,13 @@ const createSyncModalStore = () => {
     });
   });
 
-  const finish = (message: string) => {
+  const finish = (message: string, importWarning?: string) => {
     addRootLog(message);
     store.update((state) => ({
       ...InitialState,
       status: 'sync:complete' as const,
       erroredJobs: state.erroredJobs,
+      importWarning,
       syncedCount: state.syncedCount,
       totalBooks: state.totalBooks,
       highlightsSynced: state.highlightsSynced,
@@ -187,7 +189,7 @@ const createSyncModalStore = () => {
     }));
   };
   ee.on('syncSessionSuccess', () => finish('Sync complete'));
-  ee.on('syncSessionPartial', () => finish('Sync finished with errors'));
+  ee.on('syncSessionPartial', (warning) => finish('Sync finished with errors', warning));
 
   ee.on('resyncComplete', () => syncing('idle'));
 

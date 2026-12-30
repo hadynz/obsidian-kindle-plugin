@@ -32,7 +32,12 @@ export default class SyncKindleClippings {
       ee.emit('syncSessionStart', 'my-clippings');
 
       ee.emit('syncLog', 'Reading My Clippings file…');
-      const bookHighlights = parseBooks(clippingsFile);
+      let warning: string;
+      let failed = false;
+      const bookHighlights = parseBooks(clippingsFile, (message) => {
+        warning = message;
+        ee.emit('syncLog', message);
+      });
       ee.emit(
         'syncLog',
         `Parsed ${bookHighlights.length} book${
@@ -60,16 +65,24 @@ export default class SyncKindleClippings {
         }
 
         ee.emit('syncBook', book, index);
-        const added = await this.syncManager.syncBook(book, highlights, files);
-        syncCancellation.incrementSynced();
-        ee.emit('syncBookSuccess', book, highlights, added);
+        try {
+          const added = await this.syncManager.syncBook(book, highlights, files);
+          if (syncCancellation.isCancelled) break;
+          syncCancellation.incrementSynced();
+          ee.emit('syncBookSuccess', book, highlights, added);
+        } catch (error) {
+          if (syncCancellation.isCancelled) break;
+          failed = true;
+          ee.emit('syncBookFailure', book, String(error));
+        }
       }
 
       if (syncCancellation.isCancelled) {
         syncCancellation.complete();
       } else {
         syncCancellation.reset();
-        ee.emit('syncSessionSuccess');
+        if (warning || failed) ee.emit('syncSessionPartial', warning);
+        else ee.emit('syncSessionSuccess');
       }
     } catch (error) {
       if (syncCancellation.isCancelled) {

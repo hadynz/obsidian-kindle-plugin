@@ -178,6 +178,9 @@
 
 {#if $store.status === 'sync:complete'}
   <div class="kp-syncmodal--sync-content">
+    {#if $store.importWarning}
+      <div class="kp-syncmodal--error" role="alert">{$store.importWarning}</div>
+    {/if}
     {#if failed}
       <div class="kp-syncmodal--error" role="alert">
         {failed} {failed === 1 ? 'book' : 'books'} could not be synced
@@ -187,7 +190,7 @@
           {/each}
         </ul>
       </div>
-    {:else}
+    {:else if !$store.importWarning}
       <div class="kp-syncmodal--complete-icon">✓</div>
     {/if}
     <div class="kp-syncmodal--progress">
@@ -209,7 +212,7 @@
             Completed in {formatDuration(duration)}
           </div>
         {/if}
-      {:else if !failed}
+      {:else if !failed && !$store.importWarning}
         <span class="kp-syncmodal--progress-message">All books up to date</span>
       {/if}
     </div>
