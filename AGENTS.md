@@ -33,7 +33,19 @@ npm run build   # webpack; CI does not run this on PRs, so run it yourself
 
 Run all three checks before opening a PR. If `tsc` reports errors inside `node_modules`, suspect a newly released dependency, not your change.
 
-**What cannot be tested in a container or CI:** Amazon login, a live Amazon sync, and anything shown in the Obsidian UI. Cover the logic with unit tests, and list in the PR what the owner should check by hand in Obsidian. Never claim to have tested these.
+**What cannot be tested in a container or CI:** Amazon login and a live Amazon sync. Cover the logic with unit tests, and list in the PR what the owner should check by hand. Never claim to have tested these.
+
+## Try It in the Real Obsidian
+
+Automated sessions have Obsidian and a virtual screen, installed by `.factory/setup.sh`. For any change a user can see, take screenshots of the built plugin and look at them:
+
+```bash
+npm run build
+node scripts/obsidian/run.mjs                      # default tour; saves to obsidian-screenshots/
+node scripts/obsidian/run.mjs out /tmp/steps.mjs   # your own steps; start from tour.mjs
+```
+
+It covers the settings, the sync window, a My Clippings import and the resulting notes, in a new vault each time. Attach the screenshots that show the change, before and after where that helps, and don't commit them. If `obsidian` or `Xvfb` is missing, say so instead of claiming to have checked the UI.
 
 ## Documentation
 

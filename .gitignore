@@ -26,3 +26,6 @@ tsconfig.tsbuildinfo
 
 # AI agent working state
 .sisyphus
+
+# screenshots from scripts/obsidian
+obsidian-screenshots
