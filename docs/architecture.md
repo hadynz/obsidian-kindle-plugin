@@ -13,7 +13,7 @@
 
 ## Shelf and destination
 
-The sync window reads cached note counts for the selected destination. It shows up to five recently modified books with local illustrations when Kindle cover images are missing. The Re:read link opens the public information page on click. Dismissal is stored with the vault's plugin settings.
+The sync window reads cached note counts for the selected destination. It shows up to five recently modified books with local illustrations when Kindle cover images are missing. Clicking the Re:read link opens its homepage with the fixed referral tag `utm_source=obsidian`. The link includes no vault or user data. Dismissal is stored with the vault's plugin settings.
 
 **Save to** and **Settings → Browse** use the same picker. Search matches full paths across the vault. **New folder** creates a child in the current folder and enters it. **Use this folder** saves the destination for future syncs and clears per-book checks and the previous sync time when the path changes. Cancelling leaves created folders in place. Existing notes stay where they are. As before, vault root includes only top-level notes, while a named destination includes nested notes.
 

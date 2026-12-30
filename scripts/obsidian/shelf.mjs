@@ -71,7 +71,7 @@ export default async function (o) {
   await click('.modal .promo a');
   await o.until(
     'Re:read landing page sent to the browser',
-    () => o.sentToBrowser().includes('https://hady.geek.nz/reread/'),
+    () => o.sentToBrowser().includes('https://hady.geek.nz/reread/?utm_source=obsidian'),
     5
   );
   await click('.modal .promo button');
