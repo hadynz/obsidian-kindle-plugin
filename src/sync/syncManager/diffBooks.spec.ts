@@ -2,12 +2,18 @@ import faker from 'faker';
 
 import type { Book } from '~/models';
 
-import { diffBooks } from './diffBooks';
+import { BookIndex } from './bookIndex';
+import { diffBooks as selectBooks } from './diffBooks';
+
+function diffBooks(remote: Book[], vault: Book[], lastSync: Date): Book[] {
+  const index = new BookIndex(vault, (book) => book, remote);
+  return selectBooks(remote, (book) => index.find(book), lastSync);
+}
 
 const book = (id: string, lastAnnotatedDate?: Date): Book => {
   return {
     id,
-    title: faker.lorem.words(3),
+    title: 'Title ' + id,
     author: faker.name.findName(),
     lastAnnotatedDate,
   };
@@ -64,4 +70,28 @@ describe('diffBooks', () => {
     const actualBooks = diffBooks(remoteBooks, vaultBooks, new Date());
     expect(actualBooks.map((a) => a.id)).toEqual(['1']);
   });
+});
+
+it('keeps both books when the title checksums collide', () => {
+  const one = { ...book('1', new Date(2019, 1, 1)), asin: 'A' };
+  const two = { ...book('1', new Date(2019, 1, 1)), asin: 'B' };
+  expect(diffBooks([one, two], [], new Date())).toEqual([one, two]);
+  expect(diffBooks([one, two], [two], new Date())).toEqual([one]);
+});
+
+it('recognizes a changed title by ASIN and rejects an unrelated legacy checksum', () => {
+  const old = { ...book('1', new Date(2019, 1, 1)), asin: 'A' };
+  const renamed = { ...book('2', new Date(2019, 1, 1)), asin: 'A' };
+  expect(diffBooks([renamed], [old], new Date())).toEqual([]);
+  expect(diffBooks([old], [{ ...book('1'), title: 'Different' }], new Date())).toEqual([old]);
+});
+
+it('does not let multiple editions share one legacy note', () => {
+  const legacy = book('1', new Date(2019, 1, 1));
+  const editions = [
+    { ...legacy, asin: 'A' },
+    { ...legacy, asin: 'B' },
+  ];
+  expect(diffBooks(editions, [legacy], new Date())).toEqual(editions);
+  expect(diffBooks([editions[0]], [legacy], new Date())).toEqual([]);
 });

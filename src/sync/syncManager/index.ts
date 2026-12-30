@@ -5,10 +5,12 @@ import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
 import { scrapeBookMetadata } from '~/scraper';
 import { settingsStore } from '~/store';
+import { syncCancellation } from '~/sync/syncCancellation';
 
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
 
+import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
 
 export default class SyncManager {
@@ -16,39 +18,53 @@ export default class SyncManager {
     this.fileManager = fileManager;
   }
 
-  public filterBooksToSync(remoteBooks: Book[]): Book[] {
+  public async indexVault(remoteBooks: Book[]): Promise<BookIndex<KindleFile>> {
+    const notes = remoteBooks.length ? await this.fileManager.scanForSync() : [];
+    return new BookIndex(notes, (file) => file.book, remoteBooks);
+  }
+
+  public async planAmazonSync(
+    remoteBooks: Book[]
+  ): Promise<{ books: Book[]; files: BookIndex<KindleFile> }> {
     const lastSyncDate = get(settingsStore).lastSyncDate;
     const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
-    const vaultBooks = this.fileManager.getKindleFiles();
-
-    const booksToSync = diffBooks(
-      remoteBooks,
-      vaultBooks.map((v) => v.book),
-      lastSyncDate
-    );
+    const files = await this.indexVault(remoteBooks);
+    const booksToSync = diffBooks(remoteBooks, (book) => files.find(book)?.book, lastSyncDate);
 
     if (ignoredBooks.length === 0) {
-      return booksToSync;
+      return { books: booksToSync, files };
     }
 
-    const ignoredLower = ignoredBooks.map((t) => t.toLowerCase().trim()).filter((t) => t !== '');
-    return booksToSync.filter((book) => {
+    const ignoredLower = ignoredBooks
+      .map((t) => t.toLowerCase().trim())
+      .filter((t) => t !== '');
+    const books = booksToSync.filter((book) => {
       const titleLower = book.title.toLowerCase().trim();
       return !ignoredLower.some((pattern) => titleLower.includes(pattern));
     });
+    return { books, files };
   }
 
-  public async syncBook(book: Book, highlights: Highlight[]): Promise<void> {
+  public async syncBook(
+    book: Book,
+    highlights: Highlight[],
+    files: BookIndex<KindleFile>
+  ): Promise<void> {
     if (highlights.length === 0) {
       return; // No highlights for book. Skip sync
     }
 
-    const file = this.fileManager.getKindleFile(book);
+    const file = files.find(book);
+    if (file === null) {
+      throw new Error(
+        `Ambiguous Kindle notes or editions for "${book.title}". No note was changed.`
+      );
+    }
 
     if (file == null) {
       await this.createBook(book, highlights);
     } else {
-      await this.resyncBook(file, book, highlights);
+      await this.resyncBook({ ...file, book }, book, highlights);
     }
   }
 
@@ -61,7 +77,7 @@ export default class SyncManager {
 
     const diffs = diffManager.diff(remoteHighlights);
 
-    if (diffs.length > 0) {
+    if (diffs.length > 0 && !syncCancellation.isCancelled) {
       await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs);
     }
 
@@ -70,6 +86,7 @@ export default class SyncManager {
 
   private async createBook(book: Book, highlights: Highlight[]): Promise<void> {
     const metadata = await this.syncMetadata(book);
+    if (syncCancellation.isCancelled) return;
 
     const content = getRenderers().fileRenderer.render({ book, highlights, metadata });
 

@@ -57,46 +57,29 @@ const createFileStore = () => {
       }
     };
 
-    window.setTimeout(() => {
-      try {
-        updateFileCount();
-      } catch (error) {
-        console.warn('Error updating file count on initial subscribe:', error);
-      }
-    }, 0);
-
-    window.setTimeout(() => {
-      try {
-        updateFileCount();
-      } catch (error) {
-        console.warn('Error updating file count on delayed initial subscribe:', error);
-      }
-    }, 2000);
-
-    // Don't update immediately - wait for Obsidian to be ready
-    // This prevents blocking during plugin initialization
-    ee.on('obsidianReady', () => {
-      // Add a longer delay to ensure everything is fully initialized
-      // and metadata cache is fully populated
-      window.setTimeout(() => {
-        try {
-          updateFileCount();
-        } catch (error) {
-          console.warn('Error in delayed file count update:', error);
-        }
-      }, 2000);
-    });
-
-    // Delay fetching of latest count to give Obsidian time to cache newly created file
-    ee.on('syncBookSuccess', () => {
-      window.setTimeout(() => {
-        try {
-          updateFileCount();
-        } catch (error) {
-          console.warn('Error updating file count after sync:', error);
-        }
-      }, 500);
-    });
+    // Refresh once after a run. Re-scanning the entire vault for every
+    // book is quadratic, and subscriptions must not outlive the modal.
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(updateFileCount, 500);
+    };
+    const initial = window.setTimeout(updateFileCount, 0);
+    timer = window.setTimeout(updateFileCount, 2000);
+    ee.on('obsidianReady', refresh);
+    ee.on('syncSessionSuccess', refresh);
+    ee.on('syncSessionPartial', refresh);
+    ee.on('syncCancelled', refresh);
+    ee.on('resyncComplete', refresh);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearTimeout(timer);
+      ee.off('obsidianReady', refresh);
+      ee.off('syncSessionSuccess', refresh);
+      ee.off('syncSessionPartial', refresh);
+      ee.off('syncCancelled', refresh);
+      ee.off('resyncComplete', refresh);
+    };
   });
 
   return {

@@ -3,9 +3,7 @@ import moment from 'moment';
 
 import type { Book } from '~/models';
 
-const isEqual = (book1: Book, book2: Book): boolean => {
-  return book1.id === book2.id;
-};
+import { legacyKey } from './bookIndex';
 
 const isSameDate = (date1: Date | undefined, date2: Date | undefined): boolean => {
   return date1?.getTime() === date2?.getTime();
@@ -23,20 +21,23 @@ const updatedSince = (book: Book, lastSyncDate: Date): boolean => {
 
 export const diffBooks = (
   remoteBooks: Book[],
-  vaultBooks: Book[],
+  find: (book: Book) => Book | undefined,
   lastSyncDate: Date
 ): Book[] => {
-  const newBooks = remoteBooks.filter((remote) => !vaultBooks.some((v) => isEqual(v, remote)));
-
-  const diffAnnotatedDates = remoteBooks.filter((remote) =>
-    vaultBooks.some(
-      (v) => isEqual(v, remote) && !isSameDate(remote.lastAnnotatedDate, v.lastAnnotatedDate)
+  const newBooks: Book[] = [];
+  const changed: Book[] = [];
+  const recent: Book[] = [];
+  for (const book of remoteBooks) {
+    const existing = find(book);
+    if (!existing) newBooks.push(book);
+    else if (
+      (book.asin && !book.lastAnnotatedDate) ||
+      !isSameDate(book.lastAnnotatedDate, existing.lastAnnotatedDate)
     )
+      changed.push(book);
+    else if (updatedSince(book, lastSyncDate)) recent.push(book);
+  }
+  return _.uniqBy([...newBooks, ...changed, ...recent], (book) =>
+    book.asin ? 'asin:' + book.asin : legacyKey(book)
   );
-
-  const updatedBooks = remoteBooks.filter((remote) =>
-    vaultBooks.some((v) => isEqual(v, remote) && updatedSince(remote, lastSyncDate))
-  );
-
-  return _.uniqBy([...newBooks, ...diffAnnotatedDates, ...updatedBooks], (book) => book.id);
 };

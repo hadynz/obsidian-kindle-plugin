@@ -40,7 +40,7 @@ export const diffLists = (
    * Use an ES6 Map to ensure key orders are preserved
    */
   const syncState = new Map<string, DiffIndex>();
-  remotes.forEach((r) => syncState.set(r.id, { highlight: r, exists: !diff.contains(r) }));
+  remotes.forEach((r) => syncState.set(r.id, { highlight: r, exists: !diff.includes(r) }));
 
   return diff.map((remote): DiffResult => {
     const next = getNextNeighbour(syncState, remote.id);

@@ -4,6 +4,8 @@ import { get } from 'svelte/store';
 
 import type { Book, BookMetadata, KindleFile, KindleFrontmatter } from '~/models';
 import { settingsStore } from '~/store';
+import { syncCancellation } from '~/sync/syncCancellation';
+import { legacyKey } from '~/sync/syncManager/bookIndex';
 import { mergeFrontmatter } from '~/utils';
 
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
@@ -11,168 +13,134 @@ import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
 const SyncingStateKey = 'kindle-sync';
 const PropertyPrefix = 'kindle-';
 
+// Older plugin versions left a nested block alongside newer flat properties.
+// Prefer the flat values, retaining the legacy ASIN if it is the only one.
+function toKindleFile(file: TFile, data: Record<string, unknown>): KindleFile | undefined {
+  if (!data) return;
+  const nested = data[SyncingStateKey] as KindleFrontmatter | undefined;
+  const flat = data['kindle-bookId'] != null || data['kindle-asin'] != null;
+  if (!flat && !nested) return;
+
+  const flatAsin = String(data['kindle-asin'] ?? '').trim();
+  const nestedAsin = String(nested?.asin ?? '').trim();
+  if (flatAsin && nestedAsin && flatAsin !== nestedAsin) {
+    throw new Error(`Conflicting Kindle identities in ${file.path}`);
+  }
+  const bookId = data['kindle-bookId'] ?? nested?.bookId;
+  const date = data['kindle-lastAnnotatedDate'] ?? nested?.lastAnnotatedDate;
+  const frontmatter: KindleFrontmatter = {
+    bookId: bookId == null ? undefined : String(bookId),
+    asin: flatAsin || nestedAsin || undefined,
+    title: String(data['kindle-title'] ?? nested?.title ?? ''),
+    author: String(data['kindle-author'] ?? nested?.author ?? ''),
+    lastAnnotatedDate:
+      date instanceof Date ? date.toISOString().slice(0, 10) : (date as string),
+    bookImageUrl: (data['kindle-bookImageUrl'] as string) ?? nested?.bookImageUrl,
+    highlightsCount: (data['kindle-highlightsCount'] as number) ?? nested?.highlightsCount,
+  };
+  if (!frontmatter.asin && (!frontmatter.bookId || !frontmatter.title)) {
+    throw new Error(`Incomplete Kindle identity in ${file.path}`);
+  }
+  return { file, frontmatter, book: frontMatterToBook(frontmatter) };
+}
+
+function parseNote(file: TFile, text: string): KindleFile | undefined {
+  // Only parse YAML, never gray-matter's executable language extensions.
+  if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || !text.includes('kindle-')) return;
+  try {
+    // Passing options disables gray-matter's unbounded cache of full notes.
+    return toKindleFile(file, matter(text, {}).data);
+  } catch {
+    throw new Error(`Could not read Kindle properties in ${file.path}`);
+  }
+}
+
 export default class FileManager {
+  private originals = new WeakMap<KindleFile, string>();
+
   constructor(private vault: Vault, private metadataCache: MetadataCache) {}
 
-  public async readFile(file: KindleFile): Promise<string> {
-    return await this.vault.cachedRead(file.file);
-  }
-
-  public getKindleFile(book: Book): KindleFile | undefined {
-    const allSyncedFiles = this.getKindleFiles();
-
-    const kindleFile = allSyncedFiles.find((file) => file.frontmatter.bookId === book.id);
-
-    return kindleFile == null ? undefined : { ...kindleFile, book };
-  }
-
-  public mapToKindleFile(fileOrFolder: TAbstractFile): KindleFile | undefined {
-    try {
-      if (fileOrFolder instanceof TFolder) {
-        return undefined;
-      }
-
-      const file = fileOrFolder as TFile;
-
-      // Check if metadata cache is available - if not, return undefined to prevent blocking
-      if (!this.metadataCache) {
-        return undefined;
-      }
-
-      const fileCache = this.metadataCache.getFileCache(file);
-
-      // File cache can be undefined if this file was just created and not yet cached by Obsidian
-      // Try both nested format (legacy) and flat format (new)
-      let kindleFrontmatter: KindleFrontmatter | undefined;
-      
-      if (fileCache?.frontmatter) {
-        // Try nested format first (legacy support)
-        kindleFrontmatter = fileCache.frontmatter[SyncingStateKey] as KindleFrontmatter | undefined;
-        
-        // If not found, try flat format (new Obsidian properties format)
-        if (!kindleFrontmatter && fileCache.frontmatter[`${PropertyPrefix}bookId`]) {
-          kindleFrontmatter = {
-            bookId: fileCache.frontmatter[`${PropertyPrefix}bookId`] as string,
-            title: fileCache.frontmatter[`${PropertyPrefix}title`] as string,
-            author: fileCache.frontmatter[`${PropertyPrefix}author`] as string,
-            asin: fileCache.frontmatter[`${PropertyPrefix}asin`] as string | undefined,
-            lastAnnotatedDate: fileCache.frontmatter[`${PropertyPrefix}lastAnnotatedDate`] as string | undefined,
-            bookImageUrl: fileCache.frontmatter[`${PropertyPrefix}bookImageUrl`] as string | undefined,
-            highlightsCount: fileCache.frontmatter[`${PropertyPrefix}highlightsCount`] as number | undefined,
-          };
+  private async readNote(file: TFile): Promise<string> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.vault.read(file);
+      } catch {
+        if (attempt === 3 || syncCancellation.isCancelled) {
+          throw new Error(`Could not read ${file.path}. Check that it is available locally.`);
         }
+        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
       }
+    }
+  }
 
-      if (kindleFrontmatter == null) {
-        return undefined;
-      }
+  public async readFile(file: KindleFile): Promise<string> {
+    const text = await this.readNote(file.file);
+    const current = parseNote(file.file, text)?.book;
+    const expected = frontMatterToBook(file.frontmatter);
+    if (
+      !current ||
+      current.asin !== expected.asin ||
+      (!current.asin && legacyKey(current) !== legacyKey(expected))
+    ) {
+      throw new Error(`Kindle identity changed in ${file.file.path}. Sync again.`);
+    }
+    this.originals.set(file, text);
+    return text;
+  }
 
-      const book = frontMatterToBook(kindleFrontmatter);
+  private markdownFiles(): TFile[] {
+    const folder = normalizePath(get(settingsStore).highlightsFolder);
+    const root = folder === '/' || folder === '';
+    return this.vault
+      .getMarkdownFiles()
+      .filter(({ path }) => (root ? !path.includes('/') : path.startsWith(folder + '/')));
+  }
 
-      return { file, frontmatter: kindleFrontmatter, book };
-    } catch (error) {
-      // Silently return undefined on error to prevent blocking
-      return undefined;
+  private async inspectNote(file: TFile): Promise<KindleFile | undefined> {
+    try {
+      const cache = this.metadataCache.getFileCache(file);
+      if (cache) return toKindleFile(file, cache.frontmatter);
+    } catch {
+      // Verify incomplete or inconsistent metadata against the note itself.
+    }
+    return parseNote(file, await this.readNote(file));
+  }
+
+  // Bound simultaneous cloud reads. An unreadable file must never be
+  // mistaken for an absent note when planning new files.
+  public async scanForSync(): Promise<KindleFile[]> {
+    const notes: KindleFile[] = [];
+    const files = this.markdownFiles();
+    const batchSize = 8;
+    for (let i = 0; i < files.length; i += batchSize) {
+      if (syncCancellation.isCancelled) break;
+      const batch = await Promise.all(
+        files.slice(i, i + batchSize).map((file) => this.inspectNote(file))
+      );
+      for (const note of batch) if (note) notes.push(note);
+    }
+    return notes;
+  }
+
+  public mapToKindleFile(file: TAbstractFile): KindleFile | undefined {
+    if (file instanceof TFolder) return;
+    try {
+      return toKindleFile(
+        file as TFile,
+        this.metadataCache.getFileCache(file as TFile)?.frontmatter
+      );
+    } catch {
+      return;
     }
   }
 
   public getKindleFiles(): KindleFile[] {
     try {
-      // Safety check: if settings store isn't ready, return empty array
-      // This prevents blocking during plugin initialization
-      let highlightsFolder: string;
-      try {
-        highlightsFolder = get(settingsStore).highlightsFolder;
-      } catch (error) {
-        // Settings store not ready yet, return empty to prevent blocking
-        console.warn('Settings store not ready, skipping file scan');
-        return [];
-      }
-      
-      // Safety check: if vault isn't ready, return empty array
-      if (!this.vault || !this.metadataCache) {
-        return [];
-      }
-      
-      // Get files directly from the highlights folder if possible
-      const folderPath = normalizePath(highlightsFolder === '/' ? '' : highlightsFolder);
-      
-      let filesInFolder: TFile[] = [];
-      
-      try {
-        // Try to get the folder directly and its files
-        if (folderPath !== '') {
-          const folder = this.vault.getAbstractFileByPath(folderPath);
-          if (folder instanceof TFolder) {
-            // Get all markdown files recursively from this folder
-            const getAllFilesInFolder = (folder: TFolder): TFile[] => {
-              const files: TFile[] = [];
-              for (const child of folder.children) {
-                if (child instanceof TFile && child.extension === 'md') {
-                  files.push(child);
-                } else if (child instanceof TFolder) {
-                  files.push(...getAllFilesInFolder(child));
-                }
-              }
-              return files;
-            };
-            filesInFolder = getAllFilesInFolder(folder);
-          }
-        } else {
-          // For root folder, we need to scan all files but filter for root only
-          // This is less efficient but necessary for root folder
-          const allMarkdownFiles = this.vault.getMarkdownFiles();
-          filesInFolder = allMarkdownFiles.filter((file) => {
-            const filePath = normalizePath(file.path);
-            // File is in root if it has no '/' separator (just filename)
-            return !filePath.includes('/');
-          });
-        }
-      } catch (error) {
-        // Fallback: if direct folder access fails, use filtered approach
-        console.warn('Error accessing folder directly, using fallback method:', error);
-        try {
-          const allMarkdownFiles = this.vault.getMarkdownFiles();
-          filesInFolder = allMarkdownFiles.filter((file) => {
-            try {
-              const filePath = normalizePath(file.path);
-              if (folderPath === '') {
-                return !filePath.includes('/');
-              }
-              return filePath.startsWith(folderPath + '/') || filePath === folderPath;
-            } catch {
-              return false;
-            }
-          });
-        } catch (fallbackError) {
-          console.warn('Fallback method also failed:', fallbackError);
-          return [];
-        }
-      }
-      
-      // If no files, return early
-      if (filesInFolder.length === 0) {
-        return [];
-      }
-      
-      // Limit the number of files we process to prevent blocking
-      // Process files in smaller batches
-      const maxFilesToProcess = 1000;
-      const filesToProcess = filesInFolder.slice(0, maxFilesToProcess);
-      
-      return filesToProcess
-        .map((file) => {
-          try {
-            return this.mapToKindleFile(file);
-          } catch (error) {
-            // Silently skip files that can't be parsed to prevent blocking
-            return undefined;
-          }
-        })
-        .filter((file) => file != null) ;
-    } catch (error) {
-      console.error('Error getting Kindle files:', error);
-      return [];
+      return this.markdownFiles()
+        .map((file) => this.mapToKindleFile(file))
+        .filter(Boolean);
+    } catch {
+      return []; // Settings or vault not ready during startup.
     }
   }
 
@@ -182,18 +150,11 @@ export default class FileManager {
     content: string,
     highlightsCount: number
   ): Promise<void> {
-    const filePath = this.generateUniqueFilePath(book, metadata);
-    const frontmatterContent = this.generateBookContent(book, content, highlightsCount);
-
-    try {
-      await this.vault.create(filePath, frontmatterContent);
-      // Give Obsidian time to process the new file and update metadata cache
-      // This helps prevent performance issues when syncing many books
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    } catch (error) {
-      console.error(`Error writing new file (path="${filePath})"`);
-      throw error;
+    const path = normalizePath(bookFilePath(book, metadata));
+    if (this.vault.getAbstractFileByPath(path)) {
+      throw new Error(`A file already exists at ${path}. No note was changed.`);
     }
+    await this.vault.create(path, this.generateBookContent(book, content, highlightsCount));
   }
 
   public async updateFile(
@@ -202,17 +163,22 @@ export default class FileManager {
     content: string,
     highlightsCount: number
   ): Promise<void> {
-    const frontmatterContent = this.generateBookContent(remoteBook, content, highlightsCount);
+    const { file } = kindleFile;
+    const next = this.generateBookContent(remoteBook, content, highlightsCount);
+    const update = (current: string): string => {
+      if (this.originals.get(kindleFile) !== current) {
+        throw new Error(`${file.path} changed during sync. Sync again.`);
+      }
+      return next;
+    };
 
-    try {
-      await this.vault.modify(kindleFile.file, frontmatterContent);
-      // Give Obsidian time to process the file update and update metadata cache
-      // This helps prevent performance issues when syncing many books
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    } catch (error) {
-      console.error(`Error modifying e file (path="${kindleFile.file.path})"`);
-      throw error;
+    if (this.vault.process) {
+      await this.vault.process(file, update);
+    } else {
+      // Older Obsidian versions predate Vault.process.
+      await this.vault.modify(file, update(await this.readNote(file)));
     }
+    this.originals.delete(kindleFile);
   }
 
   /**
@@ -222,7 +188,7 @@ export default class FileManager {
    */
   private generateBookContent(book: Book, content: string, highlightsCount: number): string {
     const frontmatter = bookToFrontMatter(book, highlightsCount);
-    
+
     // Use flat properties format for better Obsidian compatibility
     const flatProperties: Record<string, any> = {
       [`${PropertyPrefix}bookId`]: frontmatter.bookId,
@@ -230,7 +196,7 @@ export default class FileManager {
       [`${PropertyPrefix}author`]: frontmatter.author,
       [`${PropertyPrefix}highlightsCount`]: frontmatter.highlightsCount,
     };
-    
+
     // Only add optional fields if they exist
     if (frontmatter.asin) {
       flatProperties[`${PropertyPrefix}asin`] = frontmatter.asin;
@@ -241,30 +207,19 @@ export default class FileManager {
     if (frontmatter.bookImageUrl) {
       flatProperties[`${PropertyPrefix}bookImageUrl`] = frontmatter.bookImageUrl;
     }
-    
+
     return mergeFrontmatter(content, flatProperties);
-  }
-
-  private generateUniqueFilePath(book: Book, metadata: BookMetadata): string {
-    const filePath = bookFilePath(book, metadata);
-
-    const isDuplicate = this.vault
-      .getMarkdownFiles()
-      .some((v) => v.path === normalizePath(filePath));
-
-    if (isDuplicate) {
-      const currentTime = new Date().getTime().toString();
-      return filePath.replace('.md', `-${currentTime}.md`);
-    }
-
-    return filePath;
   }
 
   /**
    * Migrate existing files from nested kindle-sync format to flat properties format
    * This converts old files that have kindle-sync: {...} to individual kindle-* properties
    */
-  public async migrateToFlatProperties(): Promise<{ migrated: number; failed: number; errors: string[] }> {
+  public async migrateToFlatProperties(): Promise<{
+    migrated: number;
+    failed: number;
+    errors: string[];
+  }> {
     const kindleFiles = this.getKindleFiles();
     let migrated = 0;
     let failed = 0;
@@ -273,22 +228,22 @@ export default class FileManager {
     for (const kindleFile of kindleFiles) {
       try {
         const fileCache = this.metadataCache.getFileCache(kindleFile.file);
-        
+
         // Check if file uses old nested format
         if (fileCache?.frontmatter?.[SyncingStateKey]) {
           // File uses old format, migrate it
           const oldFrontmatter = fileCache.frontmatter[SyncingStateKey] as KindleFrontmatter;
-          
+
           // Read the file content
           const fileContent = await this.vault.read(kindleFile.file);
-          
+
           // Parse frontmatter
           const { data, content } = matter(fileContent);
-          
+
           // Remove the old nested property
           const newData = { ...data };
           delete newData[SyncingStateKey];
-          
+
           // Add flat properties
           const flatProperties: Record<string, any> = {
             [`${PropertyPrefix}bookId`]: oldFrontmatter.bookId,
@@ -296,30 +251,31 @@ export default class FileManager {
             [`${PropertyPrefix}author`]: oldFrontmatter.author,
             [`${PropertyPrefix}highlightsCount`]: oldFrontmatter.highlightsCount,
           };
-          
+
           // Add optional fields
           if (oldFrontmatter.asin) {
             flatProperties[`${PropertyPrefix}asin`] = oldFrontmatter.asin;
           }
           if (oldFrontmatter.lastAnnotatedDate) {
-            flatProperties[`${PropertyPrefix}lastAnnotatedDate`] = oldFrontmatter.lastAnnotatedDate;
+            flatProperties[`${PropertyPrefix}lastAnnotatedDate`] =
+              oldFrontmatter.lastAnnotatedDate;
           }
           if (oldFrontmatter.bookImageUrl) {
             flatProperties[`${PropertyPrefix}bookImageUrl`] = oldFrontmatter.bookImageUrl;
           }
-          
+
           // Merge with existing properties (preserving other properties)
           const mergedData = { ...newData, ...flatProperties };
-          
+
           // Reconstruct file with new frontmatter
           const updatedContent = matter.stringify(content, mergedData);
-          
+
           // Write back to file
           await this.vault.modify(kindleFile.file, updatedContent);
-          
+
           // Give Obsidian time to process
           await new Promise((resolve) => setTimeout(resolve, 50));
-          
+
           migrated++;
         } else if (fileCache?.frontmatter?.[`${PropertyPrefix}bookId`]) {
           // File already uses new format, skip

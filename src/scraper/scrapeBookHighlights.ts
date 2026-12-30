@@ -1,101 +1,91 @@
 import type { Root } from 'cheerio';
 
-import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
 
-import { loadRemoteDom } from './loadRemoteDom';
-
-type NextPageState = {
-  token: string;
-  contentLimitState: string;
-};
+import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
 export const mapTextToColor = (highlightClasses: string): Highlight['color'] => {
-  const matches = /kp-notebook-highlight-(.*)/.exec(highlightClasses);
+  const matches = /\bkp-notebook-highlight-(yellow|pink|orange|blue)\b/.exec(highlightClasses);
   return matches ? (matches[1] as Highlight['color']) : null;
 };
 
-const highlightsUrl = (book: Book, state?: NextPageState): string => {
-  const region = currentAmazonRegion();
-  return `${region.notebookUrl}?asin=${book.asin}&contentLimitState=${
-    state?.contentLimitState ?? ''
-  }&token=${state?.token ?? ''}`;
-};
-
-const parseNextPageState = ($: Root): NextPageState | null => {
-  const contentLimitState = $('.kp-notebook-content-limit-state').val();
-  const token = $('.kp-notebook-annotations-next-page-start').val();
-  return token === undefined ? null : { contentLimitState, token };
-};
-
 const parseHighlights = ($: Root): Highlight[] => {
-  const highlightsEl = $('.a-row.a-spacing-base').toArray();
+  const rowSelector = '.a-row.a-spacing-base';
+  const highlightsEl = $(rowSelector).toArray();
+  // A changed row wrapper must not silently drop one annotation from an otherwise valid page.
+  const fields = $(
+    '#highlight, #note, #annotationNoteHeader, #kp-annotation-location, .kp-notebook-highlight-empty-text'
+  );
+  for (const field of fields.toArray()) {
+    requireNotebook($(field).closest(rowSelector).length > 0);
+  }
+  requireNotebook(
+    !$('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated').length
+  );
 
   return highlightsEl.map((highlightEl): Highlight => {
-    const pageMatch = /\d+$/.exec($('#annotationNoteHeader', highlightEl).text());
+    const header = $('#annotationNoteHeader', highlightEl)
+      .text()
+      .replace(/\u00a0/g, ' ');
+    const label = header.includes(':') ? header.slice(header.lastIndexOf(':') + 1).trim() : '';
+    const location = $('#kp-annotation-location', highlightEl).val();
+    const isLocation = /^[\d.,'\s]+$/.test(label) && label.replace(/\D/g, '') === location;
 
     const highlightClasses = $('.kp-notebook-highlight', highlightEl).attr('class');
     const color = mapTextToColor(highlightClasses);
 
     const text = $('#highlight', highlightEl).text()?.trim();
+    const note = br2ln($('#note', highlightEl).html());
+    const unavailable = $('.kp-notebook-highlight-empty-text', highlightEl).length > 0;
+    requireNotebook(!!text || !!note || unavailable);
     return {
       id: hash(text),
       text,
       color,
-      location: $('#kp-annotation-location', highlightEl).val(),
-      page: pageMatch ? pageMatch[0] : null,
-      note: br2ln($('#note', highlightEl).html()),
+      location,
+      page: isLocation ? null : label || null,
+      note,
     };
   });
-};
-
-const loadAndScrapeHighlights = async (book: Book, url: string) => {
-  const { dom } = await loadRemoteDom(url, 0, { log: false });
-  const nextPageState = parseNextPageState(dom);
-
-  return {
-    highlights: parseHighlights(dom),
-    nextPageUrl: highlightsUrl(book, nextPageState),
-    hasNextPage: nextPageState !== null,
-  };
 };
 
 const scrapeBookHighlights = async (
   book: Book,
   isCancelled?: () => boolean
 ): Promise<Highlight[]> => {
-  let results: Highlight[] = [];
-
-  let url = highlightsUrl(book);
-  let hasNextPage = true;
-  let pageIndex = 0;
-
-  while (hasNextPage) {
-    if (isCancelled?.()) {
-      break;
+  const results: Highlight[] = [];
+  const seen = new Set<string>();
+  let token = '';
+  let state = '';
+  let skipped = 0;
+  do {
+    if (isCancelled?.()) return [];
+    ee.emit('syncLog', `Reading highlights from page ${seen.size + 1}…`);
+    const dom = await notebookPage(
+      `?asin=${encodeURIComponent(book.asin)}&contentLimitState=${state}&token=${token}`
+    );
+    token = cursor(dom, 'annotations-next-page-start');
+    state = cursor(dom, 'content-limit-state');
+    const highlights = parseHighlights(dom);
+    requireNotebook(highlights.length > 0 || (!token && seen.size === 0));
+    checkNextPage(token, seen);
+    for (const highlight of highlights) {
+      if (highlight.text || highlight.note) results.push(highlight);
+      else skipped++;
     }
+  } while (token);
 
-    pageIndex++;
-    ee.emit('syncLog', `Reading highlights from page ${pageIndex}…`);
-
-    const data = await loadAndScrapeHighlights(book, url);
-
+  ee.emit('syncLog', `Highlights and notes found: ${results.length}`);
+  if (skipped)
     ee.emit(
       'syncLog',
-      `Found ${data.highlights.length} highlight${
-        data.highlights.length === 1 ? '' : 's'
-      } on page ${pageIndex}`
+      `Skipped ${skipped} ${
+        skipped === 1 ? 'highlight' : 'highlights'
+      } Amazon could not display`
     );
-
-    results = [...results, ...data.highlights];
-
-    url = data.nextPageUrl;
-    hasNextPage = data.hasNextPage;
-  }
-
-  return results.filter((h) => h.text || h.note);
+  return results;
 };
 
 export default scrapeBookHighlights;

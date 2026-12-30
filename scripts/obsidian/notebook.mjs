@@ -1,0 +1,154 @@
+// Run after npm run build with node scripts/obsidian/run.mjs out scripts/obsidian/notebook.mjs
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { once } from 'node:events';
+
+let root;
+let server;
+let login;
+let holdLogin = true;
+
+// Use a local notebook and a separate sign-in origin. Only the throwaway copy
+// in the test vault changes. No Amazon account or metadata requests are needed.
+export async function prepare(plugin) {
+  login = http.createServer((req, res) => res.end('Sign in')).listen(0, '127.0.0.1');
+  await once(login, 'listening');
+  server = http.createServer(serve).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  root = 'http://127.0.0.1:' + server.address().port;
+  const file = path.join(plugin, 'main.js');
+  const bundle = fs.readFileSync(file, 'utf8');
+  assert(bundle.includes('https://read.amazon.com/notebook'));
+  fs.writeFileSync(file, bundle.replaceAll('https://read.amazon.com', root));
+  fs.writeFileSync(
+    path.join(plugin, 'data.json'),
+    JSON.stringify({ downloadBookMetadata: false })
+  );
+}
+
+let mode = 'initial';
+let requests = 0;
+const book = (id) =>
+  `<div class="kp-notebook-library-each-book" id="${id}"><h2 class="kp-notebook-searchable">Shared title</h2><p class="kp-notebook-searchable">By: Person ${id}</p><input id="kp-notebook-annotated-date" value="Monday November ${
+    mode === 'initial' ? 15 : 16
+  }, 2021"></div>`;
+const row = (id, num) =>
+  `<div class="a-row a-spacing-base" id="row-${id}-${num}"><span id="annotationNoteHeader">Location: 1,23${num}</span><input id="kp-annotation-location" value="123${num}"><div class="kp-notebook-highlight kp-notebook-highlight-yellow"><span id="highlight">Text for ${id} ${num}</span></div><div class="kp-notebook-note"></div></div>`;
+const marker = '<input id="kp-notebook-check-validity">';
+function serve(req, res) {
+  const u = new URL(req.url, root);
+  const id = u.searchParams.get('asin');
+  res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+  if (u.pathname !== '/notebook') return res.end('');
+  if (holdLogin) {
+    res.writeHead(302, { Location: 'http://127.0.0.1:' + login.address().port + '/login' });
+    return res.end();
+  }
+  if (!id) {
+    if (!u.search)
+      return res.end(
+        marker +
+          book('ONE') +
+          '<input class="kp-notebook-library-next-page-start" value="abc%2B1">'
+      );
+    if (u.search !== '?library=list&token=abc%2B1') return res.end('bad token');
+    return res.end(book('TWO') + '<input class="kp-notebook-library-next-page-start">');
+  }
+  requests++;
+  const isSecond = u.searchParams.get('token');
+  if (isSecond && mode === 'broken') return res.end('<input type="password">');
+  const more = mode !== 'initial' && !isSecond;
+  res.end(
+    row(id, isSecond ? 2 : 1) +
+      '<input class="kp-notebook-annotations-next-page-start" value="' +
+      (more ? 'v%2B1' : '') +
+      '"><input class="kp-notebook-content-limit-state" value="a%2B1">'
+  );
+}
+export default async (o) => {
+  try {
+    const setup =
+      "const p=app.plugins.plugins['obsidian-kindle-plugin']; const a=p.syncAmazon;";
+    const run = () => o.evaluate(setup + 'await a.startSync();');
+    const notes = async () =>
+      o.evaluate(
+        'return await Promise.all(app.vault.getMarkdownFiles().map(async f=>({path:f.path,content:await app.vault.read(f)})))'
+      );
+    await o.command('kindle-sync');
+    const pending = run();
+    const signIn = await o.window(
+      (w) => w.url === 'http://127.0.0.1:' + login.address().port + '/login'
+    );
+    await o.evaluate("document.querySelector('.modal button.mod-warning').click()");
+    await pending;
+    await o.expect('Sync cancelled');
+    assert.equal(await signIn.isOpen(), false);
+    signIn.close();
+    console.log('cancelled login closed, retrying in the same vault');
+    holdLogin = false;
+    await run();
+    await o.expect('Sync complete', 5);
+    const initial = await notes();
+    assert.equal(initial.length, 2);
+    for (const x of initial) {
+      const id = x.path.split('-')[0];
+      assert(x.content.includes('Text for ' + id + ' 1'));
+    }
+    console.log('two editions saved independently, pages fetched', requests);
+    await run();
+    assert.equal(requests, 2);
+    console.log('repeat: no additional requests for unchanged books');
+    await o.evaluate(`for (const f of app.vault.getMarkdownFiles()) {
+      const content = await app.vault.read(f);
+      await app.vault.modify(f, content.replace('---','---\\nowner: sample')+'\\nMy own notes\\n');
+    }`);
+    const before = await notes();
+    mode = 'broken';
+    const beforeFailure = requests;
+    await run();
+    assert.equal(requests - beforeFailure, 2);
+    assert.deepEqual(await notes(), before);
+    console.log('expired sign-in on page two leaves both notes untouched');
+    mode = 'updated';
+    await o.evaluate(
+      setup +
+        `
+      const cache = app.metadataCache;
+      const original = cache.getFileCache;
+      cache.getFileCache = () => null;
+      try { await a.startSync(); } finally { cache.getFileCache = original; }
+    `
+    );
+    const after = await notes();
+    console.log('files after cold cache', after.length);
+    assert.equal(after.length, 2);
+    for (const x of after) {
+      const id = x.path.split('-')[0];
+      assert(x.content.includes('owner: sample') && x.content.includes('My own notes'));
+      assert(x.content.includes('Text for ' + id + ' 2'));
+      assert.equal(x.content.split('Text for ' + id + ' 1').length, 2);
+    }
+    console.log(
+      'cold cache: retained owner frontmatter and notes, added new highlights only once'
+    );
+    await o.screenshot('cold-cache');
+
+    // A copied Kindle note is ambiguous even when the titles and ASIN agree.
+    await o.evaluate(`
+      const original = app.vault.getMarkdownFiles().find(f => f.path.startsWith('ONE-'));
+      await app.vault.create('Duplicate.md', await app.vault.read(original));
+    `);
+    const duplicated = await notes();
+    await run();
+    await o.expect('Sync finished with errors');
+    await o.expect('Ambiguous Kindle');
+    assert.deepEqual(await notes(), duplicated);
+    console.log('existing duplicates flagged and left untouched');
+    await o.screenshot('ambiguous');
+  } finally {
+    server.close();
+    login.close();
+  }
+};

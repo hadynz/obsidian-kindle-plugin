@@ -51,7 +51,7 @@ export default class KindlePlugin extends Plugin {
     });
 
     this.storeUnsubscribe = syncModalStore.subscribe((state) => {
-      const isSyncing = state.status.startsWith('sync:');
+      const isSyncing = state.status in SYNC_STATUS_MESSAGES;
       const statusMessage = SYNC_STATUS_MESSAGES[state.status];
 
       if (isSyncing && state.status === 'sync:syncing' && state.currentJob) {

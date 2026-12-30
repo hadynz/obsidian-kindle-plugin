@@ -53,7 +53,10 @@ export default class SyncModal extends Modal {
     });
 
     this.unsubscribe = store.subscribe((state) => {
-      this.titleEl.innerText = SyncModalTitle[state.status];
+      this.titleEl.innerText =
+        state.status === 'sync:complete' && state.erroredJobs.length
+          ? 'Sync finished with errors'
+          : SyncModalTitle[state.status];
     });
 
     this.open();

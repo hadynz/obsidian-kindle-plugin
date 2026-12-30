@@ -114,7 +114,9 @@
 
   $: total = $store.jobs?.length ?? $store.totalBooks;
   $: synced = $store.syncedCount ?? 0;
-  $: progressPercent = total && total > 0 ? Math.round((synced / total) * 100) : 0;
+  $: failed = $store.erroredJobs.length;
+  $: checked = synced + failed;
+  $: progressPercent = total && total > 0 ? Math.round((checked / total) * 100) : 0;
   $: isCancelling = $store.isCancelling;
 
   $: highlights = $store.highlightsSynced ?? 0;
@@ -176,7 +178,18 @@
 
 {#if $store.status === 'sync:complete'}
   <div class="kp-syncmodal--sync-content">
-    <div class="kp-syncmodal--complete-icon">✓</div>
+    {#if failed}
+      <div class="kp-syncmodal--error" role="alert">
+        {failed} {failed === 1 ? 'book' : 'books'} could not be synced
+        <ul>
+          {#each $store.erroredJobs as job}
+            <li>{job.book.title}{job.book.author ? ` (${job.book.author})` : ''} — {job.reason}</li>
+          {/each}
+        </ul>
+      </div>
+    {:else}
+      <div class="kp-syncmodal--complete-icon">✓</div>
+    {/if}
     <div class="kp-syncmodal--progress">
       {#if synced > 0}
         <div class="kp-syncmodal--complete-stats">
@@ -188,7 +201,7 @@
         {#if highlights > 0}
           <div class="kp-syncmodal--complete-highlights">
             {highlights}
-            {highlights === 1 ? 'highlight' : 'highlights'}
+            {highlights === 1 ? 'highlight' : 'highlights'} checked
           </div>
         {/if}
         {#if duration}
@@ -196,7 +209,7 @@
             Completed in {formatDuration(duration)}
           </div>
         {/if}
-      {:else}
+      {:else if !failed}
         <span class="kp-syncmodal--progress-message">All books up to date</span>
       {/if}
     </div>
@@ -307,7 +320,7 @@
   </div>
 {:else}
   <div class="kp-syncmodal--sync-content">
-    <Jumper color="#7f6df2" size="90" duration="1.6s" />
+    <Jumper color="var(--interactive-accent)" size="90" duration="1.6s" />
 
     <div class="kp-syncmodal--progress">
       {#if $store.currentJob}
@@ -318,11 +331,11 @@
           </span>
         </div>
         <div class="kp-syncmodal--bar-wrapper">
-          <div class="kp-syncmodal--bar-track">
+          <div class="kp-syncmodal--bar-track" role="progressbar" aria-label="Books checked" aria-valuenow={checked} aria-valuemax={total}>
             <div class="kp-syncmodal--bar-fill" style="width: {progressPercent}%" />
           </div>
           <span class="kp-syncmodal--bar-label">
-            {synced} of {total}
+            {checked} of {total}
           </span>
         </div>
       {:else}
@@ -374,7 +387,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 350px;
+    max-width: min(350px, 100%);
     margin: 0 auto 12px;
     text-align: center;
   }
@@ -385,6 +398,7 @@
   }
 
   .kp-syncmodal--progress {
+    max-width: 100%;
     margin: 30px 0 15px;
     text-align: center;
   }
@@ -397,7 +411,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    width: 320px;
+    width: min(320px, 100%);
     margin: 0 auto;
   }
 
@@ -432,7 +446,7 @@
     background: var(--background-secondary);
   }
 
-  :global(.setting-item-control) {
+  .setting-item-control {
     margin-top: 12px;
   }
 
@@ -507,8 +521,11 @@
   .kp-syncmodal--error {
     font-size: 0.9em;
     color: var(--text-error);
-    margin: 40px 0;
-    max-width: 500px;
+    margin: 8px 0;
+    max-height: 140px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    max-width: 100%;
   }
 
   .kp-syncmodal--sync-content {

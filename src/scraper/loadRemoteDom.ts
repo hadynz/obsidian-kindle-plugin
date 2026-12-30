@@ -34,66 +34,31 @@ export const loadRemoteDom = async (
     show: false,
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-floating-promises
-  window.loadURL(targetUrl);
+  // Product metadata and logout still need a rendered page. Never leave a
+  // hidden window or a sync waiting indefinitely after a navigation failure.
+  let deadline: ReturnType<typeof setTimeout>;
+  const load = async (): Promise<DomResult> => {
+    await window.loadURL(targetUrl);
+    if (timeout > 0) {
+      await new Promise((resolve) => setTimeout(resolve, timeout));
+    }
+    if (window.isDestroyed()) throw new Error('Amazon window closed.');
+    const html = (await window.webContents.executeJavaScript(
+      'document.body.innerHTML'
+    )) as string;
+    if (shouldLog) ee.emit('syncLog', `${labelPrefix}Page ready`);
+    return { dom: cheerio.load(html), didNavigateUrl: window.webContents.getURL() };
+  };
 
-  return new Promise<DomResult>((resolveWrapper) => {
-    let didNavigateUrl: string = null;
-
-    window.webContents.on('did-navigate', (_event, url) => {
-      didNavigateUrl = url;
-
-      if (url !== targetUrl) {
-        if (shouldLog) {
-          ee.emit('syncLog', `${labelPrefix}Navigated to ${url}`);
-        }
-      }
-    });
-
-    window.webContents.on('did-finish-load', () => {
-      if (shouldLog) {
-        ee.emit('syncLog', `${labelPrefix}Page loaded`);
-      }
-      // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      Promise.resolve()
-        .then(() => {
-          if (timeout > 0) {
-            if (shouldLog) {
-              ee.emit(
-                'syncLog',
-                `${labelPrefix}Waiting ${Math.round(timeout / 1000)}s for content to render…`
-              );
-            }
-            return new Promise((resolve) => {
-              setTimeout(resolve, timeout);
-            });
-          }
-        })
-        .then(() => {
-          if (shouldLog) {
-            ee.emit('syncLog', `${labelPrefix}Extracting page content…`);
-          }
-          return window.webContents.executeJavaScript(
-            `document.querySelector('body').innerHTML`
-          );
-        })
-        .then((html) => {
-          if (shouldLog) {
-            ee.emit('syncLog', `${labelPrefix}Parsing HTML…`);
-          }
-          const $ = cheerio.load(html);
-
-          window.destroy();
-
-          if (shouldLog) {
-            ee.emit('syncLog', `${labelPrefix}Page ready`);
-          }
-
-          resolveWrapper({
-            dom: $,
-            didNavigateUrl: didNavigateUrl,
-          });
-        });
-    });
-  });
+  try {
+    return await Promise.race([
+      load(),
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(() => reject(new Error('Amazon page timed out.')), 30000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadline);
+    if (!window.isDestroyed()) window.destroy();
+  }
 };
