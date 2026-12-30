@@ -1,54 +1,90 @@
-import _ from 'lodash';
+import { createHash } from 'crypto';
 
 import type { Highlight } from '~/models';
 
 import type { DiffResult, RenderedHighlight } from './';
 
-type DiffIndex = {
-  highlight: Highlight;
-  exists: boolean;
-};
+// My Clippings can report a range for the same starting location as Amazon.
+export function startLocation(location?: string): string | undefined {
+  const match = /^(\d+)(?:\s*[-–—]\s*\d+)?$/.exec(location?.trim() ?? '');
+  return match?.[1].replace(/^0+(?=\d)/, '');
+}
 
-const getNextNeighbour = (state: Map<string, DiffIndex>, needle: string): Highlight => {
-  const keys = Array.from(state.keys());
-  const needleIndex = keys.indexOf(needle);
+// Keep the old checksum as a prefix. A passage and its attached note share
+// an identity, while standalone notes have no passage to identify them by.
+export function withBlockIds(highlights: Highlight[]): Highlight[] {
+  const occurrences = new Map<string, number>();
+  return highlights.map((h) => {
+    const location = startLocation(h.location);
+    const position = location ? 'l' + location : 'x';
+    const identity = [
+      h.text ? 'text' : 'note',
+      h.text || h.note,
+      location ? null : h.location || h.page,
+    ];
+    const digest = createHash('sha256')
+      .update(JSON.stringify(identity))
+      .digest('hex')
+      .slice(0, 20);
+    const key = h.id + '-' + position + '-' + digest;
+    const count = (occurrences.get(key) ?? 0) + 1;
+    occurrences.set(key, count);
+    return { ...h, id: count === 1 ? key : key + '-' + String(count) };
+  });
+}
 
-  let next: Highlight = null;
+export function diffLists(remotes: Highlight[], renders: RenderedHighlight[]): DiffResult[] {
+  const identified = withBlockIds(remotes);
+  const blocks = new Map<string, RenderedHighlight[]>();
+  for (const block of renders) {
+    const bucket = blocks.get(block.highlightId) ?? [];
+    bucket.push(block);
+    blocks.set(block.highlightId, bucket);
+  }
 
-  for (let i = needleIndex + 1; i < keys.length; i++) {
-    const diffIndex = state.get(keys[i]);
-    if (diffIndex.exists) {
-      next = diffIndex.highlight;
-      break;
+  // Reserve exact matches before considering any old text-only reference.
+  // A single legacy block must never swallow two remote annotations.
+  const matches = identified.map((h) => blocks.get(h.id)?.pop());
+  const legacy = new Map<string, number[]>();
+  remotes.forEach((h, index) => {
+    if (matches[index] || !blocks.has(h.id)) return;
+    const candidates = legacy.get(h.id) ?? [];
+    candidates.push(index);
+    legacy.set(h.id, candidates);
+  });
+  for (const [id, candidates] of legacy) {
+    const rows = new Set(blocks.get(id));
+    // Prefer locations over encounter order, even when a newly added
+    // passage comes before the previously imported copy in the book.
+    for (const row of rows) {
+      if (!row.location) continue;
+      const index = candidates.find(
+        (i) => !matches[i] && startLocation(remotes[i].location) === row.location
+      );
+      if (index !== undefined) {
+        matches[index] = row;
+        rows.delete(row);
+      }
+    }
+    for (const row of rows) {
+      const remaining = candidates.filter(
+        (i) => !matches[i] && (!row.location || !startLocation(remotes[i].location))
+      );
+      if (!remaining.length) continue;
+      const index =
+        remaining.find((i) => {
+          const content = remotes[i].text || remotes[i].note;
+          return content && row.content?.includes(content);
+        }) ?? remaining[0];
+      matches[index] = row;
     }
   }
 
-  return next;
-};
-
-export const diffLists = (
-  remotes: Highlight[],
-  renders: RenderedHighlight[]
-): DiffResult[] => {
-  /**
-   * Array of remote highlights that have not been rendered
-   */
-  const diff = _.differenceWith(remotes, renders, (a, b) => a.id === b.highlightId);
-
-  /**
-   * Map every remote highlight id to where it exists (in render)
-   * Use an ES6 Map to ensure key orders are preserved
-   */
-  const syncState = new Map<string, DiffIndex>();
-  remotes.forEach((r) => syncState.set(r.id, { highlight: r, exists: !diff.includes(r) }));
-
-  return diff.map((remote): DiffResult => {
-    const next = getNextNeighbour(syncState, remote.id);
-    const nextRendered = renders.find((r) => r.highlightId === next?.id);
-
-    return {
-      remoteHighlight: remote,
-      nextRenderedHighlight: nextRendered,
-    };
-  });
-};
+  const additions: DiffResult[] = [];
+  let next: RenderedHighlight;
+  for (let i = remotes.length - 1; i >= 0; i--) {
+    if (matches[i]) next = matches[i];
+    else additions.push({ remoteHighlight: identified[i], nextRenderedHighlight: next });
+  }
+  return additions.reverse();
+}

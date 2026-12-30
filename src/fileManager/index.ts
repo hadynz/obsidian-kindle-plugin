@@ -80,7 +80,8 @@ export default class FileManager {
     if (
       !current ||
       current.asin !== expected.asin ||
-      (!current.asin && legacyKey(current) !== legacyKey(expected))
+      legacyKey(current) !== legacyKey(expected) ||
+      current.author !== expected.author
     ) {
       throw new Error(`Kindle identity changed in ${file.file.path}. Sync again.`);
     }

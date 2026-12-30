@@ -1,9 +1,11 @@
-import { Book, groupToBooks, readMyClippingsFile } from '@hadynz/kindle-clippings';
+import { Book, readMyClippingsFile } from '@hadynz/kindle-clippings';
 import fs from 'fs';
 import moment from 'moment';
 
 import type { BookHighlight, Highlight } from '~/models';
 import { hash } from '~/utils';
+
+import { groupClippings } from './groupClippings';
 
 // The clippings parser expects UTC and can silently misread Chinese dates as other years.
 const chineseDate =
@@ -56,7 +58,10 @@ const toBookHighlight = (book: Book): BookHighlight => {
       author: book.author,
     },
     highlights: book.annotations
-      .filter((entry) => entry.type === 'HIGHLIGHT' || entry.type === 'UNKNOWN')
+      .filter(
+        (entry) =>
+          entry.type === 'HIGHLIGHT' || entry.type === 'UNKNOWN' || entry.type === 'NOTE'
+      )
       .map(
         (entry): Highlight => ({
           id: hash(entry.content),
@@ -74,7 +79,7 @@ export const parseBooks = (file: string): BookHighlight[] => {
   const clippingsFileContent = fs.readFileSync(file, 'utf8');
 
   const parsedRows = readMyClippingsFile(normalizeClippingDates(clippingsFileContent));
-  const books = groupToBooks(parsedRows);
+  const books = groupClippings(parsedRows);
 
   return books.map(toBookHighlight);
 };

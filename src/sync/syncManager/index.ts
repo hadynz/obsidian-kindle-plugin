@@ -9,6 +9,7 @@ import { syncCancellation } from '~/sync/syncCancellation';
 
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
+import { withBlockIds } from '../diffManager/helpers';
 
 import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
@@ -63,7 +64,9 @@ export default class SyncManager {
       await this.createBook(book, highlights);
       return highlights.length;
     }
-    const diffs = await this.resyncBook({ ...file, book }, book, highlights);
+    // Keep the Amazon identity and Kindle links when adding device highlights.
+    const identity = !book.asin && file.book.asin ? file.book : book;
+    const diffs = await this.resyncBook({ ...file, book: identity }, identity, highlights);
     return diffs.length;
   }
 
@@ -87,7 +90,11 @@ export default class SyncManager {
     const metadata = await this.syncMetadata(book);
     if (syncCancellation.isCancelled) return;
 
-    const content = getRenderers().fileRenderer.render({ book, highlights, metadata });
+    const content = getRenderers().fileRenderer.render({
+      book,
+      highlights: withBlockIds(highlights),
+      metadata,
+    });
 
     await this.fileManager.createFile(book, metadata, content, highlights.length);
   }

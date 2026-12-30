@@ -50,7 +50,10 @@ export default class SyncKindleClippings {
       });
       syncCancellation.setTotalCount(included.length);
 
-      const files = await this.syncManager.indexVault(included.map(({ book }) => book));
+      // Ignored books still count when checking for ambiguous title matches.
+      const files = await this.syncManager.indexVault(
+        included.length ? bookHighlights.map(({ book }) => book) : []
+      );
       for (const [index, { book, highlights }] of included.entries()) {
         if (syncCancellation.isCancelled) {
           break;

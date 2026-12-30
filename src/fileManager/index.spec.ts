@@ -142,3 +142,39 @@ it('does not trust conflicting nested and flat ASINs', async () => {
   const { manager } = setup(note('kindle-asin: A\nkindle-sync:\n  asin: B'));
   await expect(manager.scanForSync()).rejects.toThrow('Books/0.md');
 });
+
+it('alternates device and Amazon titles in one note without losing the ASIN or edits', async () => {
+  const clippings = { title: 'Example (Kindle Edition)', author: 'Author', id: '2' };
+  const { files, vault, sync } = setup(
+    note('kindle-bookId: 2\nkindle-title: Example (Kindle Edition)\nkindle-author: Author')
+  );
+  const plan = await sync.planAmazonSync([book]);
+  expect(await sync.syncBook(book, highlights, plan.files)).toBe(1);
+
+  const incoming = [...highlights, { id: 'device', text: 'Device' }];
+  const index = await sync.indexVault([clippings]);
+  expect(await sync.syncBook(clippings, incoming, index)).toBe(1);
+
+  const again = await sync.planAmazonSync([book]);
+  expect(again.files.find(book)?.book).toMatchObject(book);
+  expect(await sync.syncBook(book, highlights, again.files)).toBe(0);
+  expect(vault.create).not.toHaveBeenCalled();
+  expect(vault.process).toHaveBeenCalledTimes(2);
+  expect(files[0].text).toContain('Old ^ref-old\nPersonal notes\nNew ^ref-new');
+  expect(files[0].text).toContain('Device ^ref-device');
+  expect(files[0].text).toContain('rating: 4');
+});
+
+it('does not rely on a stale author when matching a device title to an Amazon note', async () => {
+  const clippings = { title: 'Example (Kindle Edition)', author: 'Author', id: '2' };
+  const { files, vault, sync } = setup(
+    note('kindle-bookId: 1\nkindle-title: Example\nkindle-author: Author\nkindle-asin: A')
+  );
+  const index = await sync.indexVault([clippings]);
+  files[0].text = files[0].text.replace('Author', 'Another');
+  await expect(sync.syncBook(clippings, highlights, index)).rejects.toThrow(
+    'identity changed'
+  );
+  expect(vault.create).not.toHaveBeenCalled();
+  expect(vault.process).not.toHaveBeenCalled();
+});

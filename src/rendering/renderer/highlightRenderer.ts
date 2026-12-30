@@ -38,6 +38,13 @@ export default class HighlightRenderer {
 
     const renderedHighlight = this.nunjucks.renderString(highlightTemplate, templateVariables);
 
-    return trimMultipleLines(renderedHighlight);
+    const content = trimMultipleLines(renderedHighlight);
+    // A note-only template can omit {{text}}, leaving the wrapper without
+    // an anchor. Keep the rendered note identifiable on subsequent imports.
+    const blockRef = HighlightIdBlockRefPrefix + highlight.id;
+    if (!highlight.text && highlight.note && content && !content.includes(blockRef)) {
+      return content + ' ' + blockRef;
+    }
+    return content;
   }
 }

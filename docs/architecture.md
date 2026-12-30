@@ -22,6 +22,12 @@
 - Per-book vault errors remain on the completion screen. Partial Amazon runs do not advance the last successful sync date. Optional product metadata and logout still use a rendered window.
 - Ambiguous matches and occupied filenames fail without changing those notes. Before an update, the plugin checks identity against the file on disk. It compares the contents again inside `Vault.process` to avoid losing concurrent edits. Older Obsidian versions fall back to a separate read and write, which leaves a race between the two operations.
 
+### Annotation identity
+
+New Obsidian block references retain the old checksum as a prefix. The suffix includes the starting location when available and a digest of the passage or standalone note. Identical occurrences get distinct suffixes. During updates, exact references match first. Each old reference can match only once, with visible Kindle locations taking priority. The plugin never renames existing blocks. Legacy rows with no location or other distinguishing evidence can only be matched in occurrence order.
+
+My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
+
 ### Offline sync check
 
 Run `npm run build` and then `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/notebook.mjs` on a machine with Obsidian and Xvfb. The test points only the disposable vault's plugin copy at a local notebook and turns off product metadata. It exercises cancellation and retry, both levels of pagination, repeat request counts, a date change with identical highlights, the first highlight in an empty notebook, expired authentication, unavailable metadata, duplicate notes and preservation of personal text and properties. Live Amazon behavior needs a separate check.

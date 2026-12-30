@@ -31,9 +31,12 @@ export async function prepare(plugin) {
 let mode = 'initial';
 let requests = 0;
 let addFirstHighlight = false;
+let revision = 0;
 const book = (id) =>
   `<div class="kp-notebook-library-each-book" id="${id}"><h2 class="kp-notebook-searchable">Shared title</h2><p class="kp-notebook-searchable">By: Person ${id}</p><input id="kp-notebook-annotated-date" value="Monday November ${
-    id === 'EMPTY'
+    id === 'ONE' && revision
+      ? 18 + revision
+      : id === 'EMPTY'
       ? addFirstHighlight
         ? 18
         : 15
@@ -45,6 +48,13 @@ const book = (id) =>
   }, 2021"></div>`;
 const row = (id, num) =>
   `<div class="a-row a-spacing-base" id="row-${id}-${num}"><span id="annotationNoteHeader">Location: 1,23${num}</span><input id="kp-annotation-location" value="123${num}"><div class="kp-notebook-highlight kp-notebook-highlight-yellow"><span id="highlight">Text for ${id} ${num}</span></div><div class="kp-notebook-note"></div></div>`;
+const note = (num) =>
+  row('ONE', num).replace(
+    /<span id="highlight">[^<]+<\/span>/,
+    '<span class="kp-notebook-highlight-empty-text"></span><span id="note">Memo ' +
+      num +
+      '</span>'
+  );
 const marker = '<input id="kp-notebook-check-validity">';
 function serve(req, res) {
   const u = new URL(req.url, root);
@@ -78,6 +88,11 @@ function serve(req, res) {
   const more = id !== 'EMPTY' && mode !== 'initial' && !isSecond;
   res.end(
     row(id, isSecond ? 2 : 1) +
+      (id === 'ONE' && isSecond && revision
+        ? row('ONE', 3).replace('Text for ONE 3', 'Text for ONE 1') +
+          note(4) +
+          (revision >= 2 ? note(5) : '')
+        : '') +
       '<input class="kp-notebook-annotations-next-page-start" value="' +
       (more ? 'v%2B1' : '') +
       '"><input class="kp-notebook-content-limit-state" value="a%2B1">'
@@ -180,6 +195,30 @@ export default async (o) => {
     assert.equal(withNewBook.length, 3);
     assert(withNewBook.some((note) => note.content.includes('Text for EMPTY 1')));
     console.log('previously empty notebook: exactly one new request and one new note');
+
+    // Simulate a note created by the older plugin. Preserve the user's block links.
+    await o.evaluate(String.raw`
+      const f = app.vault.getMarkdownFiles().find(f => f.path.startsWith('ONE-'));
+      await app.vault.modify(f, (await app.vault.read(f)).replace(/(\^ref-\d+)-[\w-]+$/gm, '$1'));
+    `);
+    const one = async () => (await notes()).find((n) => n.path.startsWith('ONE-')).content;
+    const legacy = (await one()).match(/\^ref-\d+$/gm);
+    assert.equal(legacy.length, 2);
+    for (revision = 1; revision <= 3; revision++) {
+      await run();
+      await o.expect('Sync complete');
+      const content = await one();
+      assert.equal(content.split('Text for ONE 1').length, 3);
+      assert(content.includes('Memo 4'));
+      if (revision >= 2) assert(content.includes('Memo 5'));
+      const refs = content.match(/\^ref-[\w-]+$/gm);
+      assert.equal(refs.length, revision === 1 ? 4 : 5);
+      assert.equal(new Set(refs).size, refs.length);
+      assert(legacy.every((ref) => refs.includes(ref)));
+    }
+    await o.expect('0 added');
+    console.log('repeated passages and both standalone notes retained with unique references');
+    revision = 3;
 
     // A copied Kindle note is ambiguous even when the titles and ASIN agree.
     await o.evaluate(`
