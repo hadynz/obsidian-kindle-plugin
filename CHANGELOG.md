@@ -3,6 +3,10 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.0.1
+
+- The Re:read link in Shelf now tells the website that you came from Obsidian. Everyone gets the same link. It contains no personal, vault or book information.
+
 ## 3.0.0
 
 - The new Shelf shows your recent books, highlight counts and last successful sync. Follow progress as you import and retry just the Amazon books that failed.
