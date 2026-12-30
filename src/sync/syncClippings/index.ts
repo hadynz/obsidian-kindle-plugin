@@ -57,9 +57,9 @@ export default class SyncKindleClippings {
         }
 
         ee.emit('syncBook', book, index);
-        await this.syncManager.syncBook(book, highlights, files);
+        const added = await this.syncManager.syncBook(book, highlights, files);
         syncCancellation.incrementSynced();
-        ee.emit('syncBookSuccess', book, highlights);
+        ee.emit('syncBookSuccess', book, highlights, added);
       }
 
       if (syncCancellation.isCancelled) {

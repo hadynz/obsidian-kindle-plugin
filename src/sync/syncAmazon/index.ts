@@ -1,12 +1,16 @@
+import { get } from 'svelte/store';
+
 import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, KindleFile } from '~/models';
 import { scrapeBooks, scrapeHighlightsForBook } from '~/scraper';
 import { NotebookError } from '~/scraper/notebook';
+import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
 
 import type { BookIndex } from '../syncManager/bookIndex';
+import { annotationDay, BookChecks } from '../syncManager/diffBooks';
 
 export default class SyncAmazon {
   constructor(private syncManager: SyncManager) {}
@@ -23,6 +27,7 @@ export default class SyncAmazon {
       if (!(await this.login()) || syncCancellation.isCancelled) return;
 
       ee.emit('fetchingBooks');
+      const previous = get(settingsStore).amazonChecks;
       const remoteBooks = await scrapeBooks();
       if (syncCancellation.isCancelled) return;
 
@@ -30,7 +35,19 @@ export default class SyncAmazon {
       if (syncCancellation.isCancelled) return;
       syncCancellation.setTotalCount(books.length);
       ee.emit('fetchingBooksSuccess', books, remoteBooks);
-      const failed = await this.syncBooks(books, files);
+      // Keep only entries in this complete notebook. Flush once per run, also
+      // when interrupted, so already finished books need not be fetched again.
+      const checks: BookChecks = Object.create(null) as BookChecks;
+      for (const { asin } of remoteBooks) {
+        if (Object.prototype.hasOwnProperty.call(previous, asin))
+          checks[asin] = previous[asin];
+      }
+      let failed: number;
+      try {
+        failed = await this.syncBooks(books, files, checks);
+      } finally {
+        settingsStore.actions.saveAmazonChecks(previous, checks);
+      }
       if (syncCancellation.isCancelled) return;
       if (failed) ee.emit('syncSessionPartial');
       else ee.emit('syncSessionSuccess');
@@ -76,7 +93,11 @@ export default class SyncAmazon {
     return success;
   }
 
-  private async syncBooks(books: Book[], files: BookIndex<KindleFile>): Promise<number> {
+  private async syncBooks(
+    books: Book[],
+    files: BookIndex<KindleFile>,
+    checks: BookChecks
+  ): Promise<number> {
     let failed = 0;
     for (const [index, book] of books.entries()) {
       if (syncCancellation.isCancelled) {
@@ -84,18 +105,38 @@ export default class SyncAmazon {
       }
 
       try {
+        // Never let an earlier successful check hide a failed or interrupted retry.
+        checks[book.asin] = null;
         ee.emit('syncBook', book, index);
+        const checked = new Date().toISOString().slice(0, 10);
+        let skipped = false;
 
         const highlights = await scrapeHighlightsForBook(
           book,
-          () => syncCancellation.isCancelled
+          () => syncCancellation.isCancelled,
+          () => {
+            skipped = true;
+          }
         );
         if (syncCancellation.isCancelled) break;
-        await this.syncManager.syncBook(book, highlights, files);
+        const added = await this.syncManager.syncBook(book, highlights, files);
         if (syncCancellation.isCancelled) break;
 
+        const annotated = annotationDay(book.lastAnnotatedDate);
+        if (annotated && !skipped) {
+          // No-op checks deliberately leave old note properties alone.
+          const local = added
+            ? annotated
+            : annotationDay(files.find(book)?.book?.lastAnnotatedDate);
+          checks[book.asin] = {
+            annotated,
+            checked,
+            empty: highlights.length === 0,
+            ...(local === annotated ? {} : { noteDate: local }),
+          };
+        }
         syncCancellation.incrementSynced();
-        ee.emit('syncBookSuccess', book, highlights);
+        ee.emit('syncBookSuccess', book, highlights, added);
 
         if (index < books.length - 1) {
           await new Promise((resolve) => setTimeout(resolve, 100));

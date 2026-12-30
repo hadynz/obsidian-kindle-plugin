@@ -30,9 +30,18 @@ export async function prepare(plugin) {
 
 let mode = 'initial';
 let requests = 0;
+let addFirstHighlight = false;
 const book = (id) =>
   `<div class="kp-notebook-library-each-book" id="${id}"><h2 class="kp-notebook-searchable">Shared title</h2><p class="kp-notebook-searchable">By: Person ${id}</p><input id="kp-notebook-annotated-date" value="Monday November ${
-    mode === 'initial' ? 15 : 16
+    id === 'EMPTY'
+      ? addFirstHighlight
+        ? 18
+        : 15
+      : mode === 'initial'
+      ? 15
+      : mode === 'dateOnly'
+      ? 17
+      : 16
   }, 2021"></div>`;
 const row = (id, num) =>
   `<div class="a-row a-spacing-base" id="row-${id}-${num}"><span id="annotationNoteHeader">Location: 1,23${num}</span><input id="kp-annotation-location" value="123${num}"><div class="kp-notebook-highlight kp-notebook-highlight-yellow"><span id="highlight">Text for ${id} ${num}</span></div><div class="kp-notebook-note"></div></div>`;
@@ -54,12 +63,19 @@ function serve(req, res) {
           '<input class="kp-notebook-library-next-page-start" value="abc%2B1">'
       );
     if (u.search !== '?library=list&token=abc%2B1') return res.end('bad token');
-    return res.end(book('TWO') + '<input class="kp-notebook-library-next-page-start">');
+    return res.end(
+      book('TWO') + book('EMPTY') + '<input class="kp-notebook-library-next-page-start">'
+    );
   }
   requests++;
+  if (id === 'EMPTY' && !addFirstHighlight) {
+    return res.end(
+      '<input class="kp-notebook-annotations-next-page-start"><input class="kp-notebook-content-limit-state">'
+    );
+  }
   const isSecond = u.searchParams.get('token');
   if (isSecond && mode === 'broken') return res.end('<input type="password">');
-  const more = mode !== 'initial' && !isSecond;
+  const more = id !== 'EMPTY' && mode !== 'initial' && !isSecond;
   res.end(
     row(id, isSecond ? 2 : 1) +
       '<input class="kp-notebook-annotations-next-page-start" value="' +
@@ -97,8 +113,17 @@ export default async (o) => {
       assert(x.content.includes('Text for ' + id + ' 1'));
     }
     console.log('two editions saved independently, pages fetched', requests);
+    assert.equal(requests, 3);
+    await o.until(
+      'the empty notebook check to reach disk',
+      () =>
+        o.evaluate(
+          setup + 'return (await p.loadData())?.amazonChecks?.EMPTY?.empty === true;'
+        ),
+      5
+    );
     await run();
-    assert.equal(requests, 2);
+    assert.equal(requests, 3);
     console.log('repeat: no additional requests for unchanged books');
     await o.evaluate(`for (const f of app.vault.getMarkdownFiles()) {
       const content = await app.vault.read(f);
@@ -134,6 +159,27 @@ export default async (o) => {
       'cold cache: retained owner frontmatter and notes, added new highlights only once'
     );
     await o.screenshot('cold-cache');
+
+    // A changed Amazon date with identical highlights must not rewrite a note.
+    mode = 'dateOnly';
+    const beforeDateCheck = requests;
+    await run();
+    assert.equal(requests - beforeDateCheck, 4);
+    assert.deepEqual(await notes(), after);
+    await o.expect('0 added');
+    await o.screenshot('no-changes');
+    const beforeRepeat = requests;
+    await run();
+    assert.equal(requests, beforeRepeat);
+    console.log('unchanged after a date-only update: zero highlight requests');
+
+    addFirstHighlight = true;
+    await run();
+    const withNewBook = await notes();
+    assert.equal(requests - beforeRepeat, 1);
+    assert.equal(withNewBook.length, 3);
+    assert(withNewBook.some((note) => note.content.includes('Text for EMPTY 1')));
+    console.log('previously empty notebook: exactly one new request and one new note');
 
     // A copied Kindle note is ambiguous even when the titles and ASIN agree.
     await o.evaluate(`

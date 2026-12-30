@@ -17,7 +17,7 @@ interface MessageEvents {
   syncSessionPartial: () => void;
   syncSessionFailure: (message: string) => void;
   syncBook: (book: Book, index: number) => void;
-  syncBookSuccess: (book: Book, highlights: Highlight[]) => void;
+  syncBookSuccess: (book: Book, highlights: Highlight[], added: number) => void;
   syncBookFailure: (book: Book, message: string) => void;
   resyncBook: (file: KindleFile) => void;
   resyncComplete: (file: KindleFile, diffCount: number) => void;

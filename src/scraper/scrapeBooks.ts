@@ -10,24 +10,22 @@ import { hash } from '~/utils';
 
 import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
-/**
- * Amazon dates in the Kindle notebook looks like "Sunday October 24, 2021"
- * This method will parse this string and return a valid Date object
- */
+// Leave unrecognized dates invalid so the next sync retries these books.
 export const parseToDateString = (kindleDate: string, region: AmazonAccountRegion): Date => {
-  switch (region) {
-    case 'japan': {
-      const amazonDateString = kindleDate.substring(0, kindleDate.indexOf(' '));
-      return moment(amazonDateString, 'YYYY MM DD', 'ja').toDate();
-    }
-    case 'france': {
-      return moment(kindleDate, 'MMMM D, YYYY', 'fr').toDate();
-    }
-    default: {
-      const amazonDateString = kindleDate.substr(kindleDate.indexOf(' ') + 1);
-      return moment(amazonDateString, 'MMM DD, YYYY').toDate();
-    }
+  const date = kindleDate.trim().replace(/\s+/g, ' ');
+  if (region === 'japan') {
+    const japaneseDate = /^\d{4}年\d{1,2}月\d{1,2}日/.exec(date);
+    if (japaneseDate) return moment(japaneseDate[0], 'YYYY年M月D日', 'ja').toDate();
   }
+
+  // The weekday can be absent. Loose parsing can turn a missing month into January.
+  const withoutWeekday = date.replace(/^[^ ,]+,? (?=[^\d ,]+ \d)/, '');
+  const formats = ['MMMM D, YYYY', 'MMMM DD, YYYY', 'MMM D, YYYY', 'MMM DD, YYYY'];
+  if (region === 'france') {
+    const french = moment(withoutWeekday, formats, 'fr', true);
+    if (french.isValid()) return french.toDate();
+  }
+  return moment(withoutWeekday, formats, 'en', true).toDate();
 };
 
 export const parseAuthor = (scrapedAuthor: string): string => {

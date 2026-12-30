@@ -48,6 +48,7 @@ export type SyncModalState = {
   remoteBookCount?: number;
   syncedCount?: number;
   highlightsSynced?: number;
+  highlightsAdded?: number;
   syncStartedAt?: number;
   syncDurationMs?: number;
   activityLog: SyncLogEntry[];
@@ -180,6 +181,7 @@ const createSyncModalStore = () => {
       syncedCount: state.syncedCount,
       totalBooks: state.totalBooks,
       highlightsSynced: state.highlightsSynced,
+      highlightsAdded: state.highlightsAdded,
       syncDurationMs: state.syncStartedAt ? Date.now() - state.syncStartedAt : undefined,
       activityLog: state.activityLog,
     }));
@@ -215,10 +217,11 @@ const createSyncModalStore = () => {
     }));
   });
 
-  ee.on('syncBookSuccess', (_book: Book, highlights: Highlight[]) => {
+  ee.on('syncBookSuccess', (_book: Book, highlights: Highlight[], added: number) => {
     store.update((state) => ({
       ...state,
       syncedCount: (state.syncedCount ?? 0) + 1,
+      highlightsAdded: (state.highlightsAdded ?? 0) + added,
       highlightsSynced: (state.highlightsSynced ?? 0) + highlights.length,
     }));
   });
