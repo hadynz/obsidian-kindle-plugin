@@ -31,7 +31,7 @@ Three files must be updated together for any version bump:
 4. `git tag <version> && git push origin <version>`
 5. Create GitHub release: `gh release create <version> --title "..." --notes "..."`
 6. Release workflow (`.github/workflows/releases.yml`) triggers on `release: [published]`
-7. Workflow builds and uploads: `main.js`, `manifest.json`, `obsidian-kindle-plugin.zip`
+7. Workflow builds and uploads: `main.js`, `manifest.json`, `styles.css`, `obsidian-kindle-plugin.zip`
 8. Obsidian's community plugin registry picks up the new release automatically
 
 ## Local Testing in Obsidian

@@ -36,4 +36,5 @@ jobs:
           files: |
             ./dist/main.js
             ./dist/manifest.json
+            ./dist/styles.css
             ./${{ env.PLUGIN_NAME }}.zip
