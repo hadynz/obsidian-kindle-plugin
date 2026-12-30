@@ -1,0 +1,15 @@
+The Test Book (Ada Example)
+- Your Highlight on page 12 | Location 170-172 | Added on Saturday, 3 January 2026 10:15:00
+
+The first highlight, about nothing in particular.
+==========
+The Test Book (Ada Example)
+- Your Highlight on page 40 | Location 600-601 | Added on Sunday, 4 January 2026 11:20:00
+
+The second highlight.
+==========
+Another Book (Bob Sample)
+- Your Highlight on page 5 | Location 50-51 | Added on Monday, 5 January 2026 09:00:00
+
+A highlight from another book.
+==========
