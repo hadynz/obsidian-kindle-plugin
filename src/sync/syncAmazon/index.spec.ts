@@ -22,7 +22,7 @@ jest.mock('~/scraper', () => ({
 
 const book = { title: 'Example', author: 'Example', id: '1', asin: 'TEST' };
 const manager = {
-  planAmazonSync: () => ({ books: [book], files: {} }),
+  planAmazonSync: jest.fn(),
   syncBook: jest.fn(),
   resyncBook: jest.fn(),
 };
@@ -30,6 +30,7 @@ const amazon = new SyncAmazon(manager as unknown as SyncManager);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  manager.planAmazonSync.mockResolvedValue({ books: [book], files: {} });
   mockLogin.mockResolvedValue(true);
   mockBooks.mockResolvedValue([book]);
   mockRows.mockResolvedValue([]);
@@ -79,4 +80,26 @@ it('resyncs one note without enumerating the library', async () => {
   expect(mockBooks).not.toHaveBeenCalled();
   expect(mockRows).toHaveBeenCalledTimes(1);
   expect(manager.resyncBook).toHaveBeenCalledTimes(1);
+});
+
+it('stops before any book is fetched when cancelled during the vault scan', async () => {
+  manager.planAmazonSync.mockImplementationOnce(() => {
+    syncCancellation.cancel();
+    return { books: [book], files: {} };
+  });
+  await amazon.startSync();
+  expect(mockRows).not.toHaveBeenCalled();
+  expect(manager.syncBook).not.toHaveBeenCalled();
+  expect(get(store).status).toBe('sync:cancelled');
+  expect(syncCancellation.isActive).toBe(false);
+});
+
+it('allows a clean retry when the vault index cannot be read', async () => {
+  manager.planAmazonSync.mockRejectedValueOnce(new Error('Vault not ready'));
+  await amazon.startSync();
+  expect(get(store).syncError).toContain('Vault not ready');
+  expect(mockRows).not.toHaveBeenCalled();
+  await amazon.startSync();
+  expect(manager.syncBook).toHaveBeenCalledTimes(1);
+  expect(get(store).status).toBe('sync:complete');
 });

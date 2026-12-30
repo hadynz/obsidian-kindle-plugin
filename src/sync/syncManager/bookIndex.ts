@@ -1,42 +1,42 @@
 import type { Book } from '~/models';
 
-// Keep the on-disk IDs and block references. A title checksum alone cannot
-// identify an Amazon book. Legacy notes without an ASIN need the title too.
-const legacyKey = (book: Book) => JSON.stringify([String(book.id), book.title?.toLowerCase()]);
+// A title checksum is only useful alongside the title itself.
+export const legacyKey = (book: Book): string =>
+  JSON.stringify([String(book.id), book.title?.toLowerCase()]);
+
+// null means there are multiple candidates. Never pick one by vault order.
+function record<T>(map: Map<string, T | null>, key: string, item: T): void {
+  map.set(key, map.has(key) ? null : item);
+}
 
 export class BookIndex<T> {
-  private byAsin = new Map<string, T>();
-  private legacy = new Map<string, T>();
-  private allTitles = new Map<string, T>();
-
-  private ambiguous = new Set<string>();
+  private byAsin = new Map<string, T | null>();
+  private legacy = new Map<string, T | null>();
+  private allTitles = new Map<string, T | null>();
 
   constructor(items: T[], bookOf: (item: T) => Book, remote: Book[] = []) {
-    // Two editions must never share the same legacy note.
+    for (const item of items) {
+      const book = bookOf(item);
+      if (book.asin) record(this.byAsin, book.asin, item);
+      if (book.id == null || !book.title) continue;
+      const key = legacyKey(book);
+      if (!book.asin) record(this.legacy, key, item);
+      record(this.allTitles, key, item);
+    }
+
+    // Two Amazon editions cannot both claim the same ASIN-less note.
     const editions = new Map<string, string>();
     for (const book of remote) {
       const key = legacyKey(book);
-      if (editions.has(key) && editions.get(key) !== book.asin) this.ambiguous.add(key);
+      if (!this.legacy.has(key)) continue;
+      if (editions.has(key) && editions.get(key) !== book.asin) this.legacy.set(key, null);
       editions.set(key, book.asin);
-    }
-    for (const item of items) {
-      const book = bookOf(item);
-      const key = legacyKey(book);
-      if (book.asin) {
-        if (!this.byAsin.has(book.asin)) this.byAsin.set(book.asin, item);
-      } else if (!this.legacy.has(key)) {
-        this.legacy.set(key, item);
-      }
-      if (!this.allTitles.has(key)) this.allTitles.set(key, item);
     }
   }
 
-  find(book: Book): T | undefined {
+  find(book: Book): T | null | undefined {
     if (!book.asin) return this.allTitles.get(legacyKey(book));
-    const key = legacyKey(book);
-    return (
-      this.byAsin.get(book.asin) ??
-      (this.ambiguous.has(key) ? undefined : this.legacy.get(key))
-    );
+    if (this.byAsin.has(book.asin)) return this.byAsin.get(book.asin);
+    return this.legacy.get(legacyKey(book));
   }
 }

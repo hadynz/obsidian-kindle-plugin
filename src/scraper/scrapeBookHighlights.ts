@@ -4,7 +4,7 @@ import { ee } from '~/eventEmitter';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
 
-import { cursor, notebookPage, requireNotebook } from './notebook';
+import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
 export const mapTextToColor = (highlightClasses: string): Highlight['color'] => {
   const matches = /\bkp-notebook-highlight-(yellow|pink|orange|blue)\b/.exec(highlightClasses);
@@ -12,7 +12,18 @@ export const mapTextToColor = (highlightClasses: string): Highlight['color'] => 
 };
 
 const parseHighlights = ($: Root): Highlight[] => {
-  const highlightsEl = $('.a-row.a-spacing-base').toArray();
+  const rowSelector = '.a-row.a-spacing-base';
+  const highlightsEl = $(rowSelector).toArray();
+  // A changed row wrapper must not silently drop one annotation from an otherwise valid page.
+  const fields = $(
+    '#highlight, #note, #annotationNoteHeader, #kp-annotation-location, .kp-notebook-highlight-empty-text'
+  );
+  for (const field of fields.toArray()) {
+    requireNotebook($(field).closest(rowSelector).length > 0);
+  }
+  requireNotebook(
+    !$('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated').length
+  );
 
   return highlightsEl.map((highlightEl): Highlight => {
     const header = $('#annotationNoteHeader', highlightEl)
@@ -29,9 +40,6 @@ const parseHighlights = ($: Root): Highlight[] => {
     const note = br2ln($('#note', highlightEl).html());
     const unavailable = $('.kp-notebook-highlight-empty-text', highlightEl).length > 0;
     requireNotebook(!!text || !!note || unavailable);
-    requireNotebook(
-      !$('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated', highlightEl).length
-    );
     return {
       id: hash(text),
       text,
@@ -60,9 +68,9 @@ const scrapeBookHighlights = async (
     );
     token = cursor(dom, 'annotations-next-page-start');
     state = cursor(dom, 'content-limit-state');
-    requireNotebook(!seen.has(token));
-    seen.add(token);
     const highlights = parseHighlights(dom);
+    requireNotebook(highlights.length > 0 || (!token && seen.size === 0));
+    checkNextPage(token, seen);
     for (const highlight of highlights) {
       if (highlight.text || highlight.note) results.push(highlight);
       else skipped++;

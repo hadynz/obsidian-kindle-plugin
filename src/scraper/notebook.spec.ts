@@ -1,5 +1,6 @@
 import { ee } from '~/eventEmitter';
 
+import { checkNextPage } from './notebook';
 import scrapeHighlights from './scrapeBookHighlights';
 import scrapeBooks from './scrapeBooks';
 
@@ -27,7 +28,11 @@ const page = (header: string, token = '') => `
   <input class="kp-notebook-content-limit-state" value="a%2Bb">`;
 
 function respond(html: string, status = 200) {
-  mockFetch.mockResolvedValueOnce({ status, ok: status === 200, text: () => html });
+  mockFetch.mockResolvedValueOnce({
+    status,
+    ok: status >= 200 && status < 300,
+    text: () => html,
+  });
 }
 
 beforeEach(() => {
@@ -149,4 +154,61 @@ it('reports skipped image-only highlights and keeps their notes', async () => {
     )
   );
   expect(await scrapeHighlights(book)).toMatchObject([{ note: 'Memo' }]);
+});
+
+const annotationFields = (token = '') =>
+  `<input class="kp-notebook-annotations-next-page-start" value="${token}">
+   <input class="kp-notebook-content-limit-state" value="">`;
+
+it('accepts an explicitly empty book', async () => {
+  respond(annotationFields());
+  await expect(scrapeHighlights(book)).resolves.toEqual([]);
+});
+
+it('rejects empty continuation pages and empty first pages claiming more results', async () => {
+  respond(marker + list([], 'more'));
+  await expect(scrapeBooks()).rejects.toThrow('unexpected');
+  respond(marker + list(['A'], 'more'));
+  respond(list([]));
+  await expect(scrapeBooks()).rejects.toThrow('unexpected');
+  respond(annotationFields('more'));
+  await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+  respond(page('Page: 1', 'more'));
+  respond(annotationFields());
+  await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+});
+
+it.each([
+  '<div><span id="highlight">Orphaned</span></div>',
+  '<div class="kp-notebook-highlight-truncated"></div>',
+])(
+  'rejects a fragment with a valid annotation and another unread annotation',
+  async (extra) => {
+    respond(page('Page: 1') + extra);
+    await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+  }
+);
+
+it.each([
+  ['<form name="signIn"><input id="ap_email"></form>', 'sign-in'],
+  ['<form action="/errors/validateCaptcha"></form>', 'CAPTCHA'],
+])(
+  'recognizes an interrupted session even when notebook fields remain',
+  async (form, message) => {
+    respond(page('Page: 1', 'more'));
+    respond(annotationFields() + form);
+    await expect(scrapeHighlights(book)).rejects.toThrow(message);
+  }
+);
+
+it('rejects an HTTP partial response even if it contains parsable notebook fields', async () => {
+  respond(marker + list(['A']), 206);
+  await expect(scrapeBooks()).rejects.toThrow('HTTP 206');
+});
+
+it('allows a complete thousand-page notebook and stops before another continuation', () => {
+  const seen = new Set<string>();
+  for (let i = 1; i < 1000; i++) checkNextPage(String(i), seen);
+  expect(() => checkNextPage('', seen)).not.toThrow();
+  expect(() => checkNextPage('1000', seen)).toThrow('1,000 notebook pages');
 });

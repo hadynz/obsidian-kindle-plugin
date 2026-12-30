@@ -18,12 +18,17 @@ export default class SyncManager {
     this.fileManager = fileManager;
   }
 
-  public planAmazonSync(remoteBooks: Book[]): { books: Book[]; files: BookIndex<KindleFile> } {
+  public async indexVault(remoteBooks: Book[]): Promise<BookIndex<KindleFile>> {
+    const notes = remoteBooks.length ? await this.fileManager.scanForSync() : [];
+    return new BookIndex(notes, (file) => file.book, remoteBooks);
+  }
+
+  public async planAmazonSync(
+    remoteBooks: Book[]
+  ): Promise<{ books: Book[]; files: BookIndex<KindleFile> }> {
     const lastSyncDate = get(settingsStore).lastSyncDate;
     const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
-    const vaultBooks = this.fileManager.getKindleFiles();
-
-    const files = new BookIndex(vaultBooks, (file) => file.book, remoteBooks);
+    const files = await this.indexVault(remoteBooks);
     const booksToSync = diffBooks(remoteBooks, (book) => files.find(book)?.book, lastSyncDate);
 
     if (ignoredBooks.length === 0) {
@@ -43,13 +48,18 @@ export default class SyncManager {
   public async syncBook(
     book: Book,
     highlights: Highlight[],
-    files?: BookIndex<KindleFile>
+    files: BookIndex<KindleFile>
   ): Promise<void> {
     if (highlights.length === 0) {
       return; // No highlights for book. Skip sync
     }
 
-    const file = files ? files.find(book) : this.fileManager.getKindleFile(book);
+    const file = files.find(book);
+    if (file === null) {
+      throw new Error(
+        `Ambiguous Kindle notes or editions for "${book.title}". No note was changed.`
+      );
+    }
 
     if (file == null) {
       await this.createBook(book, highlights);
@@ -67,7 +77,7 @@ export default class SyncManager {
 
     const diffs = diffManager.diff(remoteHighlights);
 
-    if (diffs.length > 0) {
+    if (diffs.length > 0 && !syncCancellation.isCancelled) {
       await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs);
     }
 

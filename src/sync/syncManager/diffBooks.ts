@@ -3,6 +3,8 @@ import moment from 'moment';
 
 import type { Book } from '~/models';
 
+import { legacyKey } from './bookIndex';
+
 const isSameDate = (date1: Date | undefined, date2: Date | undefined): boolean => {
   return date1?.getTime() === date2?.getTime();
 };
@@ -36,6 +38,6 @@ export const diffBooks = (
     else if (updatedSince(book, lastSyncDate)) recent.push(book);
   }
   return _.uniqBy([...newBooks, ...changed, ...recent], (book) =>
-    book.asin ? 'asin:' + book.asin : 'id:' + book.id
+    book.asin ? 'asin:' + book.asin : legacyKey(book)
   );
 };

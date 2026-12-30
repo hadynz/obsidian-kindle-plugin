@@ -50,13 +50,14 @@ export default class SyncKindleClippings {
       });
       syncCancellation.setTotalCount(included.length);
 
+      const files = await this.syncManager.indexVault(included.map(({ book }) => book));
       for (const [index, { book, highlights }] of included.entries()) {
         if (syncCancellation.isCancelled) {
           break;
         }
 
         ee.emit('syncBook', book, index);
-        await this.syncManager.syncBook(book, highlights);
+        await this.syncManager.syncBook(book, highlights, files);
         syncCancellation.incrementSynced();
         ee.emit('syncBookSuccess', book, highlights);
       }
@@ -68,8 +69,12 @@ export default class SyncKindleClippings {
         ee.emit('syncSessionSuccess');
       }
     } catch (error) {
+      if (syncCancellation.isCancelled) {
+        syncCancellation.complete();
+        return;
+      }
       syncCancellation.reset();
-      const message = `Error parsing ${clippingsFile}.\n\n${String(error)}`;
+      const message = `Unable to import My Clippings. ${String(error)}`;
       ee.emit('syncSessionFailure', message);
       console.error(message);
     }

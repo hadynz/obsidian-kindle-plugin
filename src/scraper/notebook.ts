@@ -13,6 +13,20 @@ export function requireNotebook(condition: boolean): void {
   if (!condition) throw new NotebookError(unexpected);
 }
 
+const maxNotebookPages = 1000;
+
+// Reject an incomplete result even if a broken endpoint keeps issuing fresh tokens.
+export function checkNextPage(token: string, seen: Set<string>): void {
+  if (!token) return;
+  requireNotebook(!seen.has(token));
+  if (seen.size + 1 >= maxNotebookPages) {
+    throw new NotebookError(
+      'Amazon returned a continuation after 1,000 notebook pages. Sync stopped.'
+    );
+  }
+  seen.add(token);
+}
+
 // Amazon supplies already escaped query values. Encoding a second time can return
 // a successful but empty page. Only accept unreserved characters and %XX escapes.
 export function cursor($: Root, field: string): string {
@@ -39,12 +53,19 @@ async function request(url: string): Promise<Root> {
   if (response.status === 401 || (response.status >= 300 && response.status < 400)) {
     throw new NotebookError(signIn);
   }
-  if (!response.ok)
+  if (!response.ok || response.status === 206)
     throw new NotebookError(
       `Amazon could not load the notebook (HTTP ${response.status}). Try again later.`
     );
   const dom = cheerio.load(await response.text());
-  if (dom('input[type=password]').length) throw new NotebookError(signIn);
+  if (dom('#captchacharacters, form[action*="validateCaptcha"]').length) {
+    throw new NotebookError(
+      'Amazon requires a CAPTCHA. Open the Kindle notebook and try again.'
+    );
+  }
+  if (dom('input[type=password], form[name="signIn"], #ap_email, #ap_password').length) {
+    throw new NotebookError(signIn);
+  }
   return dom;
 }
 

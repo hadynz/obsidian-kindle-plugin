@@ -5,7 +5,8 @@
 //
 // Linux only. Needs `obsidian`, `Xvfb` (see .factory/setup.sh) and Node 22 or newer. Obsidian gets
 // a new vault and settings folder each time, both deleted afterwards. The steps file defaults to
-// tour.mjs. It exports one function, which is given:
+// tour.mjs. An optional prepare(plugin) can set up the disposable plugin copy before startup.
+// The default export runs the steps and receives the following helpers.
 //
 //   evaluate(code)            run code in Obsidian's main window, where `app` is; returns its value
 //   screenshot(name, window)  save <name>.png; `window` is the start of another window's title
@@ -126,6 +127,8 @@ async function main() {
   for (const file of ['main.js', 'manifest.json', 'styles.css']) {
     fs.copyFileSync(path.join(dist, file), path.join(plugin, file));
   }
+  const scenario = await import(pathToFileURL(steps).href);
+  await scenario.prepare?.(plugin);
   fs.writeFileSync(
     path.join(vault, '.obsidian/community-plugins.json'),
     JSON.stringify([PLUGIN])
@@ -292,7 +295,7 @@ async function main() {
   await o.closeSettings();
   console.log(await evaluate(`return navigator.userAgent.match(/obsidian\\/[\\d.]+/)?.[0]`));
 
-  await (await import(pathToFileURL(steps).href)).default(o);
+  await scenario.default(o);
 }
 
 let code = 0;

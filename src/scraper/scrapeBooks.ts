@@ -8,7 +8,7 @@ import type { AmazonAccountRegion, Book } from '~/models';
 import { settingsStore } from '~/store';
 import { hash } from '~/utils';
 
-import { cursor, notebookPage, requireNotebook } from './notebook';
+import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
 /**
  * Amazon dates in the Kindle notebook looks like "Sunday October 24, 2021"
@@ -76,14 +76,13 @@ const scrapeBooks = async (): Promise<Book[]> => {
   do {
     const dom = await notebookPage(token ? '?library=list&token=' + token : '');
     const page = parseBooks(dom);
-    requireNotebook(!token || page.length > 0);
+    token = cursor(dom, 'library-next-page-start');
+    requireNotebook(page.length > 0 || (!token && seen.size === 0));
+    checkNextPage(token, seen);
     for (const book of page) {
       if (!books.has(book.asin)) books.set(book.asin, book);
     }
     ee.emit('syncLog', `Found ${books.size} books in the Kindle notebook…`);
-    token = cursor(dom, 'library-next-page-start');
-    requireNotebook(!seen.has(token));
-    seen.add(token);
   } while (token);
   return [...books.values()];
 };

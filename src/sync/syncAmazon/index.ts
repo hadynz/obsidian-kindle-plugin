@@ -26,7 +26,8 @@ export default class SyncAmazon {
       const remoteBooks = await scrapeBooks();
       if (syncCancellation.isCancelled) return;
 
-      const { books, files } = this.syncManager.planAmazonSync(remoteBooks);
+      const { books, files } = await this.syncManager.planAmazonSync(remoteBooks);
+      if (syncCancellation.isCancelled) return;
       syncCancellation.setTotalCount(books.length);
       ee.emit('fetchingBooksSuccess', books, remoteBooks);
       const failed = await this.syncBooks(books, files);
