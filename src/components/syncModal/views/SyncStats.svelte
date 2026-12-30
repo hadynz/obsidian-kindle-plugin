@@ -105,6 +105,7 @@
     align-items: flex-end;
     padding: 17px 0 29px;
     font-size: min(17.5vw, 90px, 13vh);
+    font-size: min(20cqi, 90px, 13vh);
   }
   .jacket {
     width: 1em;
@@ -169,7 +170,7 @@
   }
   .stats {
     text-align: center;
-    font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
     color: var(--text-muted);
     margin-bottom: 22px;
   }
@@ -178,7 +179,7 @@
   }
   .stats h2 {
     color: var(--text-normal);
-    font-size: clamp(20px, 5vw, 26px);
+    font-size: clamp(20px, 6cqi, 26px);
     letter-spacing: -0.035em;
     line-height: 1.22;
     margin: 0 0 5px;

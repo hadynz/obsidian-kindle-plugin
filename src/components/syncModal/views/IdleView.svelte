@@ -26,7 +26,7 @@
 <div class="choices">
   <label class="row">
     <span use:setIcon={'cloud'} /> Source
-    <select bind:value={selectedMode} aria-label="Source">
+    <select bind:value={selectedMode}>
       <option value="amazon">Amazon Kindle</option>
       <option value="my-clippings">My Clippings.txt</option>
     </select>
@@ -37,8 +37,8 @@
     on:click={() => openFolderPicker(app, () => (missing = false))}
   >
     <span use:setIcon={'folder'} /> Save to
-    <strong title={folder} dir="auto"
-      >{folder === '/' ? 'Vault root' : folder.split('/').join(' / ')}</strong
+    <strong title={folder} dir="rtl"
+      ><bdi>{folder === '/' ? 'Vault root' : folder.split('/').join(' / ')}</bdi></strong
     >
     <span use:setIcon={'chevron-down'} />
   </button>
@@ -105,6 +105,7 @@
     height: 48px;
     padding: 0 14px;
     font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
     white-space: nowrap;
   }
   .row:hover,
@@ -161,6 +162,7 @@
     height: 44px;
     margin-top: 16px;
     font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
     font-weight: var(--font-semibold);
     border-radius: 9px;
   }
@@ -195,6 +197,7 @@
     display: block;
     color: var(--text-normal);
     font-size: var(--font-ui-medium);
+    font-size: min(var(--font-ui-medium), max(14px, 5cqi));
     margin-bottom: 3px;
   }
   .promo a:hover strong {

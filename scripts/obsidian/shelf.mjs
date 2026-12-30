@@ -85,4 +85,30 @@ export default async function (o) {
   console.log(
     'Shelf refreshed after folder changes, preserved dismissal and recovered from a moved destination'
   );
+  // A theme may limit the modal width independently of the main window.
+  await o.evaluate(`const style = document.createElement('style');
+    style.textContent = '.modal.kp-shelf-modal,.modal.kp-folder-picker{width:320px !important}';
+    document.head.append(style);
+    await app.vault.createFolder('Reading/Other/Books imported in January 2027')`);
+  await click('.destination');
+  await o.evaluate(`const search = document.querySelector('.kp-folder-picker input');
+    search.value='January';search.dispatchEvent(new Event('input'))`);
+  await o.evaluate(
+    "document.querySelector('.kp-folder-picker input').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}))"
+  );
+  assert.equal(
+    await o.evaluate('return document.activeElement.dataset.path'),
+    'Reading/Other/Books imported in January 2027'
+  );
+  await o.evaluate('document.activeElement.click()');
+  await o.screenshot('narrow-browser');
+  await click('.kp-folder-actions .mod-cta');
+  await o.expect('Books imported in January');
+  await o.screenshot('narrow-shelf');
+  assert(
+    await o.evaluate(
+      "const e = document.querySelector('.kp-shelf-modal .modal-content');return e.scrollWidth <= e.clientWidth"
+    )
+  );
+  console.log('320px dialog, long paths and keyboard selection passed');
 }

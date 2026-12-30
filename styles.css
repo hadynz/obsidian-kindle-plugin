@@ -29,6 +29,11 @@
   }
 }
 
+/* Use the available dialog width even when Obsidian is in a wide window. */
+.kp-shelf-modal .modal-content {
+  container-type: inline-size;
+}
+
 /* Highlights folder picker */
 .modal.kp-folder-picker {
   width: min(480px, 94vw);
