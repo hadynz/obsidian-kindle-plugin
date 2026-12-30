@@ -33,7 +33,7 @@ npm run build   # webpack; CI does not run this on PRs, so run it yourself
 
 Run all three checks before opening a PR. If `tsc` reports errors inside `node_modules`, suspect a newly released dependency, not your change.
 
-**What cannot be tested in a container or CI:** Amazon login and a live Amazon sync. Cover the logic with unit tests, and list in the PR what the owner should check by hand. Never claim to have tested these.
+**What CI does not test:** the Obsidian UI, Amazon login and a live Amazon sync. Check these as below, or list in the PR what the owner should check by hand. Never claim to have tested something you didn't run.
 
 ## Try It in the Real Obsidian
 
@@ -46,6 +46,19 @@ node scripts/obsidian/run.mjs out /tmp/steps.mjs   # your own steps; start from 
 ```
 
 It covers the settings, the sync window, a My Clippings import and the resulting notes, in a new vault each time. Attach the screenshots that show the change, before and after where that helps, and don't commit them. If `obsidian` or `Xvfb` is missing, say so instead of claiming to have checked the UI.
+
+### Amazon login and live sync
+
+For a change to the login, the scraper or the Amazon sync, sign in to the real Amazon and sync:
+
+```bash
+node scripts/obsidian/run.mjs out scripts/obsidian/amazon-login.mjs
+```
+
+- It reads a throwaway test account from `KINDLE_TEST_EMAIL` and `KINDLE_TEST_PASSWORD`. Without them it checks the email step only, so say which of the two you ran.
+- Never put those values in code, commits, comments, PR text or screenshots.
+- Each run is a new sign-in. Run it once before and once after a change, not in a loop, or Amazon may lock the account.
+- If it stops on a page it doesn't know, look at the screenshot it saved. Extend the script for an ordinary page. If Amazon asks for a code or a CAPTCHA, stop and tell the owner.
 
 ## Documentation
 
