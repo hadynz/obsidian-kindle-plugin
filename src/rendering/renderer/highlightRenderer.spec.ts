@@ -29,6 +29,13 @@ describe('HighlightRenderer', () => {
       author: faker.name.findName(),
     };
 
+    it('anchors standalone notes when a template only renders the note', () => {
+      const renderer = new HighlightRenderer('{{note}}');
+      expect(renderer.render({ id: '123', text: '', note: 'Memo' }, book)).toBe(
+        'Memo ^ref-123'
+      );
+    });
+
     describe('highlight template variables', () => {
       const highlight: Highlight = {
         id: '123',

@@ -7,11 +7,13 @@ import { getRenderers } from '~/rendering';
 import { HighlightIdBlockRefPrefix } from '~/rendering/renderer';
 import { sb, StringBuffer } from '~/utils';
 
-import { diffLists } from './helpers';
+import { diffLists, startLocation } from './helpers';
 
 export type RenderedHighlight = {
   line: number;
   highlightId: string;
+  location?: string;
+  content?: string;
 };
 
 export type DiffResult = {
@@ -45,15 +47,18 @@ export class DiffManager {
 
   private parseRenderedHighlights(): RenderedHighlight[] {
     const needle = _.escapeRegExp(HighlightIdBlockRefPrefix);
-    const endsWithRegex = new RegExp(`.*(${needle}.*)$`);
+    const endsWithRegex = new RegExp(`(?:^|\\s)${needle}([\\w-]+)\\s*$`);
 
     return this.fileBuffer
       .match(endsWithRegex)
       .filter((lem) => lem.match != null)
       .map((lem) => {
+        const location = /[?&]location=(\d+)|location:\s*\[([\d–—-]+)\]/i.exec(lem.content);
         return {
           line: lem.line,
-          highlightId: lem.match[1].replace(HighlightIdBlockRefPrefix, ''),
+          highlightId: lem.match[1],
+          location: startLocation(location?.[1] ?? location?.[2]),
+          content: lem.content,
         };
       });
   }
