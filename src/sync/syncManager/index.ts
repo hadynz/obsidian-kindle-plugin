@@ -13,19 +13,9 @@ import { startLocation, withBlockIds } from '../diffManager/helpers';
 
 import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
+import { BookMatchError, PendingMatch, useSavedMatches } from './matches';
 import { templatesRequireBookMetadata } from './metadataTemplates';
-
-export class BookMatchError extends Error {
-  constructor(
-    readonly reason: 'ambiguous' | 'title' | 'overlap',
-    readonly candidates: KindleFile[]
-  ) {
-    const label =
-      reason === 'ambiguous' ? 'Ambiguous Kindle notes or editions' : 'Possible duplicate';
-    const paths = candidates.map((candidate) => candidate.file.path).join(', ');
-    super(`${label} — ${paths}. No note was changed.`);
-  }
-}
+import { applyChoices, Choice, compare, Comparison, Outcome } from './review';
 
 export default class SyncManager {
   constructor(private fileManager: FileManager) {
@@ -34,7 +24,14 @@ export default class SyncManager {
 
   public async indexVault(remoteBooks: Book[]): Promise<BookIndex<KindleFile>> {
     const notes = remoteBooks.length ? await this.fileManager.scanForSync() : [];
-    return new BookIndex(notes, (file) => file.book, remoteBooks);
+    const index = new BookIndex(notes, (file) => file.book, remoteBooks);
+    const { bookMatches, highlightsFolder } = get(settingsStore);
+    useSavedMatches(
+      index,
+      notes,
+      (bookMatches ?? []).filter((rule) => rule.folder === highlightsFolder)
+    );
+    return index;
   }
 
   public async planAmazonSync(
@@ -77,6 +74,15 @@ export default class SyncManager {
       return highlights.length;
     }
     const file = result.item;
+    if (result.remembered) {
+      const additions = await this.resyncBook(
+        { ...file, book: book.asin ? book : file.book },
+        file.book,
+        highlights,
+        !book.asin
+      );
+      return additions.length;
+    }
     // Keep the Amazon identity and Kindle links when adding device highlights.
     const identity = !book.asin && file.book.asin ? file.book : book;
     const diffs = await this.resyncBook(
@@ -132,7 +138,18 @@ export default class SyncManager {
     return diffs;
   }
 
-  private async createBook(book: Book, highlights: Highlight[]): Promise<void> {
+  public compareMatch(match: PendingMatch, candidate: KindleFile): Promise<Comparison> {
+    return compare(this.fileManager, match, candidate);
+  }
+
+  public applyMatches(choices: Choice[]): Promise<Outcome[]> {
+    return applyChoices(this.fileManager, choices, async (match) => {
+      const file = await this.createBook(match.book, match.highlights, match.folder);
+      return file.path;
+    });
+  }
+
+  private async createBook(book: Book, highlights: Highlight[], separateFolder?: string) {
     const metadata = await this.syncMetadata(book);
     if (syncCancellation.isCancelled) return;
 
@@ -144,12 +161,16 @@ export default class SyncManager {
       metadata,
     });
 
-    await this.fileManager.createFile(
+    const separate = separateFolder !== undefined;
+    if (separate && get(settingsStore).highlightsFolder !== separateFolder)
+      throw new Error('The highlights folder changed. Sync again.');
+    return this.fileManager.createFile(
       book,
       metadata,
       content,
       highlights.length,
-      settings.includeBlockIds ? undefined : identified.map((h) => h.id)
+      settings.includeBlockIds ? undefined : identified.map((h) => h.id),
+      separate
     );
   }
 

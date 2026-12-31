@@ -77,6 +77,7 @@ const createFileStore = () => {
     ee.on('obsidianReady', refresh);
     ee.on('syncSessionSuccess', refresh);
     ee.on('syncSessionPartial', refresh);
+    ee.on('matchesReviewed', refresh);
     ee.on('syncCancelled', refresh);
     ee.on('resyncComplete', refresh);
     return () => {
@@ -85,6 +86,7 @@ const createFileStore = () => {
       ee.off('obsidianReady', refresh);
       ee.off('syncSessionSuccess', refresh);
       ee.off('syncSessionPartial', refresh);
+      ee.off('matchesReviewed', refresh);
       ee.off('syncCancelled', refresh);
       ee.off('resyncComplete', refresh);
     };

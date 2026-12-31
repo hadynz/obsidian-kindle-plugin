@@ -51,6 +51,16 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 - **Safe filename handling** — Book titles with special characters are automatically sanitised to work with Obsidian's file system requirements
 
+## Review possible book matches
+
+If an import might duplicate a book, sync sets it aside and continues with the others. Choose **Review matches** to compare the incoming title, author and highlights with an existing note. If several notes look similar, select one by its path to see the counts for that note.
+
+- **Use existing note** adds only missing highlights and keeps your edits.
+- **Keep separate** creates a new note. If the filename is taken, the plugin adds a number.
+- **Skip for now** leaves the book untouched. **Review later** lets you reopen the review from the sync window during this session. After restarting Obsidian, sync again to rebuild the list.
+
+Check the summary and choose **Apply choices** to write the changes. Clear **Remember this choice for future syncs** to decide just this once. Saved choices apply in the selected highlights folder. To forget a choice, open **Settings → Kindle Highlights → Library → Book matches → Manage**. Forgetting a choice leaves your notes intact. Review never combines or deletes existing notes.
+
 ## Settings
 
 Open **Settings → Kindle Highlights**. Choose **Preview** on any page to see how a sample filename and note change as you edit. Choose **Pop out** to keep the preview in a separate window as you move between sections. Pick a book and switch between **Live Preview** and **Markdown** without importing anything. Closing settings closes the preview.

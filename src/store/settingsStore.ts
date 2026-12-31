@@ -1,10 +1,11 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
 import { ee } from '~/eventEmitter';
 import type { AmazonAccountRegion, SyncMode } from '~/models';
 import { Appearance, defaultAppearance, legacyAppearance } from '~/rendering/appearance';
 import type { BookChecks } from '~/sync/syncManager/diffBooks';
+import type { SavedMatch } from '~/sync/syncManager/matches';
 
 export type TemplateKey = 'fileNameTemplate' | 'fileTemplate' | 'highlightTemplate';
 
@@ -18,6 +19,7 @@ export type Settings = {
   rememberClippings: boolean;
   clippingsPath?: string;
   amazonChecks: BookChecks;
+  bookMatches: SavedMatch[];
   amazonRegion: AmazonAccountRegion;
   highlightsFolder: string;
   lastSyncDate?: Date;
@@ -55,6 +57,7 @@ const DEFAULT_SETTINGS: Settings = {
   hideBlockIds: true,
   rememberClippings: false,
   amazonChecks: {},
+  bookMatches: [],
   amazonRegion: 'global',
   highlightsFolder: '/',
   lastSyncMode: 'amazon',
@@ -90,6 +93,19 @@ const createSettingsStore = () => {
       appearance,
       clippingsPath: typeof localPath === 'string' ? localPath : undefined,
       amazonChecks: data.amazonChecks ?? {},
+      bookMatches: Array.isArray(data.bookMatches)
+        ? data.bookMatches.filter(
+            (rule) =>
+              rule &&
+              typeof rule.source === 'string' &&
+              typeof rule.target === 'string' &&
+              typeof rule.path === 'string' &&
+              typeof rule.folder === 'string' &&
+              typeof rule.title === 'string' &&
+              typeof rule.pinned === 'boolean' &&
+              typeof rule.separate === 'boolean'
+          )
+        : [],
       lastSyncDate: data.lastSyncDate ? new Date(data.lastSyncDate) : undefined,
     };
 
@@ -146,6 +162,18 @@ const createSettingsStore = () => {
       state.amazonChecks === previous ? { ...state, amazonChecks: checks } : state
     );
   };
+
+  function setBookMatch(rule: SavedMatch, forget = false) {
+    store.update((state) => {
+      const bookMatches = state.bookMatches.filter(
+        (r) => r.source !== rule.source || r.folder !== rule.folder
+      );
+      if (!forget) bookMatches.push(rule);
+      const amazonChecks = { ...state.amazonChecks };
+      if (rule.source.startsWith('asin:')) amazonChecks[rule.source.slice(5)] = null;
+      return { ...state, bookMatches, amazonChecks };
+    });
+  }
 
   const setHighlightsFolder = (value: string) => {
     store.update((state) => {
@@ -220,6 +248,7 @@ const createSettingsStore = () => {
   };
 
   const setAmazonRegion = (value: AmazonAccountRegion) => {
+    if (get(store).amazonRegion !== value) ee.emit('amazonRegionChanged');
     store.update((state) => {
       if (state.amazonRegion !== value) state.amazonChecks = {};
       state.amazonRegion = value;
@@ -241,6 +270,7 @@ const createSettingsStore = () => {
     actions: {
       dismissReread: () => store.update((state) => ({ ...state, rereadDismissed: true })),
       saveAmazonChecks,
+      setBookMatch,
       setHighlightsFolder,
       login,
       logout,

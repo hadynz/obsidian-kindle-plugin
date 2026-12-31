@@ -1,8 +1,11 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile, SyncMode } from '~/models';
 import { syncCancellation } from '~/sync/syncCancellation';
+import { sourceKey } from '~/sync/syncManager/bookIndex';
+import type { PendingMatch } from '~/sync/syncManager/matches';
+import type { Outcome } from '~/sync/syncManager/review';
 import { shortenTitle } from '~/utils';
 
 type Job = {
@@ -44,6 +47,8 @@ export type SyncModalState = {
   currentJob?: { book: Book; index: number };
   syncError: string | undefined;
   jobs?: Job[] | undefined;
+  matches: PendingMatch[];
+  reviewTitle?: string;
   erroredJobs: JobError[];
   updatedBooks: { book: Book; added: number }[];
   updatedBookCount: number;
@@ -63,6 +68,7 @@ const InitialState: SyncModalState = {
   status: 'idle',
   syncError: undefined,
   erroredJobs: [],
+  matches: [],
   updatedBooks: [],
   updatedBookCount: 0,
   activityLog: [],
@@ -122,6 +128,16 @@ const createSyncModalStore = () => {
     store.update((state) => ({ ...state, status }));
   };
 
+  const clearAmazonReviews = () => {
+    store.update((state) => ({
+      ...state,
+      matches: state.matches.filter((m) => !m.book.asin),
+      reviewTitle: undefined,
+    }));
+  };
+  ee.on('logoutSuccess', clearAmazonReviews);
+  ee.on('amazonRegionChanged', clearAmazonReviews);
+
   ee.on('startLogin', () => {
     syncing('sync:login');
     addRootLog('Logging in…');
@@ -155,6 +171,7 @@ const createSyncModalStore = () => {
     store.set({
       ...InitialState,
       status: 'sync:syncing',
+      matches: get(store).matches,
       syncMode: mode,
       syncStartedAt: Date.now(),
     });
@@ -167,6 +184,7 @@ const createSyncModalStore = () => {
       ...state,
       status: 'sync:syncing',
       currentJob: { book, index },
+      matches: state.matches.filter((m) => sourceKey(m.book) !== sourceKey(book)),
       totalBooks: syncCancellation.totalCount,
     }));
   });
@@ -176,6 +194,7 @@ const createSyncModalStore = () => {
       ...InitialState,
       status: 'sync:syncing',
       syncMode: 'amazon',
+      matches: get(store).matches,
       currentJob: { book: file.book, index: 0 },
     });
   });
@@ -192,7 +211,18 @@ const createSyncModalStore = () => {
     }));
   };
   ee.on('syncSessionSuccess', () => finish('Sync complete'));
-  ee.on('syncSessionPartial', (warning) => finish('Sync finished with errors', warning));
+  ee.on('syncSessionPartial', (warning) =>
+    finish(
+      warning || get(store).erroredJobs.length
+        ? 'Sync finished with errors'
+        : 'Books waiting for review',
+      warning
+    )
+  );
+  ee.on('syncBookReview', (match) => {
+    addRootLog(`Possible match for "${match.book.title}" — waiting for review`);
+    store.update((state) => ({ ...state, matches: [...state.matches, match] }));
+  });
 
   ee.on('resyncComplete', () => syncing('idle'));
 
@@ -263,7 +293,29 @@ const createSyncModalStore = () => {
     addLog(message);
   });
 
-  return { ...store, reset: () => store.set(InitialState) };
+  function reviewed(results: Outcome[]) {
+    for (const { match, added, error } of results) {
+      if (error) {
+        addRootLog(error);
+        continue;
+      }
+      store.update((state) => ({
+        ...state,
+        matches: state.matches.filter((m) => m !== match),
+      }));
+      if (get(store).status === 'sync:complete')
+        ee.emit('syncBookSuccess', match.book, match.highlights, added);
+      addRootLog(`Reviewed "${match.book.title}" · ${added} added`);
+    }
+    ee.emit('matchesReviewed');
+  }
+  return {
+    ...store,
+    reviewed,
+    title: (reviewTitle?: string) => store.update((state) => ({ ...state, reviewTitle })),
+    dismiss: () => store.update(({ matches }) => ({ ...InitialState, matches })),
+    reset: () => store.set(InitialState),
+  };
 };
 
 export const store = createSyncModalStore();

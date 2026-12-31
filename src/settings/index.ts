@@ -20,6 +20,7 @@ import { settingsStore } from '~/store';
 import type { TemplateKey } from '~/store/settingsStore';
 import { syncCancellation } from '~/sync/syncCancellation';
 
+import { BookMatchesModal } from './bookMatches';
 import { labels } from './editor';
 import { Group, group, LegacyPages, page, Row, row } from './navigation';
 import { PreviewPanel } from './panel';
@@ -198,7 +199,12 @@ export class SettingsTab extends PluginSettingTab {
         )
       ),
       group(
-        'Filters',
+        'Import rules',
+        row('Book matches', (s) => {
+          s.setDesc('Manage saved choices for matching books across imports.').addButton((b) =>
+            b.setButtonText('Manage').onClick(() => new BookMatchesModal(this.app).open())
+          );
+        }),
         row('Ignored books', (s) => {
           const render = () => {
             const ignored = state().ignoredBooks ?? [];

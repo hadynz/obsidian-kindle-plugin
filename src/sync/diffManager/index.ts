@@ -70,6 +70,10 @@ export class DiffManager {
     return matched.size;
   }
 
+  public importedCount(): number {
+    return this.tracked?.size ?? this.renderedHighlights.length;
+  }
+
   public diff(remoteHighlights: Highlight[], byLocation = false): DiffResult[] {
     if (this.tracked) {
       // A partial My Clippings export is not evidence that an old passage was deleted.

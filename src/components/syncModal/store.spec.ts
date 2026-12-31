@@ -43,3 +43,49 @@ it('retains completed additions on cancellation and clears results for the next 
     erroredJobs: [],
   });
 });
+
+it('defers without failing the sync and only clears successful reviews', () => {
+  const pending = [1, 2, 3].map((id) => ({
+    book: book(id),
+    highlights: [],
+    candidates: [],
+    folder: 'Books',
+  }));
+  ee.emit('syncSessionStart', 'my-clippings');
+  for (const match of pending) ee.emit('syncBookReview', match);
+  ee.emit('syncSessionPartial');
+  expect(get(store)).toMatchObject({
+    status: 'sync:complete',
+    matches: pending,
+    erroredJobs: [],
+  });
+  store.reviewed([
+    { match: pending[0], added: 2 },
+    { match: pending[1], added: 0, error: 'Note moved' },
+  ]);
+  expect(get(store)).toMatchObject({
+    matches: pending.slice(1),
+    highlightsAdded: 2,
+    syncedCount: 1,
+  });
+  store.title('Review matches');
+  store.dismiss();
+  expect(get(store)).toMatchObject({ status: 'idle', matches: pending.slice(1) });
+  expect(get(store).reviewTitle).toBeUndefined();
+  ee.emit('syncSessionStart', 'my-clippings');
+  ee.emit('syncBook', pending[1].book, 0);
+  expect(get(store).matches).toEqual([pending[2]]);
+  store.reset();
+});
+
+it.each(['logoutSuccess', 'amazonRegionChanged'] as const)(
+  'drops pending Amazon data on %s',
+  (event) => {
+    const match = { book: book(1), highlights: [], candidates: [], folder: 'Books' };
+    ee.emit('syncBookReview', match);
+    ee.emit('syncBookReview', { ...match, book: { ...book(1), asin: 'B123' } });
+    ee.emit(event);
+    expect(get(store).matches).toEqual([match]);
+    store.reset();
+  }
+);

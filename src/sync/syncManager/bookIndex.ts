@@ -44,7 +44,7 @@ function related(a: string, b: string): boolean {
 }
 
 export type BookMatch<T> =
-  | { kind: 'matched'; item: T }
+  | { kind: 'matched'; item: T; remembered?: boolean }
   | { kind: 'review'; reason: 'ambiguous' | 'title'; candidates: T[] }
   | { kind: 'new' };
 
@@ -61,6 +61,19 @@ function unique<T>(items: T[]): BookMatch<T> {
 }
 
 export class BookIndex<T> {
+  private preferences = new Map<string, BookMatch<T>>();
+
+  prefer(source: string, selected: T | undefined, alternatives: T[]): void {
+    this.preferences.set(
+      source,
+      selected
+        ? { kind: 'matched', item: selected, remembered: true }
+        : { kind: 'review', reason: 'ambiguous', candidates: alternatives }
+    );
+    if (selected && source.startsWith('asin:') && !this.bookOf(selected).asin)
+      this.promoted.add(selected);
+  }
+
   private promoted = new Set<T>();
   private byAsin = new Map<string, T[]>();
   private byTitle = new Map<string, T[]>();
@@ -87,7 +100,7 @@ export class BookIndex<T> {
 
   // An Amazon update can give a device note an ASIN during this very run.
   // Keep it out of later comparisons against other Amazon editions.
-  promotedToAmazon(item: T, asin: string) {
+  promotedToAmazon(item: T, asin: string): void {
     this.promoted.add(item);
     this.byAsin.set(asin, [item]);
   }
@@ -102,6 +115,8 @@ export class BookIndex<T> {
   }
 
   match(book: Book): BookMatch<T> {
+    const preference = this.preferences.get(sourceKey(book));
+    if (preference) return preference;
     const asin = book.asin && this.byAsin.get(book.asin);
     if (asin) return unique(asin);
 

@@ -267,20 +267,43 @@ export default async (o) => {
     `);
     const duplicated = await notes();
     await run();
-    await o.expect('Sync finished with errors');
-    await o.expect('Ambiguous Kindle');
+    await o.expect('Review matches');
     assert.deepEqual(await notes(), duplicated);
     console.log('existing duplicates flagged and left untouched');
     await o.screenshot('ambiguous');
-    // Remove only the fixture's duplicate from matching, then retry via the UI.
-    await o.evaluate(`
-      await app.vault.rename(app.vault.getAbstractFileByPath('Duplicate.md'), 'Archive/Duplicate.md');
-      document.querySelector('.kp-shelf-modal .actions .mod-cta').click()
-    `);
-    await o.expect('Sync complete');
+    const click = (text) =>
+      o.evaluate(
+        `const el=[...document.querySelectorAll('.modal button,.modal label.option')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(
+          text
+        )})&&b.offsetWidth); if(!el||el.disabled)throw Error('Missing '+${JSON.stringify(
+          text
+        )}+document.querySelector('.modal').innerText); el.click()`
+      );
+    await click('Review matches');
+    await o.expect('matching · 0 new');
+    await o.evaluate(
+      `const select=document.querySelector('.book-review select'); if(select.options.length!==2)throw Error('Expected two targets');select.selectedIndex=[...select.options].findIndex(e=>e.textContent.startsWith('ONE-')); select.dispatchEvent(new Event('change'));`
+    );
+    await o.expect('matching · 0 new');
+    // Let the previous direct-resync notices disappear before capturing the modal.
+    await o.until(
+      'notices closed',
+      () => o.evaluate("return !document.querySelector('.notice')"),
+      10
+    );
+    await o.screenshot('multiple');
+    await click('Use existing note');
+    await click('Review choices');
+    await click('Apply choices');
+    await o.expect('Manage book matches');
+    assert.deepEqual(await notes(), duplicated);
+    await click('Done');
+    await run();
     await o.expect('0 added');
-    await o.expect('1 book checked');
-    console.log('retried the failed book from the completion screen');
+    assert.deepEqual(await notes(), duplicated);
+    console.log(
+      'selected an existing copy for repeat Amazon imports without rewriting either note'
+    );
 
     // A new passage on page one must not be written if page two is restricted.
     mode = 'limited';

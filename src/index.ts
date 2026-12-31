@@ -24,6 +24,7 @@ const SYNC_STATUS_MESSAGES: Record<string, string> = {
 
 export default class KindlePlugin extends Plugin {
   private fileManager!: FileManager;
+  private syncManager!: SyncManager;
   private syncAmazon!: SyncAmazon;
   private syncClippings!: SyncClippings;
   private ribbonIconEl!: HTMLElement;
@@ -36,7 +37,7 @@ export default class KindlePlugin extends Plugin {
       this.app.metadataCache,
       this.manifest.dir
     );
-    const syncManager = new SyncManager(this.fileManager);
+    this.syncManager = new SyncManager(this.fileManager);
 
     await initializeStores(this, this.fileManager);
 
@@ -53,8 +54,8 @@ export default class KindlePlugin extends Plugin {
       }
     }
 
-    this.syncAmazon = new SyncAmazon(syncManager);
-    this.syncClippings = new SyncClippings(syncManager);
+    this.syncAmazon = new SyncAmazon(this.syncManager);
+    this.syncClippings = new SyncClippings(this.syncManager);
 
     this.ribbonIconEl = this.addRibbonIcon('kindle', 'Sync your Kindle highlights', () => {
       this.showSyncModal();
@@ -195,6 +196,7 @@ export default class KindlePlugin extends Plugin {
 
   private showSyncModal(): void {
     new SyncModal(this.app, {
+      manager: this.syncManager,
       onOnlineSync: (retryAsins) => {
         void this.startAmazonSync(retryAsins);
       },
