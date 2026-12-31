@@ -84,6 +84,47 @@ export const samples = examples.map(([title, author, short, text, note, second],
   return { short, entry };
 });
 
+type Sample = { error: string; filename?: string; md?: string };
+
+// Validate drafts even when the preview is closed.
+export function renderSample(
+  entry: BookHighlight,
+  settings: Settings,
+  editing?: TemplateKey
+): Sample {
+  try {
+    const { fileNameRenderer, fileRenderer } = getRenderers(settings);
+    const { book, metadata, highlights } = entry;
+    const details = settings.downloadBookMetadata ? metadata : undefined;
+    const filename = fileNameRenderer.render(book, details);
+    const md = fileRenderer.render({ ...entry, metadata: details });
+    if (editing && settings[editing] !== undefined && !settings[editing].trim())
+      throw Error('Enter a template or discard your edits.');
+    if (editing === 'fileNameTemplate' && !filename.replace(/\.md$/i, '').trim())
+      throw Error('The filename is empty. Try {{ title }}.');
+    // A template must also work for existing books that use inline references.
+    const validation =
+      !settings.includeBlockIds &&
+      (editing === 'fileTemplate' || editing === 'highlightTemplate')
+        ? getRenderers({ ...settings, includeBlockIds: true }).fileRenderer.render({
+            ...entry,
+            metadata: details,
+          })
+        : md;
+    if (editing === 'fileTemplate' && !validation.includes('^ref-'))
+      throw Error('Include {{ highlights }} so your passages appear.');
+    if (
+      editing === 'highlightTemplate' &&
+      !highlights.every((h) => validation.includes('^ref-' + h.id))
+    )
+      throw Error('Include {{ text }} so sync can identify each highlight.');
+
+    return { filename, md, error: '' };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 export class Preview {
   private component?: Component;
   private source = false;
@@ -104,8 +145,9 @@ export class Preview {
     parent: HTMLElement,
     settings: Settings,
     refresh: () => void,
-    editing?: TemplateKey
-  ): string {
+    sample: Sample,
+    draft = false
+  ): void {
     this.clear();
     parent.empty();
     const top = parent.createDiv({ cls: 'ks-sample' });
@@ -141,72 +183,52 @@ export class Preview {
       );
       tab.setAttribute('aria-pressed', String(source === this.source));
     }
+    const ignored = settings.ignoredBooks?.some((phrase) =>
+      this.entry.book.title.toLowerCase().includes(phrase.toLowerCase())
+    );
     parent.createEl('small', {
       cls: 'ks-caption',
-      text: 'Sample passages only. Your vault is untouched.',
+      text: ignored
+        ? 'This book matches your ignore list.'
+        : draft
+        ? 'Previewing an unsaved draft.'
+        : 'Sample passages only. Your vault is untouched.',
     });
-    try {
-      const { fileNameRenderer, fileRenderer } = getRenderers(settings);
-      const { book, metadata, highlights } = this.entry;
-      const details = settings.downloadBookMetadata ? metadata : undefined;
-      const filename = fileNameRenderer.render(book, details);
-      const md = fileRenderer.render({ ...this.entry, metadata: details });
-      if (editing && settings[editing] !== undefined && !settings[editing].trim())
-        throw Error('Enter a template or switch to simple settings.');
-      if (editing === 'fileNameTemplate' && !filename.replace(/\.md$/i, '').trim())
-        throw Error('The filename is empty. Try {{ title }}.');
-      // A template must also work for existing books that use inline references.
-      const validation =
-        !settings.includeBlockIds &&
-        (editing === 'fileTemplate' || editing === 'highlightTemplate')
-          ? getRenderers({ ...settings, includeBlockIds: true }).fileRenderer.render({
-              ...this.entry,
-              metadata: details,
-            })
-          : md;
-      if (editing === 'fileTemplate' && !validation.includes('^ref-'))
-        throw Error('Include {{ highlights }} so your passages appear.');
-      if (
-        editing === 'highlightTemplate' &&
-        !highlights.every((h) => validation.includes('^ref-' + h.id))
-      )
-        throw Error('Include {{ text }} so sync can identify each highlight.');
-      const path = paper.createDiv({ cls: 'ks-path' });
-      setIcon(path.createSpan({ cls: 'ks-icon' }), 'file-text');
-      const folder = settings.highlightsFolder;
-      path.createSpan({ text: (folder === '/' ? '' : folder + '/') + filename });
-      if (this.source || !MarkdownRenderer.render) paper.createEl('pre', { text: md });
-      else {
-        const body = paper.createDiv({ cls: 'markdown-rendered ks-markdown' });
-        // Sample links should never open a book or navigate away from Settings.
-        body.addEventListener(
-          'click',
-          (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          },
-          true
-        );
-        // Obsidian strips real block references in reading mode. Show them as
-        // inline code when simulating Live Preview with visible identifiers.
-        const text = !settings.includeBlockIds
-          ? md
-          : md.replace(/(^|\s)(\^ref-[\w-]+)(?=\s*$)/gm, (_, space: string, id: string) =>
-              settings.hideBlockIds ? '' : space + '`' + id + '`'
-            );
-        const component = new Component();
-        component.load();
-        this.component = component;
-        const render = MarkdownRenderer.render(this.app, text, body, '', component);
-        void render.catch(() =>
-          body.setText('Preview unavailable. Switch to Markdown to see the source.')
-        );
-      }
-      return '';
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      paper.createDiv({ cls: 'ks-problem', text: message });
-      return message;
+    if (sample.error) {
+      paper.createDiv({ cls: 'ks-problem', text: sample.error });
+      return;
+    }
+    const { filename, md } = sample;
+    const path = paper.createDiv({ cls: 'ks-path' });
+    setIcon(path.createSpan({ cls: 'ks-icon' }), 'file-text');
+    const folder = settings.highlightsFolder;
+    path.createSpan({ text: (folder === '/' ? '' : folder + '/') + filename });
+    if (this.source || !MarkdownRenderer.render) paper.createEl('pre', { text: md });
+    else {
+      const body = paper.createDiv({ cls: 'markdown-rendered ks-markdown' });
+      // Sample links should never open a book or navigate away from Settings.
+      body.addEventListener(
+        'click',
+        (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        },
+        true
+      );
+      // Obsidian strips real block references in reading mode. Show them as
+      // inline code when simulating Live Preview with visible identifiers.
+      const text = !settings.includeBlockIds
+        ? md
+        : md.replace(/(^|\s)(\^ref-[\w-]+)(?=\s*$)/gm, (_, space: string, id: string) =>
+            settings.hideBlockIds ? '' : space + '`' + id + '`'
+          );
+      const component = new Component();
+      component.load();
+      this.component = component;
+      const render = MarkdownRenderer.render(this.app, text, body, '', component);
+      void render.catch(() =>
+        body.setText('Preview unavailable. Switch to Markdown to see the source.')
+      );
     }
   }
 }

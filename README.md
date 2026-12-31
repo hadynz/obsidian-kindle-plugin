@@ -51,14 +51,14 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 ## Settings
 
-Open **Settings → Kindle Highlights**. Select **Notes and highlights → Preview note** and choose a sample book to see how your settings affect the filename and note. Each template editor also shows a live preview beneath your draft. Switch between **Live Preview** and **Markdown** without importing a book.
+Open **Settings → Kindle Highlights**. Choose **Preview** on any page to see how a sample filename and note change as you edit. Choose **Pop out** to keep the preview in a separate window as you move between sections. Pick a book and switch between **Live Preview** and **Markdown** without importing anything. Closing settings closes the preview.
 
 | Section                  | What you can change                                                                                                                                                                                                |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Library**              | Browse or create a folder, choose a filename style and optionally remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching is case-insensitive. |
 | **Sync**                 | Check the Amazon store and notebook URL, sync on startup, download book details or remember your last My Clippings file on this device.                                                                            |
-| **Notes and highlights** | Choose plain, quoted or marked highlights, customise spacing and personal notes, and show or hide Kindle location links. Open **More formatting** for book details and Chinese line breaks.                        |
-| **Templates**            | Customise the filename, book or highlight with [Nunjucks][2]. **Use simple settings** keeps your custom template for later. **Reset code** replaces the draft with the current simple layout.                      |
+| **Notes and highlights** | Choose plain, quoted or marked highlights, customise spacing and personal notes, and show or hide Kindle location links. Set book details, Chinese line breaks and block IDs here too.                             |
+| **Templates**            | Customise the filename, book or highlight with [Nunjucks][2]. **Use template** activates your draft. **Use built-in format** keeps a copy that you can reopen with **Load saved template**.                        |
 
 Existing notes stay in place. Filename and book layout changes apply to new notes. Highlight formatting applies to newly imported passages.
 

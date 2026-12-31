@@ -16,6 +16,19 @@ export default async function (o) {
         value
       )};el.dispatchEvent(new Event('${event}',{bubbles:true}))`
     );
+  const toggle = '.ks-tools button:first-child';
+  const pop = '.ks-tools button:last-child';
+  const leaves = "app.workspace.getLeavesOfType('kindle-settings-preview')";
+  const popped = () => o.evaluate(`return ${leaves}[0]?.view.contentEl?.innerText ?? ''`);
+  const tab = (i) => click('.ks-types button:nth-child(' + i + ')');
+  const action = (label) =>
+    run(
+      `[...document.querySelectorAll('.ks-controls button')].find(b=>b.textContent===${JSON.stringify(
+        label
+      )} && !b.hidden).click()`
+    );
+  const disabled = () =>
+    run('return document.querySelector(".ks-controls .mod-cta").disabled');
   const shot = async (name) => {
     await o.sleep(250);
     await page.screenshot(name);
@@ -66,34 +79,16 @@ export default async function (o) {
     await go('Library');
     await shot('library');
     await fit();
+    assert(!/New filename\b|Original title\b|Way of Kings/.test(await text('body')));
+    await click(toggle);
+    assert((await text('.ks-path')).includes('The Way of Kings.md'));
     await click('[data-key="cleanup"] .checkbox-container');
-    assert(
-      await run(
-        "return document.body.innerText.includes('The Way of Kings (The Stormlight Archive).md')"
-      )
-    );
-    await go('Filename template');
+    assert((await text('.ks-path')).includes('The Way of Kings (The Stormlight Archive).md'));
     await click('.ks-covers button:nth-child(2)');
     assert((await text('.ks-path')).includes('三体（精装版）.md'));
-    await set('.ks-code', '{{ title');
-    assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
-    await set('.ks-code', '{{ title }} - ');
-    await click('.ks-between .ks-link');
-    await set('.ks-variables input', 'asin');
-    await click('.ks-variables button:not([hidden])');
-    await click('.ks-controls .mod-cta');
-    await shot('template');
-    assert((await text('.ks-path')).includes('B000DEMO01'));
-    await back();
-    assert(await run("return !document.querySelector('[data-key=format]')?.offsetWidth"));
-    await go('Filename template');
-    await click('.ks-simple');
-    assert(!(await text('.ks-path')).includes('B000DEMO01'));
-    await back();
-    assert(await run("return !!document.querySelector('[data-key=format]')?.offsetWidth"));
-    await go('Filename template');
-    assert(await run("return document.querySelector('.ks-code').value.includes('asin')"));
-    await back();
+    await shot('inline');
+    await fit();
+    await click(toggle);
     await run(
       "Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Add titles').click()"
     );
@@ -121,59 +116,106 @@ export default async function (o) {
     await back();
     assert(await run("return document.body.innerText.includes('amazon.fr')"));
     await go('Templates');
-    await go('Highlight template');
+    await set('.ks-code', '{{ title');
+    assert(await disabled());
+    await action('Discard edits');
+    assert(!(await disabled()));
+    await click(pop);
+    await o.until(
+      'preview window',
+      async () => (await popped()).includes('三体（精装版）.md'),
+      8
+    );
+    await set('.ks-code', '{{ title }} - ');
+    await click('.ks-controls .ks-link');
+    await set('.ks-variables input', 'asin');
+    await click('.ks-variables button:not([hidden])');
+    assert((await popped()).includes('B000DEMO01'));
+    await action('Use template');
+    assert(await disabled());
+    await shot('template');
+    await back();
+    await go('Library');
+    assert(await run("return !document.querySelector('[data-key=format]')?.offsetWidth"));
+    assert((await popped()).includes('B000DEMO01'));
+    await back();
+    await go('Templates');
+    await action('Use built-in format');
+    assert(!(await popped()).includes('B000DEMO01'));
+    await action('Load saved template');
+    assert((await popped()).includes('B000DEMO01'));
+    await action('Discard edits');
+    await tab(3);
     await set('.ks-code', '{{ note }}');
-    assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
+    assert(await disabled());
     await set('.ks-code', '> {{ text }}');
-    assert(!(await run('return document.querySelector(".ks-controls .mod-cta").disabled')));
-    await back();
-    await go('Book template');
+    assert(!(await disabled()));
+    await tab(2);
     await set('.ks-code', '{{ title }}');
-    assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
-    await back();
-    await go('Highlight template');
+    assert(await disabled());
+    await tab(3);
     assert.equal(await run("return document.querySelector('.ks-code').value"), '> {{ text }}');
+    await run("document.body.classList.replace('theme-light','theme-dark')");
+    await shot('template-dark');
+    await run("document.body.classList.replace('theme-dark','theme-light')");
     await back();
+    await go('Library');
+    assert(await run("return !!document.querySelector('[data-key=format]')?.offsetWidth"));
     await back();
     await go('Notes and highlights');
+    assert(await run("return !!document.querySelector('[data-key=breaks]')?.offsetWidth"));
+    assert(await run("return !document.querySelector('.ks-page,.mod-navigable')"));
     await shot('notes');
-    await go('More formatting');
-    await go('Highlight template');
-    assert.equal(await run("return document.querySelector('.ks-code').value"), '> {{ text }}');
-    await back();
-    await back();
     await fit();
     await set('[data-key=style] select', 'Marked', 'change');
-    assert(
-      await run("return !document.querySelector('[data-key=hideBlockIds]')?.offsetWidth")
+    await o.until(
+      'live changes across pages',
+      () => o.evaluate(`return !!${leaves}[0]?.view.contentEl.querySelector('mark')`),
+      5
     );
-    await go('Preview note');
-    await click('.ks-covers button:first-child');
+    const preview = await o.window((w) => w.title.toLowerCase().includes('kindle preview'), 5);
+    try {
+      await preview.screenshot('popout');
+      await preview.click('.ks-covers button:first-child');
+    } finally {
+      preview.close();
+    }
+    assert((await popped()).includes('matches your ignore list'));
+    await click(pop);
+    await o.until('return to settings', () => o.evaluate(`return !${leaves}.length`), 5);
+    // Closing an active pop-out can put the vault above Settings. Obsidian
+    // pauses page transitions while a window is hidden.
+    await page.bringToFront();
+    await o.until('foreground settings', () => run('return !document.hidden'), 5);
     await shot('preview');
     assert(await run("return document.querySelector('.ks-markdown h1')?.offsetHeight>0"));
     await click('.ks-views button:last-child');
     assert((await text('.ks-paper pre')).includes('==The smallest'));
     assert(!(await text('.ks-paper pre')).includes('^ref-'));
     await shot('clean-markdown');
-    await back();
     await click('[data-key="includeBlockIds"] .checkbox-container');
     assert(
       await run("return !!document.querySelector('[data-key=hideBlockIds]')?.offsetWidth")
     );
-    await go('Preview note');
     assert((await text('.ks-paper pre')).includes('^ref-'));
     await shot('linked-markdown');
-    await back();
     await click('[data-key="includeBlockIds"] .checkbox-container');
-    await go('More formatting');
-    assert(await run("return !!document.querySelector('[data-key=breaks]')?.offsetWidth"));
-    await back();
-    await go('Preview note');
+    assert(
+      await run("return !document.querySelector('[data-key=hideBlockIds]')?.offsetWidth")
+    );
     assert(!(await text('.ks-paper pre')).includes('^ref-'));
     await click('.ks-views button:first-child');
-    await run("document.querySelector('.ks-studio').style.maxWidth='345px'");
+    await run(
+      "const el = document.querySelector('.ks-studio'); el.style.maxWidth='345px'; el.scrollIntoView({block:'start'})"
+    );
     await fit();
     await shot('narrow');
+    await click(toggle);
+    await back();
+    await go('Templates');
+    assert.equal(await run("return document.querySelector('.ks-code').value"), '> {{ text }}');
+    await click(pop);
+    await o.until('reopen preview', async () => (await popped()).includes('Kings'), 8);
   } catch (error) {
     await shot('failure');
     throw error;
@@ -181,6 +223,11 @@ export default async function (o) {
     page.close();
     await o.closeSettings();
   }
+  await o.until(
+    'preview closes with settings',
+    () => o.evaluate(`return !${leaves}.length`),
+    5
+  );
   const saved = await o.evaluate(
     "return await app.plugins.plugins['obsidian-kindle-plugin'].loadData()"
   );
