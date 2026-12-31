@@ -3,6 +3,11 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.1.1
+
+- Fixed the errors flagged by Obsidian’s automated community plugin review. Your existing notes, templates and sync settings stay in place.
+- Added checks before each release to catch similar problems earlier.
+
 ## 3.1.0
 
 - Preview filenames, highlights and personal notes with sample books in **Settings → Kindle Highlights**. Switch between Live Preview and Markdown without changing your vault.
