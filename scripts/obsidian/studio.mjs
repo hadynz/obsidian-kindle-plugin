@@ -28,7 +28,8 @@ export default async function (o) {
     );
   try {
     await o.until('Studio', () => run('return !!document.querySelector(".ks-studio")'), 5);
-    await page.click('.ks-title');
+    assert(await run("return !!document.querySelector('.ks-studio > .ks-nav:first-child')"));
+    await page.click('.ks-nav [data-tab="Library"]');
     await shot('library');
     assert(await run("return document.querySelector('.ks-markdown h1')?.offsetHeight>0"));
     assert((await text('.ks-path')).includes('Brandon Sanderson – The Way of Kings.md'));

@@ -1,4 +1,4 @@
-import { App, normalizePath, Notice, PluginSettingTab, setIcon, Setting } from 'obsidian';
+import { App, normalizePath, Notice, PluginSettingTab, Setting } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
@@ -48,13 +48,14 @@ export class SettingsTab extends PluginSettingTab {
     this.hide();
     this.containerEl.empty();
     const root = this.containerEl.createDiv({ cls: 'ks-studio' });
-    const header = root.createDiv({ cls: 'ks-header' });
-    const title = header.createDiv({ cls: 'ks-title' });
-    setIcon(title.createSpan(), 'library');
-    title.createEl('strong', { text: 'Kindle Highlights' });
-    const nav = header.createEl('nav', {
+    const nav = root.createEl('nav', {
       cls: 'ks-nav',
-      attr: { 'aria-label': 'Kindle Highlights settings' },
+      attr: { 'aria-labelledby': 'ks-nav-label' },
+    });
+    // Obsidian turns aria-label on the navigation bar into a tooltip over every tab.
+    nav.createSpan({
+      text: 'Kindle Highlights settings',
+      attr: { id: 'ks-nav-label', hidden: '' },
     });
     const icons = ['library', 'refresh-cw', 'notebook-pen', 'code'];
     tabs.forEach((tab, i) => {
