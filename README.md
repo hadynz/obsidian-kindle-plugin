@@ -3,8 +3,9 @@
 ![CI/CD status](https://github.com/hadynz/obsidian-kindle-plugin/actions/workflows/main.yml/badge.svg)
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/hadynz/obsidian-kindle-plugin)
 
-Sync (and resync) your Kindle notes and highlights directly into your [Obsidian][1] vault. You
-can choose to sync using one of two methods:
+Sync your Kindle notes and highlights directly into your [Obsidian][1] vault.
+
+Requires Obsidian Desktop 1.8.7 or later. Settings search is available on Obsidian 1.13.0 and later.
 
 ## Sync Methods
 
@@ -77,6 +78,10 @@ If you use multiple devices, keep the plugin up to date on each device and inclu
 - Amazon sync signs in to your regional Amazon store to read your Kindle notebook. It can also fetch book details and cover images from Amazon. No Amazon account is needed for My Clippings imports.
 - My Clippings reads the text file you select, which can be outside the vault. If you choose to remember the file, the plugin saves its path on this device.
 - The sync window and **About Kindle Highlights** include a static promotion for [re:read for iPhone](https://hady.geek.nz/reread/). Opening the link sends a fixed `utm_source=obsidian` referral tag to the website. The link contains no book, vault or account details.
+
+- To find existing notes, the plugin checks Markdown files in your highlights folder and its subfolders. If you select the vault root, it checks only notes at the top level.
+- **Copy log** writes the sync log to your clipboard when you click it. The plugin does not read your clipboard.
+- The template editor uses Nunjucks to compile custom templates locally. Only use templates you trust.
 
 ## Known Considerations
 

@@ -1,4 +1,3 @@
-import moment from 'moment';
 import path from 'path';
 import { get } from 'svelte/store';
 
@@ -22,7 +21,7 @@ export const bookToFrontMatter = (book: Book, highlightsCount: number): KindleFr
     author: book.author,
     asin: book.asin,
     lastAnnotatedDate: book.lastAnnotatedDate
-      ? moment(book.lastAnnotatedDate).format('YYYY-MM-DD')
+      ? window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD')
       : null,
     bookImageUrl: book.imageUrl,
     highlightsCount,
@@ -37,7 +36,7 @@ export const frontMatterToBook = (frontmatter: KindleFrontmatter): Book => {
     author: frontmatter.author,
     asin: frontmatter.asin,
     lastAnnotatedDate: frontmatter.lastAnnotatedDate
-      ? moment(frontmatter.lastAnnotatedDate, formats).toDate()
+      ? window.moment(frontmatter.lastAnnotatedDate, formats).toDate()
       : null,
     imageUrl: frontmatter.bookImageUrl,
   };

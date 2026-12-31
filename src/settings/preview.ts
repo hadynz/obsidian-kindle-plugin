@@ -172,10 +172,10 @@ export class Preview {
       )
         throw Error('Include {{ text }} so sync can identify each highlight.');
       const path = paper.createDiv({ cls: 'ks-path' });
-      setIcon(path.createSpan(), 'file-text');
+      setIcon(path.createSpan({ cls: 'ks-icon' }), 'file-text');
       const folder = settings.highlightsFolder;
       path.createSpan({ text: (folder === '/' ? '' : folder + '/') + filename });
-      if (this.source) paper.createEl('pre', { text: md });
+      if (this.source || !MarkdownRenderer.render) paper.createEl('pre', { text: md });
       else {
         const body = paper.createDiv({ cls: 'markdown-rendered ks-markdown' });
         // Sample links should never open a book or navigate away from Settings.
@@ -197,9 +197,7 @@ export class Preview {
         const component = new Component();
         component.load();
         this.component = component;
-        const render = MarkdownRenderer.render
-          ? MarkdownRenderer.render(this.app, text, body, '', component)
-          : MarkdownRenderer.renderMarkdown(text, body, '', component);
+        const render = MarkdownRenderer.render(this.app, text, body, '', component);
         void render.catch(() =>
           body.setText('Preview unavailable. Switch to Markdown to see the source.')
         );

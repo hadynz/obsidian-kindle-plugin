@@ -22,10 +22,9 @@ Tracking key decisions made and work explicitly deferred for future sessions.
 - Settings tab banner
 - Do nothing — power users find it via command palette
 
-### `minAppVersion` (Deferred)
+### Minimum Obsidian version
 
-**Decision**: Leave at `0.10.2` for now.
-**Reason**: Obsidian is well past 1.x but changing this may affect which users can install. Needs research on what Obsidian versions are still in use.
+Kindle Highlights 3.2.1 requires Obsidian Desktop 1.8.7. Users on older versions can keep 3.2.0. The settings search integration is available on Obsidian 1.13.0 and later.
 
 ### `versions.json` Backfill (Low Priority)
 

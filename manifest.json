@@ -1,9 +1,9 @@
 {
   "id": "obsidian-kindle-plugin",
   "name": "Kindle Highlights",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Sync your Kindle book highlights using your Amazon login or uploading your My Clippings file.",
-  "minAppVersion": "0.10.2",
+  "minAppVersion": "1.8.7",
   "author": "Hady Osman",
   "authorUrl": "https://hady.geek.nz",
   "isDesktopOnly": true

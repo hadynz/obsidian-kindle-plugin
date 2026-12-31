@@ -1,5 +1,4 @@
 import type { Root } from 'cheerio';
-import moment from 'moment';
 import { get } from 'svelte/store';
 
 import { currentAmazonRegion } from '~/amazonRegion';
@@ -15,17 +14,17 @@ export const parseToDateString = (kindleDate: string, region: AmazonAccountRegio
   const date = kindleDate.trim().replace(/\s+/g, ' ');
   if (region === 'japan') {
     const japaneseDate = /^\d{4}年\d{1,2}月\d{1,2}日/.exec(date);
-    if (japaneseDate) return moment(japaneseDate[0], 'YYYY年M月D日', 'ja').toDate();
+    if (japaneseDate) return window.moment(japaneseDate[0], 'YYYY年M月D日', 'ja').toDate();
   }
 
   // The weekday can be absent. Loose parsing can turn a missing month into January.
   const withoutWeekday = date.replace(/^[^ ,]+,? (?=[^\d ,]+ \d)/, '');
   const formats = ['MMMM D, YYYY', 'MMMM DD, YYYY', 'MMM D, YYYY', 'MMM DD, YYYY'];
   if (region === 'france') {
-    const french = moment(withoutWeekday, formats, 'fr', true);
+    const french = window.moment(withoutWeekday, formats, 'fr', true);
     if (french.isValid()) return french.toDate();
   }
-  return moment(withoutWeekday, formats, 'en', true).toDate();
+  return window.moment(withoutWeekday, formats, 'en', true).toDate();
 };
 
 export const parseAuthor = (scrapedAuthor: string): string => {

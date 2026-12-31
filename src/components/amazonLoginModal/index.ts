@@ -16,7 +16,7 @@ export default class AmazonLoginModal {
   private waitForSignIn: Promise<boolean>;
   private resolvePromise!: (success: boolean) => void;
   private region: AmazonAccount;
-  private timeoutId: ReturnType<typeof setTimeout>;
+  private timeoutId: number;
   private settled = false;
   private started = false;
 
@@ -75,7 +75,7 @@ export default class AmazonLoginModal {
 
     ee.on('syncCancelRequested', this.handleCancelDuringLogin);
     AmazonLoginModal.activeModal = this;
-    this.timeoutId = setTimeout(() => this.finish(false), LOGIN_TIMEOUT_MS);
+    this.timeoutId = window.setTimeout(() => this.finish(false), LOGIN_TIMEOUT_MS);
   }
 
   private handleCancelDuringLogin = (): void => this.finish(false);
@@ -83,7 +83,7 @@ export default class AmazonLoginModal {
   private finish(success: boolean): void {
     if (this.settled) return;
     this.settled = true;
-    clearTimeout(this.timeoutId);
+    window.clearTimeout(this.timeoutId);
     ee.off('syncCancelRequested', this.handleCancelDuringLogin);
     if (AmazonLoginModal.activeModal === this) AmazonLoginModal.activeModal = undefined;
 

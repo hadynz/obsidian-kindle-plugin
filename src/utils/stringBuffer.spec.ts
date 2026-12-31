@@ -1,5 +1,3 @@
-import faker from 'faker';
-
 import { sb } from '~/utils';
 
 describe('StringBuffer', () => {
@@ -40,9 +38,9 @@ Line 3`;
 
     it('Line numbers must start at 1', () => {
       expect(() => {
-        sb(faker.datatype.string()).insertLinesAt([
-          { line: 2, content: faker.datatype.string() },
-          { line: 0, content: faker.datatype.string() },
+        sb('example').insertLinesAt([
+          { line: 2, content: 'example' },
+          { line: 0, content: 'example' },
         ]);
       }).toThrow('Line numbers must start from 1');
     });
@@ -123,7 +121,7 @@ Line 3`;
 
     it('Append multiple lines to a string', () => {
       expect(() => {
-        sb(faker.datatype.string()).getLine(0);
+        sb('example').getLine(0);
       }).toThrow('Line numbers must start from 1');
     });
   });
