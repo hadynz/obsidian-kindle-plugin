@@ -275,7 +275,7 @@ export class SettingsTab extends PluginSettingTab {
         toggle(
           'breaks',
           'Restore Chinese line breaks',
-          'Start a new line after sentence punctuation followed by a space.',
+          'Start a new line after punctuation such as 。！？ or 」 followed by spaces or tabs.',
           () => state().appearance.breaks,
           (breaks) => actions.setAppearance({ breaks })
         ),

@@ -42,7 +42,10 @@ export default class HighlightRenderer {
     // Only change presentation. Sync hashes the original passage, and notes
     // or titles containing the same punctuation must remain unchanged.
     if (this.appearance?.breaks && templateVariables.text) {
-      templateVariables.text = templateVariables.text.replace(/。 +/g, '。\n');
+      templateVariables.text = templateVariables.text.replace(
+        /([。！？…」』）】])[ \t]+/g,
+        '$1\n'
+      );
     }
 
     // Bypass the extension entirely so literal text in a passage is never stripped.
