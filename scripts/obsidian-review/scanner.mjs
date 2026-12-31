@@ -67,6 +67,21 @@ const eslint = new ESLint({
         },
       },
     },
+    // The published scorecard flags direct filesystem access once per bundle.
+    // Point to each import locally so new call sites are easy to find.
+    {
+      files: ['**/*.{ts,tsx,js,jsx}'],
+      rules: {
+        'no-restricted-syntax': [
+          'warn',
+          {
+            selector: String.raw`:matches(ImportDeclaration, ImportExpression, CallExpression[callee.name='require']) > Literal[value=/^(node:)?fs(\/promises)?$/]`,
+            message:
+              'Direct filesystem access through Node fs bypasses the Obsidian vault API.',
+          },
+        ],
+      },
+    },
     { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   ],
 });

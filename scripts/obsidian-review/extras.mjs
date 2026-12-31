@@ -79,13 +79,17 @@ export async function checkAdvisories() {
     }
   );
   if (!response.ok) throw Error(`npm registry returned ${response.status}`);
-  return Object.entries(await response.json()).map(([name, advisories]) => ({
-    file: 'package.json',
-    line: 1,
-    column: 1,
-    ruleId: 'directory/dependency-advisory',
-    message: `${name} has potential vulnerability advisories. ${advisories
-      .map((a) => a.url)
-      .join(' ')}`,
-  }));
+  return advisoryFindings(await response.json());
+}
+
+export function advisoryFindings(report) {
+  return Object.entries(report).flatMap(([name, advisories]) =>
+    advisories.map(({ title, url }) => ({
+      file: 'package.json',
+      line: 1,
+      column: 1,
+      ruleId: 'directory/dependency-advisory',
+      message: `${name} — ${title} ${url}`,
+    }))
+  );
 }

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkRanges, checkStyles, checkTitle, installedVersions } from './extras.mjs';
+import {
+  advisoryFindings,
+  checkRanges,
+  checkStyles,
+  checkTitle,
+  installedVersions,
+} from './extras.mjs';
 import { isBlocking, scanExample } from './scanner.mjs';
 import { compareWarnings, countWarnings, levelOf } from './warnings.mjs';
 
@@ -113,4 +119,24 @@ test('advisory queries include distinct installed versions of transitive depende
     },
   });
   assert.deepEqual({ ...versions }, { a: ['1'], b: ['1', '2'], c: ['2'] });
+});
+
+test('direct filesystem access points to imports and skips ordinary strings', async () => {
+  const results = await scanExample(`
+    import fs from 'fs';
+    const promises = require('node:fs/promises');
+    const label = 'fs';
+  `);
+  const warnings = results.filter((r) => r.ruleId === 'no-restricted-syntax');
+  assert.deepEqual(
+    warnings.map((r) => r.line),
+    [2, 3]
+  );
+  assert(!warnings.some(isBlocking));
+});
+
+test('multiple advisories for one dependency are visible individually', () => {
+  const findings = advisoryFindings({ lib: [{ title: 'first' }, { title: 'second' }] });
+  assert.equal(findings.length, 2);
+  assert.match(findings[1].message, /lib.*second/);
 });
