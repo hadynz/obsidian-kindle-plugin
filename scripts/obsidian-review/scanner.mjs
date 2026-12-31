@@ -34,6 +34,8 @@ const config = obsidian.configs.recommended.map((block) => {
 });
 
 const eslint = new ESLint({
+  // Keep ESLint 9 away from the project's ESLint 7 pre-commit cache.
+  cacheLocation: 'node_modules/.cache/obsidian-review',
   overrideConfigFile: true,
   overrideConfig: [
     ...config,
@@ -46,7 +48,13 @@ const eslint = new ESLint({
     {
       files: ['**/*.{ts,tsx}'],
       languageOptions: {
-        parserOptions: { project: './tsconfig.json', tsconfigRootDir: process.cwd() },
+        parserOptions: {
+          project: './tsconfig.json',
+          tsconfigRootDir: process.cwd(),
+          // In CI the single-run parser can read the on-disk file instead of a
+          // lintText fixture. Use the same parser mode locally and on Actions.
+          disallowAutomaticSingleRunInference: true,
+        },
       },
     },
     { linterOptions: { reportUnusedDisableDirectives: 'off' } },
