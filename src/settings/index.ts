@@ -276,7 +276,8 @@ export class SettingsTab extends PluginSettingTab {
       state.includeBlockIds,
       (include) => {
         actions.setIncludeBlockIds(include);
-        this.display();
+        this.controls.empty();
+        this.notes();
         this.controls
           .querySelector<HTMLElement>('[data-key="includeBlockIds"] .checkbox-container')
           ?.focus({ preventScroll: true });
