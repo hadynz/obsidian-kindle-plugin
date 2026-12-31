@@ -3,13 +3,19 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
-## Unreleased
+## 3.5.0
 
-- Review possible matches after sync. Compare highlight counts, select an existing note, keep books separate or skip a book. Manage remembered choices under **Library → Book matches**.
-- My Clippings keeps books by different authors separate even when they share a title. When a possible match between Amazon and My Clippings needs review, sync leaves that book untouched and continues with the others.
-- Remove Kindle block IDs from existing notes under **Settings → Kindle Highlights → Notes and highlights → Review notes**. Preview a change and choose which notes to convert. The plugin skips linked or unverifiable IDs.
-- Converted notes use local tracking and receive new highlights at the end. Keep the plugin’s `tracking` folder with your vault across devices.
-- The plugin saves full copies in `migration-backups`. Choose **Review backups** to restore unchanged notes at their original paths.
+### Review possible duplicates
+
+- When a book might already be in your vault, sync sets it aside and continues with the rest. Choose **Review matches** to compare titles, authors and highlight counts before applying changes.
+- Add missing highlights to an existing note, keep the books separate or skip a book. Sync can remember your choice. To forget it, open **Settings → Kindle Highlights → Library → Book matches**.
+- My Clippings now keeps books by different authors separate even when they share a title.
+
+### Remove block IDs from existing notes
+
+- Open **Settings → Kindle Highlights → Notes and highlights → Review notes** to preview and select notes to convert. The plugin skips notes with linked or unverifiable IDs. Check links from outside your vault before converting.
+- Converted notes use local tracking. New highlights go at the end of the note. If you sync across devices, include the plugin’s `tracking` folder.
+- The plugin saves the full text of each original note in `migration-backups`. Use **Review backups** to restore converted notes that are still unchanged at their original paths.
 
 ## 3.4.1
 
