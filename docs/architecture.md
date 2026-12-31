@@ -13,15 +13,15 @@
 
 ## Shelf and destination
 
-The sync window reads cached note counts for the selected destination. It shows up to five recently modified books with local illustrations when Kindle cover images are missing. Clicking the Re:read link opens its homepage with the fixed referral tag `utm_source=obsidian`. The link includes no vault or user data. Dismissal applies only to Shelf. **Settings → About Kindle Highlights** always includes the re:read link.
+The sync window reads cached note counts for the selected destination. It shows up to five recently modified books with local illustrations when Kindle cover images are missing. Clicking the Re:read link opens its homepage with the fixed referral tag `utm_source=obsidian`. The link includes no vault or user data. Dismissal applies only to Shelf. The settings home always includes the re:read banner above the navigation rows. The About group links to the release notes, documentation and support options.
 
 **Save to** and **Settings → Browse** use the same picker. Search matches full paths across the vault. **New folder** creates a child in the current folder and enters it. **Use this folder** saves the destination for future syncs and clears per-book checks and the previous sync time when the path changes. Cancelling leaves created folders in place. Existing notes stay where they are. As before, vault root includes only top-level notes, while a named destination includes nested notes.
 
 Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/shelf.mjs` after building to check populated shelves, folder changes, dismissal and missing folders with a disposable vault.
 
-## Studio settings
+## Settings navigation
 
-`src/settings/index.ts` groups Obsidian controls into Library, Sync, Notes and Templates. The preview uses sample data, the same renderers as sync and Obsidian's Markdown renderer. Each template has its own in-memory draft. Only saving activates a draft. Switching to simple settings moves the saved code to `inactiveTemplates`, which is ignored by rendering and metadata checks.
+`src/settings/index.ts` defines Library, Sync, Notes and highlights, and Templates as native Obsidian settings pages. Obsidian 1.13 and later handle navigation and search. On earlier versions, `LegacyPages` in `src/settings/navigation.ts` renders the same definitions with a Back button. Preview note opens a dedicated page. Each template editor shows the preview below the draft. The preview uses sample data, the same renderers as sync and Obsidian's Markdown renderer. Each template has its own in-memory draft. Only saving activates a draft. Switching to simple settings moves the saved code to `inactiveTemplates`, which is ignored by rendering and metadata checks.
 
 `src/store/settingsStore.ts` selects the previous layouts for vaults with saved settings but no appearance preferences. Filename cleanup, book layout and highlight style can change independently. Existing custom highlight templates retain their whitespace rules until edited. `src/rendering/appearance.ts` builds the simple layouts and recognises balanced ASCII and full-width parentheses.
 

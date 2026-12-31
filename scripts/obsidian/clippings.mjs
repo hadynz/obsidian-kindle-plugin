@@ -28,7 +28,7 @@ const entry = (location, text, type = 'Highlight') =>
 export default async function (o) {
   const folder = 'lit/Highlights/Kindle/2026';
   await o.openSettings();
-  const settings = await o.window((w) => w.title.startsWith('Settings'));
+  const settings = await o.settingsWindow();
   const click = (page, selector) =>
     page.evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');
   const enter = (page, value) =>
@@ -38,6 +38,7 @@ export default async function (o) {
         ';input.dispatchEvent(new Event("input", {bubbles:true}))'
     );
   try {
+    await o.settingsPage(settings, 'Library');
     await settings.evaluate(
       "Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Browse').click()"
     );

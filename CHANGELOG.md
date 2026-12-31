@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.3.0
+
+- Settings now open on a single page with shortcuts to Library, Sync, Notes and highlights, and Templates. See the current folder, Amazon region and formatting choices at a glance.
+- Open **Notes and highlights → Preview note** to try a sample book. Each template editor has a live preview below the code. Your saved settings and notes stay in place.
+- Find re:read for iPhone at the top of settings and documentation, release notes and support links under **About**.
+
 ## 3.2.1
 
 - Kindle Highlights now requires Obsidian Desktop 1.8.7 or later. Users on earlier versions can keep Kindle Highlights 3.2.0.

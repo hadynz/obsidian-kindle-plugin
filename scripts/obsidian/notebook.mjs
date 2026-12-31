@@ -194,9 +194,9 @@ export default async (o) => {
     // and TWO continue using their original references.
     await o.closeModals();
     await o.openSettings();
-    const settings = await o.window((w) => w.title.startsWith('Settings'));
+    const settings = await o.settingsWindow();
     try {
-      await settings.click('.ks-nav [data-tab="Notes"]');
+      await o.settingsPage(settings, 'Notes and highlights');
       await settings.click('[data-key="includeBlockIds"] .checkbox-container');
     } finally {
       settings.close();

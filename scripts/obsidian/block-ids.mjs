@@ -91,9 +91,9 @@ export default async function (o) {
   await check(current, false);
 
   await o.openSettings();
-  const settings = await o.window((w) => w.title.startsWith('Settings'));
+  const settings = await o.settingsWindow();
   try {
-    await settings.click('.ks-nav [data-tab="Notes"]');
+    await o.settingsPage(settings, 'Notes and highlights');
     for (const show of [true, false]) {
       await settings.click('[data-key="hideBlockIds"] .checkbox-container');
       await check(current, show);
