@@ -6,6 +6,7 @@ import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
 
 import { DiffManager } from '../diffManager';
+import type { Destination } from '../outcomes';
 
 import { sourceKey } from './bookIndex';
 import type { PendingMatch, SavedMatch } from './matches';
@@ -24,7 +25,12 @@ export type Choice = {
   target?: Comparison; // Only Keep separate has no target.
 };
 
-export type Outcome = { match: PendingMatch; added: number; error?: string };
+export type Outcome = {
+  match: PendingMatch;
+  added: number;
+  error?: string;
+  destination?: Destination;
+};
 
 function checkFolder(match: PendingMatch) {
   if (get(settingsStore).highlightsFolder !== match.folder)
@@ -140,7 +146,11 @@ export async function applyChoices(
           };
           settingsStore.actions.setBookMatch(rule);
         }
-        results.push({ match, added: target ? target.added : highlights.length });
+        results.push({
+          match,
+          added: target ? target.added : highlights.length,
+          destination: { path, via: target ? 'chosen' : 'separate' },
+        });
       } catch (e) {
         results.push({ match, added: 0, error: e instanceof Error ? e.message : String(e) });
       }

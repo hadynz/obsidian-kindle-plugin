@@ -112,9 +112,11 @@ const toBookHighlight = (book: Book): BookHighlight => {
 
 export const parseBooks = (
   file: string,
-  onWarning: (message: string) => void = console.warn
+  onWarning: (message: string) => void = console.warn,
+  onBook?: (item: BookHighlight, line: number) => void
 ): BookHighlight[] => {
   const rows: ParsedBlock[] = [];
+  const lines = new WeakMap<ParsedBlock | Book, number>();
   const skipped: number[] = [];
   let entry: string[] = [];
   let firstLine = 1;
@@ -122,7 +124,9 @@ export const parseBooks = (
   const finishEntry = () => {
     if (!entry.length) return;
     try {
-      rows.push(parseEntry(entry));
+      const row = parseEntry(entry);
+      lines.set(row, firstLine);
+      rows.push(row);
     } catch {
       skipped.push(firstLine);
     }
@@ -149,5 +153,11 @@ export const parseBooks = (
     if (!rows.length) throw new Error(message);
     onWarning(message);
   }
-  return groupClippings(rows).map(toBookHighlight);
+  return groupClippings(rows, (book, first) => lines.set(book, lines.get(first))).map(
+    (book) => {
+      const item = toBookHighlight(book);
+      onBook?.(item, lines.get(book));
+      return item;
+    }
+  );
 };

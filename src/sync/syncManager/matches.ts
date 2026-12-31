@@ -5,6 +5,7 @@ import { BookIndex, sourceKey } from './bookIndex';
 export type PendingMatch = {
   book: Book;
   highlights: Highlight[];
+  reason?: BookMatchError['reason'];
   candidates: KindleFile[];
   folder: string;
 };

@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 
 import { ee } from '~/eventEmitter';
+import { SyncRun } from '~/sync/outcomes';
 
 import { store } from './store';
 
@@ -89,3 +90,31 @@ it.each(['logoutSuccess', 'amazonRegionChanged'] as const)(
     store.reset();
   }
 );
+
+it('keeps only the latest run across dismissal and updates reviews by run identity', () => {
+  const previous = { book: book(1), highlights: [], folder: 'Books', candidates: [] };
+  const current = { ...previous, book: book(1) };
+  const run = new SyncRun('my-clippings', 'Books');
+  const row = run.record(current.book);
+  ee.emit('syncSessionStart', 'my-clippings', run);
+  ee.emit('syncBookReview', current);
+  ee.emit('syncSessionPartial');
+  expect(row.status).toBe('review');
+  store.reviewed([{ match: previous, added: 3 }]);
+  expect(get(store).updatedBookCount).toBe(0);
+  expect(row.status).toBe('review');
+  store.dismiss();
+  expect(get(store).run).toBe(run);
+  store.reviewed([
+    { match: current, added: 0, destination: { path: 'Books/Chosen.md', via: 'chosen' } },
+  ]);
+  expect(row).toMatchObject({
+    status: 'unchanged',
+    destination: { path: 'Books/Chosen.md', via: 'chosen' },
+  });
+  ee.emit('syncSessionStart', 'amazon', new SyncRun('amazon', 'Books'));
+  expect(get(store).run.results.size).toBe(0);
+  ee.emit('logoutSuccess');
+  expect(get(store).run).toBeUndefined();
+  store.reset();
+});

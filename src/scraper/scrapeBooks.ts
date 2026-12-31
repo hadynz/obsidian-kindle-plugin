@@ -64,7 +64,7 @@ export const parseBooks = ($: Root): Book[] => {
   });
 };
 
-const scrapeBooks = async (): Promise<Book[]> => {
+const scrapeBooks = async (onBook?: (book: Book, page: number) => void): Promise<Book[]> => {
   const region = currentAmazonRegion();
   ee.emit('syncLog', `Loading Kindle notebook from ${region.hostname}…`);
   const books = new Map<string, Book>();
@@ -73,11 +73,14 @@ const scrapeBooks = async (): Promise<Book[]> => {
   do {
     const dom = await notebookPage(token ? '?library=list&token=' + token : '');
     const page = parseBooks(dom);
+    const number = seen.size + 1;
     token = cursor(dom, 'library-next-page-start');
     requireNotebook(page.length > 0 || (!token && seen.size === 0));
     checkNextPage(token, seen);
     for (const book of page) {
-      if (!books.has(book.asin)) books.set(book.asin, book);
+      if (books.has(book.asin)) continue;
+      books.set(book.asin, book);
+      onBook?.(book, number);
     }
     ee.emit('syncLog', `Found ${books.size} books in the Kindle notebook…`);
   } while (token);

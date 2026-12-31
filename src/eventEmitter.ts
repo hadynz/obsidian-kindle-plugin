@@ -2,6 +2,7 @@ import EventEmitter from 'events';
 import type TypedEmitter from 'typed-emitter';
 
 import type { Book, Highlight, KindleFile, SyncMode } from '~/models';
+import type { SyncRun } from '~/sync/outcomes';
 import type { PendingMatch } from '~/sync/syncManager/matches';
 
 interface MessageEvents {
@@ -14,7 +15,7 @@ interface MessageEvents {
   logoutFailure: () => void;
   fetchingBooks: () => void;
   fetchingBooksSuccess: (booksToSync: Book[], remoteBooks: Book[]) => void;
-  syncSessionStart: (mode: SyncMode) => void;
+  syncSessionStart: (mode: SyncMode, run?: SyncRun) => void;
   syncSessionSuccess: (scope?: 'retry') => void;
   syncSessionPartial: (warning?: string) => void;
   syncSessionFailure: (message: string) => void;
