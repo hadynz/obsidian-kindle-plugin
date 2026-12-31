@@ -12,6 +12,11 @@ import { syncCancellation } from '~/sync/syncCancellation';
 import type { BookIndex } from '../syncManager/bookIndex';
 import { annotationDay, BookChecks } from '../syncManager/diffBooks';
 
+const stoppedAt = (book: Book, error: unknown): unknown =>
+  error instanceof NotebookError
+    ? new NotebookError(`Sync stopped at "${book.title}"${error.place}: ${error.message}`)
+    : error;
+
 export default class SyncAmazon {
   constructor(private syncManager: SyncManager) {}
 
@@ -83,7 +88,8 @@ export default class SyncAmazon {
       const diffs = await this.syncManager.resyncBook(file, file.book, highlights);
       ee.emit('resyncComplete', file, diffs.length);
     } catch (error) {
-      if (!syncCancellation.isCancelled) ee.emit('resyncFailure', file, String(error));
+      if (!syncCancellation.isCancelled)
+        ee.emit('resyncFailure', file, String(stoppedAt(file.book, error)));
     } finally {
       if (syncCancellation.isCancelled) syncCancellation.complete();
       else syncCancellation.reset();
@@ -151,7 +157,7 @@ export default class SyncAmazon {
         }
       } catch (error) {
         if (syncCancellation.isCancelled) break;
-        if (error instanceof NotebookError) throw error;
+        if (error instanceof NotebookError) throw stoppedAt(book, error);
         failed++;
         ee.emit('syncBookFailure', book, String(error));
       }

@@ -21,8 +21,12 @@ const parseHighlights = ($: Root): Highlight[] => {
   for (const field of fields.toArray()) {
     requireNotebook($(field).closest(rowSelector).length > 0);
   }
+  const limited = $('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated').first();
+  const location = limited.closest(rowSelector).find('#kp-annotation-location').val();
   requireNotebook(
-    !$('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated').length
+    !limited.length,
+    "a highlight exceeds Amazon's export limit.",
+    location ? ` (Location ${location})` : ''
   );
 
   return highlightsEl.map((highlightEl): Highlight => {

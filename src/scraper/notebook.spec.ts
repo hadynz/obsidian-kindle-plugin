@@ -179,15 +179,28 @@ it('rejects empty continuation pages and empty first pages claiming more results
 });
 
 it.each([
-  '<div><span id="highlight">Orphaned</span></div>',
-  '<div class="kp-notebook-highlight-truncated"></div>',
+  ['<div><span id="highlight">Orphaned</span></div>', 'unexpected'],
+  ['<div class="kp-notebook-highlight-truncated"></div>', 'export limit'],
+  ['<div class="kp-notebook-highlight-hidden"></div>', 'export limit'],
 ])(
   'rejects a fragment with a valid annotation and another unread annotation',
-  async (extra) => {
+  async (extra, message) => {
     respond(page('Page: 1') + extra);
-    await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+    await expect(scrapeHighlights(book)).rejects.toThrow(message);
   }
 );
+
+it('locates a highlight past the export limit only when the marker is in its row', async () => {
+  const marker = '<div class="kp-notebook-highlight-truncated"></div>';
+  const message = "a highlight exceeds Amazon's export limit.";
+  respond(page('Page: 1').replace('<span id="highlight">', marker + '$&'));
+  await expect(scrapeHighlights(book)).rejects.toMatchObject({
+    message,
+    place: ' (Location 1234)',
+  });
+  respond(page('Page: 1') + marker);
+  await expect(scrapeHighlights(book)).rejects.toMatchObject({ message, place: '' });
+});
 
 it.each([
   ['<form name="signIn"><input id="ap_email"></form>', 'sign-in'],

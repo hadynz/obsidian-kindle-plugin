@@ -77,6 +77,30 @@ it('stops on an unexpected notebook page without saving a book', async () => {
   expect(manager.syncBook).not.toHaveBeenCalled();
 });
 
+it('names the book and place where a sync or resync stops', async () => {
+  const onFailure = jest.fn();
+  ee.on('resyncFailure', onFailure);
+  const titled = { ...book, title: 'Example (2)' };
+  manager.planAmazonSync.mockResolvedValueOnce({ books: [titled], files: {} });
+  mockRows
+    .mockRejectedValueOnce(new NotebookError('Sign in again.'))
+    .mockRejectedValueOnce(new NotebookError('too long.', ' (Location 12)'));
+  await amazon.startSync();
+  expect(get(store).syncError).toBe('Error: Sync stopped at "Example (2)": Sign in again.');
+  await amazon.resync({ book } as KindleFile);
+  ee.off('resyncFailure', onFailure);
+  expect(onFailure).toHaveBeenCalledWith(
+    { book },
+    'Error: Sync stopped at "Example" (Location 12): too long.'
+  );
+});
+
+it('names no book when the library cannot be read', async () => {
+  mockBooks.mockRejectedValueOnce(new NotebookError('Sign in again.'));
+  await amazon.startSync();
+  expect(get(store).syncError).toBe('Error: Sign in again.');
+});
+
 it('resyncs one note without enumerating the library', async () => {
   manager.resyncBook.mockResolvedValueOnce([]);
   await amazon.resync({ book } as KindleFile);
