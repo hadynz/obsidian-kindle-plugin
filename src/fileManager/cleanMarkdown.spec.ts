@@ -207,3 +207,97 @@ it('retains literal reference-like text and custom formatting in clean mode', as
   expect(records[0].text.match(/\^ref-/g)).toHaveLength(1);
   expect(records[0].text).toContain(note.note);
 });
+
+describe('duplicate prevention', () => {
+  const device = { ...book, asin: undefined, title: 'Local copy', id: '71' };
+  const cloud = { ...book, title: 'The unabridged volume' };
+  const located = [passage, earlier];
+
+  it.each([true, false])(
+    'protects a differently titled book in both directions (inline %s)',
+    async (inline) => {
+      settingsStore.actions.setIncludeBlockIds(inline);
+      for (const [existing, incoming] of [
+        [device, cloud],
+        [cloud, device],
+      ]) {
+        const { sync, records, vault, adapter } = setup();
+        await sync(located, existing);
+        const saved = records[0].text;
+        adapter.write.mockClear();
+        vault.create.mockClear();
+        await expect(
+          sync([{ ...passage, location: '40-45' }, earlier, note], incoming)
+        ).rejects.toMatchObject({
+          reason: 'overlap',
+          candidates: [{ file: { path: records[0].path } }],
+        });
+        expect(records).toHaveLength(1);
+        expect(records[0].text).toBe(saved);
+        expect(vault.process).not.toHaveBeenCalled();
+        expect(vault.create).not.toHaveBeenCalled();
+        expect(adapter.write).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it('holds a possible subtitle variant without reading unrelated tracking or writing files', async () => {
+    const { sync, manager, records, vault, adapter } = setup();
+    await sync([passage], device);
+    adapter.read.mockClear();
+    const incoming = { ...cloud, title: 'Local copy: A Memoir' };
+    const plan = await manager().planAmazonSync([incoming]);
+    expect(plan.books).toEqual([incoming]);
+    await expect(sync([earlier], incoming)).rejects.toMatchObject({ reason: 'title' });
+    expect(vault.process).not.toHaveBeenCalled();
+    expect(adapter.read).not.toHaveBeenCalled();
+    expect(records).toHaveLength(1);
+  });
+
+  it.each([
+    [passage, passage],
+    [passage, note],
+    [passage, { ...earlier, location: '10' }],
+    [passage, { ...earlier, text: 'Different words' }],
+  ])('requires two matching passages at distinct locations (%#)', async (first, second) => {
+    const { sync, records } = setup();
+    await sync([passage, passage, note, earlier], device);
+    expect(await sync([first, second], cloud)).toBe(2);
+    expect(records).toHaveLength(2);
+  });
+
+  it('does not compare a just-promoted device note to a different ASIN in the same run', async () => {
+    const { sync, manager, records } = setup();
+    await sync([passage], device);
+    const first = { ...device, asin: 'A1' };
+    const second = { ...cloud, asin: 'A2' };
+    const controller = manager();
+    const index = await controller.indexVault([first, second]);
+    expect(await controller.syncBook(first, located, index)).toBe(1);
+    expect(await controller.syncBook(second, located, index)).toBe(2);
+    expect(records).toHaveLength(2);
+    expect(records[0].text).toContain('kindle-asin: A1');
+    expect(records[1].text).toContain('kindle-asin: A2');
+  });
+
+  it('never consults tracking from a different author or another Amazon edition', async () => {
+    const { sync, adapter, records } = setup();
+    await sync(located, cloud);
+    await sync(located, { ...device, author: 'Other Author' });
+    await sync(located, { ...cloud, asin: 'B999', title: 'Another ASIN' });
+    expect(adapter.read).toHaveBeenCalledTimes(3); // one verification per new snapshot
+    expect(records).toHaveLength(3);
+  });
+
+  it('keeps same-title device books separate after a restart in either import order', async () => {
+    const { sync, records } = setup();
+    const other = { ...device, author: 'Morgan Jones' };
+    await sync([passage], device);
+    await sync([earlier], other);
+    expect(await sync([earlier], other)).toBe(0);
+    expect(await sync([passage], device)).toBe(0);
+    expect(records).toHaveLength(2);
+    expect(records[0].text).not.toContain(earlier.text);
+    expect(records[1].text).not.toContain(passage.text);
+  });
+});

@@ -58,6 +58,18 @@ export class DiffManager {
     }
   }
 
+  // Only exact modern IDs carry both the original passage digest and
+  // location. Repeated annotations at one location count as one signal.
+  public matchingLocations(located: Map<string, string>): number {
+    const ids = this.tracked ?? this.renderedHighlights.map((h) => h.highlightId);
+    const matched = new Set<string>();
+    for (const id of ids) {
+      const location = located.get(id);
+      if (location) matched.add(location);
+    }
+    return matched.size;
+  }
+
   public diff(remoteHighlights: Highlight[], byLocation = false): DiffResult[] {
     if (this.tracked) {
       // A partial My Clippings export is not evidence that an old passage was deleted.
