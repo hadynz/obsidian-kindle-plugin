@@ -1,0 +1,82 @@
+import { get } from 'svelte/store';
+
+import type KindlePlugin from '~/.';
+import { defaultAppearance, legacyAppearance } from '~/rendering/appearance';
+
+import { Settings, settingsStore } from './settingsStore';
+
+const { actions } = settingsStore;
+
+async function load(previous: Partial<Settings> | null, localPath?: string) {
+  const plugin = {
+    loadData: jest.fn().mockResolvedValue(previous),
+    saveData: jest.fn<Promise<void>, [Settings]>().mockResolvedValue(undefined),
+    app: {
+      loadLocalStorage: jest.fn().mockReturnValue(localPath),
+      saveLocalStorage: jest.fn(),
+    },
+  };
+  await settingsStore.initialize(plugin as unknown as KindlePlugin);
+  return plugin;
+}
+
+it('gives a new vault simple defaults and preserves the output of an existing vault', async () => {
+  await load(null);
+  expect(get(settingsStore).appearance).toEqual(defaultAppearance);
+  const previous = {
+    highlightsFolder: 'Reading',
+    fileTemplate: '{{ highlights }}',
+    rereadDismissed: true,
+  };
+  await load(previous);
+  expect(get(settingsStore)).toMatchObject({ ...previous, appearance: legacyAppearance });
+  actions.setAppearance({ cleanup: false });
+  expect(get(settingsStore).appearance).toEqual({
+    ...legacyAppearance,
+    legacyTitle: false,
+    cleanup: false,
+  });
+});
+
+it('stores inactive templates across restarts and restores each independently', async () => {
+  const fileNameTemplate = '{{ title }} {{ asin }}';
+  const highlightTemplate = '\n{{ text }}\n';
+  const plugin = await load({ fileNameTemplate, highlightTemplate });
+  actions.setTemplate('fileNameTemplate');
+  actions.setTemplate('highlightTemplate');
+  await new Promise((resolve) => setImmediate(resolve));
+  const saves = plugin.saveData.mock.calls;
+  await load(JSON.parse(JSON.stringify(saves[saves.length - 1][0])));
+  expect(get(settingsStore).fileNameTemplate).toBeUndefined();
+  expect(get(settingsStore).highlightTemplate).toBeUndefined();
+  expect(get(settingsStore).inactiveTemplates).toEqual({
+    fileNameTemplate,
+    highlightTemplate,
+  });
+
+  actions.setTemplate('highlightTemplate', highlightTemplate);
+  expect(get(settingsStore).inactiveTemplates).toEqual({ fileNameTemplate });
+  expect(get(settingsStore).appearance).toEqual(legacyAppearance);
+  actions.setTemplate('highlightTemplate', '> {{ text }}');
+  actions.setTemplate('highlightTemplate');
+  expect(get(settingsStore).appearance.legacyHighlight).toBe(true);
+  expect(get(settingsStore).appearance.legacyCustomHighlight).toBe(false);
+});
+
+it('only remembers a clippings path locally with consent and forgets it when disabled', async () => {
+  const clippingsPath = '/private/My Clippings.txt';
+  const plugin = await load(null, clippingsPath);
+  expect(plugin.app.loadLocalStorage).not.toHaveBeenCalled();
+  expect(get(settingsStore).clippingsPath).toBeUndefined();
+  actions.setRememberClippings(true);
+  actions.setClippingsPath(clippingsPath);
+  expect(plugin.app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), clippingsPath);
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(JSON.stringify(plugin.saveData.mock.calls)).not.toContain(clippingsPath);
+
+  const other = await load({ rememberClippings: true }, clippingsPath);
+  expect(get(settingsStore).clippingsPath).toBe(clippingsPath);
+  actions.setRememberClippings(false);
+  expect(other.app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), null);
+  expect(get(settingsStore).clippingsPath).toBeUndefined();
+});

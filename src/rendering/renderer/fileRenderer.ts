@@ -11,11 +11,14 @@ export default class FileRenderer {
   private nunjucks: Environment;
   private highlightRenderer: HighlightRenderer;
 
-  constructor(private fileTemplate: string, highlightTemplate: string) {
+  constructor(private fileTemplate: string, highlightTemplate: string | HighlightRenderer) {
     this.nunjucks = new Environment(null, { autoescape: false });
     this.nunjucks.addExtension('Trim', new TrimAllEmptyLinesExtension());
 
-    this.highlightRenderer = new HighlightRenderer(highlightTemplate);
+    this.highlightRenderer =
+      typeof highlightTemplate === 'string'
+        ? new HighlightRenderer(highlightTemplate)
+        : highlightTemplate;
   }
 
   public validate(template: string): boolean {

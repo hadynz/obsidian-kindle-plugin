@@ -1,25 +1,51 @@
 import { get } from 'svelte/store';
 
 import { settingsStore } from '~/store';
+import type { Settings, TemplateKey } from '~/store/settingsStore';
 
 import bookTemplate from './templates/bookTemplate.njk';
 import defaultHighlightTemplate from './templates/defaultHighlightTemplate.njk';
+import { filenameTemplates, simpleBookTemplate, simpleHighlightTemplate } from './appearance';
 import { FileNameRenderer, FileRenderer, HighlightRenderer } from './renderer';
 
-export const DefaultFileNameTemplate = '{{authorsLastNames}}-{{title}}';
+export const DefaultFileNameTemplate = filenameTemplates.Legacy;
 export const DefaultFileTemplate = bookTemplate;
 export const DefaultHighlightTemplate = defaultHighlightTemplate;
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-export const getRenderers = () => {
-  const { fileNameTemplate, fileTemplate, highlightTemplate } = get(settingsStore);
-  const userFileNameTemplate = fileNameTemplate || DefaultFileNameTemplate;
-  const userFileTemplate = fileTemplate || DefaultFileTemplate;
-  const userHighlighTemplate = highlightTemplate || DefaultHighlightTemplate;
+type RenderSettings = Pick<Settings, TemplateKey | 'appearance'>;
 
+// Preview, initial imports and subsequent syncs use the same active templates.
+// Inactive templates are deliberately excluded until the user restores one.
+export function resolveTemplates(settings: RenderSettings): Record<TemplateKey, string> {
+  const { fileNameTemplate, fileTemplate, highlightTemplate, appearance } = settings;
   return {
-    fileNameRenderer: new FileNameRenderer(userFileNameTemplate),
-    fileRenderer: new FileRenderer(userFileTemplate, userHighlighTemplate),
-    highlightRenderer: new HighlightRenderer(userHighlighTemplate),
+    fileNameTemplate: fileNameTemplate || filenameTemplates[appearance.format],
+    fileTemplate:
+      fileTemplate || (appearance.legacyNote ? DefaultFileTemplate : simpleBookTemplate),
+    highlightTemplate:
+      highlightTemplate ||
+      (appearance.legacyHighlight
+        ? DefaultHighlightTemplate
+        : simpleHighlightTemplate(appearance)),
   };
-};
+}
+
+export function getRenderers(settings: RenderSettings = get(settingsStore)): {
+  fileNameRenderer: FileNameRenderer;
+  fileRenderer: FileRenderer;
+  highlightRenderer: HighlightRenderer;
+} {
+  const { fileNameTemplate, fileTemplate, highlightTemplate } = resolveTemplates(settings);
+  const { appearance } = settings;
+  const highlightRenderer = new HighlightRenderer(
+    highlightTemplate,
+    settings.highlightTemplate
+      ? { ...appearance, legacyHighlight: appearance.legacyCustomHighlight }
+      : appearance
+  );
+  return {
+    fileNameRenderer: new FileNameRenderer(fileNameTemplate, settings.appearance),
+    fileRenderer: new FileRenderer(fileTemplate, highlightRenderer),
+    highlightRenderer,
+  };
+}

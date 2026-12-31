@@ -1,4 +1,5 @@
 import fs from 'fs';
+import path from 'path';
 import { get } from 'svelte/store';
 
 import { store } from '~/components/syncModal/store';
@@ -8,6 +9,7 @@ import type SyncManager from '~/sync/syncManager';
 import { syncCancellation } from '../syncCancellation';
 
 import SyncClippings from './index';
+import { openDialog } from './openDialog';
 
 jest.mock('./openDialog', () => ({ openDialog: jest.fn() }));
 const entry = (book: string) =>
@@ -46,4 +48,68 @@ it('continues after a broken record and a failed book, leaving last success unch
   expect(get(store).importWarning).toBeUndefined();
   expect(get(store).erroredJobs).toEqual([]);
   expect(get(settingsStore).lastSyncDate).toBeInstanceOf(Date);
+});
+
+describe('remembered My Clippings selection', () => {
+  const sample = path.resolve(__dirname, '../../../scripts/obsidian/clippings.txt');
+  const dialog = openDialog as jest.MockedFunction<typeof openDialog>;
+  const manager = { indexVault: jest.fn(), syncBook: jest.fn().mockResolvedValue(1) };
+  const sync = new SyncClippings(manager as unknown as SyncManager);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    dialog.mockReset().mockResolvedValue(['', true]);
+    settingsStore.actions.setRememberClippings(true);
+  });
+  afterEach(() => settingsStore.actions.setRememberClippings(false));
+
+  it('reuses a readable text file after a successful selection until disabled', async () => {
+    dialog.mockResolvedValueOnce([sample, false]);
+    await sync.startSync();
+    expect(get(settingsStore).clippingsPath).toBe(sample);
+    await sync.startSync();
+    expect(dialog).toHaveBeenCalledTimes(1);
+    expect(manager.indexVault).toHaveBeenCalledTimes(2);
+
+    settingsStore.actions.setRememberClippings(false);
+    expect(get(settingsStore).clippingsPath).toBeUndefined();
+    dialog.mockResolvedValueOnce([sample, false]);
+    await sync.startSync();
+    expect(dialog).toHaveBeenCalledTimes(2);
+    expect(get(settingsStore).clippingsPath).toBeUndefined();
+  });
+
+  it.each(['relative.txt', __filename, sample + '.missing.txt'])(
+    'falls back to the picker for %s without starting a sync on cancel',
+    async (file) => {
+      settingsStore.actions.setClippingsPath(file);
+      await sync.startSync();
+      expect(dialog).toHaveBeenCalledTimes(1);
+      expect(manager.indexVault).not.toHaveBeenCalled();
+      expect(syncCancellation.isActive).toBe(false);
+      expect(get(settingsStore).clippingsPath).toBe(file);
+      dialog.mockResolvedValueOnce([sample, false]);
+      await sync.startSync();
+      expect(get(settingsStore).clippingsPath).toBe(sample);
+    }
+  );
+
+  it('does not remember a file that fails to parse', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(fs, 'readFileSync').mockReturnValueOnce('Broken\n==========');
+    dialog.mockResolvedValueOnce([sample, false]);
+    await sync.startSync();
+    expect(get(settingsStore).clippingsPath).toBeUndefined();
+    expect(manager.indexVault).not.toHaveBeenCalled();
+    expect(syncCancellation.isActive).toBe(false);
+  });
+
+  it('respects an explicit file without changing the remembered path', async () => {
+    const previous = sample + '.missing.txt';
+    settingsStore.actions.setClippingsPath(previous);
+    await sync.startSync(sample);
+    expect(dialog).not.toHaveBeenCalled();
+    expect(manager.indexVault).toHaveBeenCalledTimes(1);
+    expect(get(settingsStore).clippingsPath).toBe(previous);
+  });
 });

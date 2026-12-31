@@ -20,6 +20,8 @@ type CommonTemplateVariables = AuthorsTemplateVariables & {
 };
 
 type FileNameTemplateVariables = CommonTemplateVariables & {
+  asin?: string;
+  isbn?: string;
   shortTitle: string; // TODO: Eventually deprecate
   publicationDate?: string;
   lastAnnotatedDate?: string;
@@ -88,6 +90,8 @@ export const fileNameTemplateVariables = (
 ): FileNameTemplateVariables => {
   return {
     publicationDate: metadata?.publicationDate,
+    asin: book.asin,
+    isbn: metadata?.isbn,
     ...commonTemplateVariables(book),
   };
 };

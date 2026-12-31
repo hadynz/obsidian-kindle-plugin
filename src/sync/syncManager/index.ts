@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
 import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
-import { getRenderers } from '~/rendering';
+import { getRenderers, resolveTemplates } from '~/rendering';
 import { scrapeBookMetadata } from '~/scraper';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
@@ -109,12 +109,10 @@ export default class SyncManager {
     let metadata: BookMetadata;
 
     try {
-      const { downloadBookMetadata, fileTemplate, fileNameTemplate } = get(settingsStore);
-      if (
-        downloadBookMetadata &&
-        book.asin &&
-        templatesRequireBookMetadata(fileTemplate, fileNameTemplate)
-      ) {
+      const settings = get(settingsStore);
+      if (!settings.downloadBookMetadata || !book.asin) return;
+      const { fileTemplate, fileNameTemplate } = resolveTemplates(settings);
+      if (templatesRequireBookMetadata(fileTemplate, fileNameTemplate)) {
         metadata = await scrapeBookMetadata(book);
       }
     } catch (error) {

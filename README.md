@@ -34,7 +34,7 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 - **Sync non-Amazon books** — Sync your highlights by uploading your `My Clippings.txt` file from your Kindle device
 
-- **Enriched metadata** — Enrich your notes by downloading extra metadata information about your book from Amazon.com. Can be toggled off in settings to speed up sync.
+- **Enriched metadata** — Download extra book details from your regional Amazon store when your templates use them. Turn this off under **Sync**.
 
 - **Powerful, flexible templating with preview** — Customise your highlights and file names to your liking by configuring your own template using the [Nunjucks][2] templating language with live preview. Available template variables include `publicationDate`, `lastAnnotatedDate`, `authorUrl`, and more.
 
@@ -50,14 +50,18 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 ## Settings
 
-| Setting                    | Description                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| **Amazon region**          | Select your Amazon store region for syncing                                             |
-| **Highlights folder**      | Choose which vault folder to store highlight notes                                      |
-| **Templates**              | Customise file name, file content, and highlight templates                              |
-| **Download book metadata** | Toggle extra metadata downloads from Amazon (cover image, author URL, publication date) |
-| **Sync on startup**        | Automatically sync when Obsidian starts                                                 |
-| **Ignored books**          | List of book title phrases to exclude from syncing (partial match, case-insensitive)    |
+Open **Settings → Kindle Highlights**. Choose a sample book to see how your settings affect the filename and note. Switch between **Live Preview** and **Markdown** without importing a book.
+
+| Section       | What you can change                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Library**   | Browse or create a folder, choose a filename style and optionally remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching is case-insensitive. |
+| **Sync**      | Check the Amazon store and notebook URL, sync on startup, download book details or remember your last My Clippings file on this device.                                                                            |
+| **Notes**     | Choose plain, quoted or marked highlights, customise spacing and personal notes, and show or hide Kindle location links. Open **More formatting** for book details and Chinese line breaks.                        |
+| **Templates** | Customise the filename, book or highlight with [Nunjucks][2]. **Use simple settings** keeps your custom template for later. **Reset code** replaces the draft with the current simple layout.                      |
+
+Existing notes stay in place. Filename and book layout changes apply to new notes. Highlight formatting applies to newly imported passages.
+
+**Hide block IDs in Live Preview** keeps Kindle IDs such as `^ref-123` out of the way while reading. Edit a line or switch to Source mode to see the IDs. They stay in the file so links and repeat imports keep working.
 
 ## Known Considerations
 

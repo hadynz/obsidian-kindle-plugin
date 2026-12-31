@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { get } from 'svelte/store';
 
 import { ee } from '~/eventEmitter';
@@ -8,17 +10,42 @@ import { syncCancellation } from '~/sync/syncCancellation';
 import { openDialog } from './openDialog';
 import { parseBooks } from './parseBooks';
 
+// An ejected Kindle, moved file or replacement symlink should prompt the
+// user again. The remembered path is local to this device and vault.
+async function canReuse(file?: string): Promise<boolean> {
+  if (
+    typeof file !== 'string' ||
+    !path.isAbsolute(file) ||
+    path.extname(file).toLowerCase() !== '.txt'
+  ) {
+    return false;
+  }
+  try {
+    if (!(await fs.promises.lstat(file)).isFile()) return false;
+    await fs.promises.access(file, fs.constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default class SyncKindleClippings {
   constructor(private syncManager: SyncManager) {}
 
   public async startSync(clippingsFile?: string): Promise<void> {
-    let canceled = false;
-    if (typeof clippingsFile === 'undefined') {
-      [clippingsFile, canceled] = await openDialog();
-    }
-
-    if (canceled) {
-      return;
+    let rememberSelection = false;
+    if (clippingsFile === undefined) {
+      const { rememberClippings, clippingsPath } = get(settingsStore);
+      if (rememberClippings && (await canReuse(clippingsPath))) {
+        const current = get(settingsStore);
+        if (!current.rememberClippings || current.clippingsPath !== clippingsPath) return;
+        clippingsFile = clippingsPath;
+      } else {
+        const [selected, canceled] = await openDialog();
+        if (canceled || !selected) return;
+        clippingsFile = selected;
+        rememberSelection = rememberClippings && (await canReuse(selected));
+      }
     }
 
     if (syncCancellation.isActive) {
@@ -38,6 +65,9 @@ export default class SyncKindleClippings {
         warning = message;
         ee.emit('syncLog', message);
       });
+      if (rememberSelection && get(settingsStore).rememberClippings) {
+        settingsStore.actions.setClippingsPath(clippingsFile);
+      }
       ee.emit(
         'syncLog',
         `Parsed ${bookHighlights.length} book${

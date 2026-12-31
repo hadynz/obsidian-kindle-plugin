@@ -1,4 +1,4 @@
-import { App, normalizePath, PluginSettingTab, Setting } from 'obsidian';
+import { App, normalizePath, Notice, PluginSettingTab, setIcon, Setting } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
@@ -8,178 +8,394 @@ import { isVaultFolder } from '~/components/folderPicker/folders';
 import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import type { AmazonAccountRegion } from '~/models';
+import { getRenderers } from '~/rendering';
+import type { Appearance } from '~/rendering/appearance';
 import { clearSessionData } from '~/scraper';
 import { settingsStore } from '~/store';
+import type { TemplateKey } from '~/store/settingsStore';
+import { syncCancellation } from '~/sync/syncCancellation';
 
-import TemplateEditorModal from './templateEditorModal';
+import { labels, TemplateEditor } from './editor';
+import { Preview, samples } from './preview';
+import { AboutModal, button, IgnoredModal } from './ui';
 
-const { moment } = window;
+const tabs = ['Library', 'Sync', 'Notes', 'Templates'] as const;
+type Panel = (typeof tabs)[number];
+const actions = settingsStore.actions;
 
 export class SettingsTab extends PluginSettingTab {
+  private panel: Panel = 'Library';
+  private version: string;
+  private editor = new TemplateEditor();
+  private preview: Preview;
+  private controls: HTMLElement;
+  private sample: HTMLElement;
+  private filename?: HTMLElement;
+  private original?: HTMLElement;
+  private expanded = false;
+
   constructor(app: App, plugin: KindlePlugin, private fileManager: FileManager) {
     super(app, plugin);
-    this.app = app;
+    this.version = plugin.manifest.version;
+    this.preview = new Preview(app);
   }
 
-  public display(): void {
-    const { containerEl } = this;
-
-    containerEl.empty();
-
-    if (get(settingsStore).isLoggedIn) {
-      this.logout();
-    }
-
-    this.templatesEditor();
-    this.highlightsFolder();
-    this.amazonRegion();
-    this.downloadBookMetadata();
-    this.syncOnBoot();
-    this.ignoredBooks();
-    this.sponsorMe();
+  hide(): void {
+    this.preview.clear();
   }
 
-  private templatesEditor(): void {
-    new Setting(this.containerEl)
-      .setName('Templates')
-      .setDesc('Manage and edit templates for file names and highlight note content')
-      .addButton((button) => {
-        button.setButtonText('Manage').onClick(() => {
-          new TemplateEditorModal(this.app).show();
-        });
-      });
-  }
-
-  private logout(): void {
-    const syncMessage = get(settingsStore).lastSyncDate
-      ? `Last sync ${moment(get(settingsStore).lastSyncDate).fromNow()}`
-      : 'Sync has never run';
-
-    const kindleFiles = this.fileManager.getKindleFiles();
-
-    const descFragment = document.createRange().createContextualFragment(`
-      ${kindleFiles.length} book(s) synced<br/>
-      ${syncMessage}
-    `);
-
-    new Setting(this.containerEl)
-      .setName('Logged in to Amazon Kindle Reader')
-      .setDesc(descFragment)
-      .addButton((button) => {
-        return button
-          .setButtonText('Sign out')
-          .setCta()
-          .onClick(async () => {
-            button.removeCta().setButtonText('Signing out...').setDisabled(true);
-
-            ee.emit('startLogout');
-
-            try {
-              await clearSessionData();
-              settingsStore.actions.logout();
-            } catch (error) {
-              console.error('Error when trying to logout', error);
-              ee.emit('logoutFailure');
-            }
-
-            ee.emit('logoutSuccess');
-
-            this.display(); // rerender
-          });
-      });
-  }
-
-  private amazonRegion(): void {
-    new Setting(this.containerEl)
-      .setName('Amazon region')
-      .setDesc(
-        "Amazon's kindle reader is region specific. Choose your preferred country/region which has your highlights"
-      )
-      .addDropdown((dropdown) => {
-        orderedAmazonRegions().forEach((region: AmazonAccountRegion) => {
-          const account = AmazonRegions[region];
-          dropdown.addOption(region, `${account.name} (${account.hostname})`);
-        });
-
-        return dropdown
-          .setValue(get(settingsStore).amazonRegion)
-          .onChange((value: AmazonAccountRegion) => {
-            settingsStore.actions.setAmazonRegion(value);
-          });
-      });
-  }
-
-  private highlightsFolder(): void {
-    const setting = new Setting(this.containerEl).setName('Highlights folder location');
-    const showFolder = (path: string) => {
-      const label = path === '/' ? 'Vault root' : path;
-      setting.setDesc(isVaultFolder(this.app.vault, path) ? label : label + ' (missing)');
-    };
-
-    showFolder(normalizePath(get(settingsStore).highlightsFolder) || '/');
-    setting.addButton((button) =>
-      button.setButtonText('Browse').onClick(() => openFolderPicker(this.app, showFolder))
+  display(): void {
+    this.hide();
+    this.containerEl.empty();
+    const root = this.containerEl.createDiv({ cls: 'ks-studio' });
+    const header = root.createDiv({ cls: 'ks-header' });
+    const title = header.createDiv({ cls: 'ks-title' });
+    setIcon(title.createSpan(), 'library');
+    title.createEl('strong', { text: 'Kindle Highlights' });
+    const nav = header.createEl('nav', {
+      cls: 'ks-nav',
+      attr: { 'aria-label': 'Kindle Highlights settings' },
+    });
+    const icons = ['library', 'refresh-cw', 'notebook-pen', 'code'];
+    tabs.forEach((tab, i) => {
+      const item = button(nav, tab, () => this.show(tab), icons[i]);
+      item.dataset.tab = tab;
+      item.setAttribute('aria-pressed', String(tab === this.panel));
+    });
+    const body = root.createDiv({ cls: 'ks-body' });
+    this.controls = body.createDiv({ cls: 'ks-controls' });
+    this.sample = body.createDiv({ cls: 'ks-preview' });
+    this.original = this.filename = undefined;
+    if (this.panel === 'Library') this.library();
+    if (this.panel === 'Sync') this.sync();
+    if (this.panel === 'Notes') this.notes();
+    if (this.panel === 'Templates')
+      this.editor.display(
+        this.controls,
+        () => this.display(),
+        () => this.refresh(),
+        (key) => this.useSimple(key)
+      );
+    const footer = root.createDiv({ cls: 'ks-footer' });
+    button(
+      footer,
+      'About Kindle Highlights',
+      () => new AboutModal(this.app, this.version).open(),
+      'info'
     );
+    footer.createEl('small', { text: 'v' + this.version });
+    this.refresh();
   }
 
-  private downloadBookMetadata(): void {
-    new Setting(this.containerEl)
-      .setName('Download book metadata')
-      .setDesc(
-        'Download extra book metadata from Amazon.com (Amazon sync only). Switch off to speed sync'
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(get(settingsStore).downloadBookMetadata).onChange((value) => {
-          settingsStore.actions.setDownloadBookMetadata(value);
-        })
+  private show(tab: Panel): void {
+    this.panel = tab;
+    this.display();
+    this.containerEl
+      .querySelector<HTMLButtonElement>('.ks-nav [aria-pressed="true"]')
+      ?.focus({ preventScroll: true });
+  }
+
+  private refresh(): void {
+    const state = get(settingsStore);
+    const editing = this.panel === 'Templates';
+    const problem = this.preview.display(
+      this.sample,
+      editing ? this.editor.preview(state) : state,
+      () => this.refresh(),
+      editing ? this.editor.key : undefined
+    );
+    if (editing) this.editor.validate(problem);
+    if (this.original && this.filename) {
+      const { book, metadata } = this.preview.entry;
+      this.original.setText(book.title);
+      this.filename.setText(
+        problem ||
+          getRenderers(state).fileNameRenderer.render(
+            book,
+            state.downloadBookMetadata ? metadata : undefined
+          )
       );
+    }
   }
 
-  private syncOnBoot(): void {
-    new Setting(this.containerEl)
-      .setName('Sync on Startup')
-      .setDesc(
-        'Automatically sync new Kindle highlights when Obsidian starts  (Amazon sync only)'
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(get(settingsStore).syncOnBoot).onChange((value) => {
-          settingsStore.actions.setSyncOnBoot(value);
-        })
+  private useSimple(key: TemplateKey): void {
+    this.editor.clear(key);
+    actions.setTemplate(key);
+    this.show(key === 'fileNameTemplate' ? 'Library' : 'Notes');
+    new Notice('Simple settings active. Your template is saved for later.');
+  }
+
+  private template(key: TemplateKey): void {
+    const state = get(settingsStore);
+    const open = () => {
+      this.editor.key = key;
+      this.show('Templates');
+    };
+    if (!state[key]) {
+      const text = state.inactiveTemplates[key]
+        ? 'View saved template'
+        : 'Use a custom template';
+      button(this.controls, text, open, 'code').addClass('ks-link');
+      return;
+    }
+    const mode = this.controls.createDiv({ cls: 'ks-mode' });
+    mode.createEl('strong', { text: labels[key] + ' template active' });
+    mode.createEl('small', { text: 'Switch back and keep your saved template for later.' });
+    const buttons = mode.createDiv({ cls: 'ks-between' });
+    button(buttons, 'Use simple settings', () => this.useSimple(key)).addClass('ks-simple');
+    button(buttons, 'Edit template', open).addClass('ks-link');
+  }
+
+  private toggle(
+    key: string,
+    label: string,
+    description: string,
+    value: boolean,
+    onChange: (v: boolean) => void
+  ): void {
+    const setting = new Setting(this.controls).setName(label);
+    setting.settingEl.dataset.key = key;
+    if (description) setting.setDesc(description);
+    setting.addToggle((t) => {
+      t.setValue(value).onChange((next) => {
+        onChange(next);
+        this.refresh();
+      });
+      t.toggleEl.setAttribute('aria-label', label);
+    });
+  }
+
+  private choice<K extends 'format' | 'personal' | 'separator'>(
+    key: K,
+    label: string,
+    values: Appearance[K][]
+  ): void {
+    const current = get(settingsStore).appearance[key];
+    new Setting(this.controls).setName(label).addDropdown((d) => {
+      d.selectEl.setAttribute('aria-label', label);
+      for (const v of values) d.addOption(v, v === 'Legacy' ? 'Classic (surname-title)' : v);
+      d.setValue(current).onChange((v) => {
+        actions.setAppearance({ [key]: v });
+        this.refresh();
+      });
+    });
+  }
+
+  private library(): void {
+    const state = get(settingsStore);
+    this.controls.createEl('h3', { text: 'Library' });
+    this.controls.createEl('small', {
+      text: 'Changes apply to new files. Existing notes stay in place.',
+    });
+    const path = normalizePath(state.highlightsFolder) || '/';
+    const label = path === '/' ? 'Vault root' : path;
+    new Setting(this.controls)
+      .setName('Highlights folder')
+      .setDesc(isVaultFolder(this.app.vault, path) ? label : label + ' (missing)')
+      .addButton((b) =>
+        b
+          .setButtonText('Browse')
+          .onClick(() => openFolderPicker(this.app, () => this.display()))
       );
-  }
-
-  private ignoredBooks(): void {
-    const currentValue = (get(settingsStore).ignoredBooks ?? []).join('\n');
-
-    new Setting(this.containerEl)
+    if (!state.fileNameTemplate)
+      this.choice('format', 'Filename', [
+        'Author – Title',
+        'Title – Author',
+        'Title',
+        'Legacy',
+      ]);
+    this.template('fileNameTemplate');
+    if (!state.fileNameTemplate || /\btitle\b/.test(state.fileNameTemplate)) {
+      this.toggle(
+        'cleanup',
+        'Remove text in parentheses',
+        'Applies to filenames only. The original title stays intact.',
+        state.appearance.cleanup,
+        (cleanup) => actions.setAppearance({ cleanup })
+      );
+    }
+    const example = this.controls.createDiv({ cls: 'ks-example' });
+    example.createEl('small', { text: 'Original title' });
+    this.original = example.createEl('strong');
+    example.createEl('small', { text: 'New filename' });
+    this.filename = example.createEl('strong');
+    const ignored = state.ignoredBooks ?? [];
+    new Setting(this.controls)
       .setName('Ignored books')
       .setDesc(
-        'Books with titles containing any of these phrases will be skipped during sync. One phrase per line, case-insensitive. Tip: use just the main title without subtitles (e.g. "Words of Radiance" instead of the full Amazon title)'
+        ignored.length
+          ? String(ignored.length) + ' title ' + (ignored.length === 1 ? 'phrase' : 'phrases')
+          : 'Skip books by title or phrase.'
       )
-      .addTextArea((textArea) => {
-        textArea
-          .setPlaceholder('e.g.\nWords of Radiance\nAtomic Habits')
-          .setValue(currentValue)
-          .onChange((value) => {
-            const books = value
-              .split('\n')
-              .map((line) => line.trim())
-              .filter((line) => line !== '');
-            settingsStore.actions.setIgnoredBooks(books);
-          });
-        textArea.inputEl.rows = 6;
-        textArea.inputEl.cols = 50;
-      });
+      .addButton((b) =>
+        b.setButtonText(ignored.length ? 'Edit' : 'Add titles').onClick(() =>
+          new IgnoredModal(
+            this.app,
+            ignored,
+            samples.map((s) => s.entry.book.title),
+            () => this.display()
+          ).open()
+        )
+      );
   }
 
-  private sponsorMe(): void {
-    new Setting(this.containerEl)
-      .setName('Sponsor')
-      .setDesc(
-        'Has this plugin enhanced your workflow? Say thanks as a one-time payment and buy me a coffee'
-      )
-      .addButton((bt) => {
-        bt.buttonEl.outerHTML = `<a href="https://www.buymeacoffee.com/hadynz"><img style="height: 35px;" src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=hadynz&button_colour=BD5FFF&font_colour=ffffff&font_family=Lato&outline_colour=000000&coffee_colour=FFDD00"></a>`;
-      });
+  private notes(): void {
+    const state = get(settingsStore);
+    const a = state.appearance;
+    this.controls.createEl('h3', { text: 'Notes & highlights' });
+    if (!state.highlightTemplate) {
+      this.controls.createEl('h4', { text: 'Highlight style' });
+      const styles = this.controls.createDiv({ cls: 'ks-styles' });
+      const choices: Appearance['style'][] = ['Plain', 'Quote', 'Marked'];
+      for (const style of choices) {
+        const item = button(
+          styles,
+          style,
+          () => {
+            actions.setAppearance({ style });
+            for (const other of Array.from(styles.querySelectorAll('button')))
+              other.setAttribute('aria-pressed', String(other === item));
+            this.refresh();
+          },
+          style === 'Plain' ? 'align-left' : style === 'Quote' ? 'quote' : 'highlighter'
+        );
+        item.setAttribute('aria-pressed', String(style === a.style));
+      }
+      this.choice('separator', 'Between highlights', ['Line', 'Space', 'Dots']);
+      this.choice('personal', 'Personal notes', ['Callout', 'Plain text', 'Italic']);
+      this.toggle('link', 'Link to Kindle locations', '', a.link, (link) =>
+        actions.setAppearance({ link })
+      );
+    }
+    this.template('highlightTemplate');
+    this.toggle(
+      'hideBlockIds',
+      'Hide block IDs in Live Preview',
+      'IDs stay in Markdown for links and sync. Edit a line to reveal its ID.',
+      state.hideBlockIds,
+      actions.setHideBlockIds
+    );
+    const more = button(
+      this.controls,
+      'More formatting',
+      () => {
+        this.expanded = !this.expanded;
+        this.display();
+        this.controls
+          .querySelector<HTMLButtonElement>('.ks-more')
+          ?.focus({ preventScroll: true });
+      },
+      this.expanded ? 'chevron-up' : 'chevron-down'
+    );
+    more.addClass('ks-more');
+    more.setAttribute('aria-expanded', String(this.expanded));
+    if (this.expanded) {
+      this.toggle(
+        'breaks',
+        'Restore Chinese line breaks',
+        'Start a new line after sentence punctuation followed by a space.',
+        a.breaks,
+        (breaks) => actions.setAppearance({ breaks })
+      );
+      this.controls.createEl('h4', { text: 'Book note' });
+      if (!state.fileTemplate)
+        this.toggle(
+          'legacyNote',
+          'Include book details',
+          'Add a metadata section to new notes.',
+          !!a.legacyNote,
+          (legacyNote) => actions.setAppearance({ legacyNote })
+        );
+      this.template('fileTemplate');
+    }
+  }
+
+  private sync(): void {
+    const state = get(settingsStore);
+    const region = AmazonRegions[state.amazonRegion];
+    this.controls.createEl('h3', { text: 'Sync' });
+    this.controls.createEl('h4', { text: 'Amazon Kindle' });
+    if (state.isLoggedIn) {
+      const count = this.fileManager.getKindleFiles().length;
+      const when = state.lastSyncDate
+        ? 'Last synced ' + window.moment(state.lastSyncDate).fromNow()
+        : 'No successful sync yet';
+      new Setting(this.controls)
+        .setName('Signed in to Amazon')
+        .setDesc(String(count) + ' books · ' + when)
+        .addButton((b) =>
+          b
+            .setButtonText('Sign out')
+            .setDisabled(syncCancellation.isActive)
+            .onClick(async () => {
+              if (syncCancellation.isActive) return;
+              b.setDisabled(true).setButtonText('Signing out…');
+              ee.emit('startLogout');
+              try {
+                await clearSessionData();
+                actions.logout();
+                ee.emit('logoutSuccess');
+              } catch {
+                ee.emit('logoutFailure');
+              }
+              this.display();
+            })
+        );
+    }
+    const store = new Setting(this.controls)
+      .setName('Amazon region')
+      .setDesc(region.notebookUrl);
+    store.settingEl.addClass('ks-region');
+    store.addDropdown((d) => {
+      d.selectEl.setAttribute('aria-label', 'Amazon region');
+      for (const k of orderedAmazonRegions()) {
+        d.addOption(k, AmazonRegions[k].name + ' (' + AmazonRegions[k].hostname + ')');
+      }
+      d.setValue(state.amazonRegion)
+        .setDisabled(syncCancellation.isActive)
+        .onChange((value) => {
+          if (!syncCancellation.isActive)
+            actions.setAmazonRegion(value as AmazonAccountRegion);
+          this.display();
+        });
+    });
+    this.toggle(
+      'startup',
+      'Sync on startup',
+      'Check Amazon when Obsidian opens.',
+      state.syncOnBoot,
+      actions.setSyncOnBoot
+    );
+    this.toggle(
+      'metadata',
+      'Download book details',
+      'Get the ISBN, publisher and page count from product pages on ' +
+        region.hostname +
+        ' when a template needs them.',
+      state.downloadBookMetadata,
+      actions.setDownloadBookMetadata
+    );
+    this.controls.createEl('h4', { text: 'My Clippings' });
+    this.toggle(
+      'remember',
+      'Remember the last file',
+      'Reuse the file on this device. Ask again if it’s missing.',
+      state.rememberClippings,
+      (value) => {
+        actions.setRememberClippings(value);
+        this.display();
+      }
+    );
+    if (state.rememberClippings && state.clippingsPath) {
+      new Setting(this.controls)
+        .setName('Saved file')
+        .setDesc(state.clippingsPath)
+        .addButton((b) =>
+          b.setButtonText('Forget file').onClick(() => {
+            actions.setClippingsPath();
+            this.display();
+          })
+        );
+    }
   }
 }
