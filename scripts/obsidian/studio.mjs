@@ -76,6 +76,13 @@ export default async function (o) {
     assert((await text('[data-key="metadata"]')).includes('amazon.fr'));
     await shot('sync');
     await fit();
+    await tab('Templates');
+    await click('[data-template="highlightTemplate"]');
+    await set('.ks-code', '{{ note }}');
+    assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
+    await set('.ks-code', '> {{ text }}');
+    assert(!(await run('return document.querySelector(".ks-controls .mod-cta").disabled')));
+    await click('[data-template="fileNameTemplate"]');
     await tab('Notes');
     await click('.ks-covers button:first-child');
     await shot('notes');
@@ -83,7 +90,15 @@ export default async function (o) {
     await click('.ks-styles button:last-child');
     await click('.ks-views button:last-child');
     assert((await text('.ks-paper pre')).includes('==The smallest'));
+    assert(!(await text('.ks-paper pre')).includes('^ref-'));
+    assert.equal(await text('[data-key="hideBlockIds"]'), undefined);
+    await shot('clean-markdown');
+    await click('[data-key="includeBlockIds"] .checkbox-container');
     assert((await text('.ks-paper pre')).includes('^ref-'));
+    assert((await text('[data-key="hideBlockIds"]')).includes('Live Preview'));
+    await shot('linked-markdown');
+    await click('[data-key="includeBlockIds"] .checkbox-container');
+    assert(!(await text('.ks-paper pre')).includes('^ref-'));
     await click('.ks-views button:first-child');
     await click('.ks-footer button');
     await o.until(

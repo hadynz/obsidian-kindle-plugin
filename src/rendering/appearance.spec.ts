@@ -173,6 +173,7 @@ it('renders the same output when passages arrive out of order and keeps their id
     highlight,
     { id: '2', text: '一。 二。', location: '60' },
   ];
+  settingsStore.actions.setIncludeBlockIds(true);
   settingsStore.actions.setAppearance({ style: 'Marked', separator: 'Dots', breaks: true });
   const render = (rows: Highlight[]) =>
     getRenderers().fileRenderer.render({ book, highlights: withBlockIds(rows) });

@@ -13,6 +13,7 @@ const pathKey = 'obsidian-kindle-plugin:clippingsPath';
 export type Settings = {
   appearance: Appearance;
   inactiveTemplates: Partial<Record<TemplateKey, string>>;
+  includeBlockIds: boolean;
   hideBlockIds: boolean;
   rememberClippings: boolean;
   clippingsPath?: string;
@@ -50,6 +51,7 @@ export function withTemplate(state: Settings, key: TemplateKey, value?: string):
 const DEFAULT_SETTINGS: Settings = {
   appearance: defaultAppearance,
   inactiveTemplates: {},
+  includeBlockIds: false,
   hideBlockIds: true,
   rememberClippings: false,
   amazonChecks: {},
@@ -83,6 +85,8 @@ const createSettingsStore = () => {
 
     const settings: Settings = {
       ...data,
+      // Before 3.2 every vault used inline IDs, even when Live Preview hid them.
+      includeBlockIds: previous?.includeBlockIds ?? previous != null,
       appearance,
       clippingsPath: typeof localPath === 'string' ? localPath : undefined,
       amazonChecks: data.amazonChecks ?? {},
@@ -244,6 +248,8 @@ const createSettingsStore = () => {
       setAppearance,
       setClippingsPath,
       setRememberClippings,
+      setIncludeBlockIds: (includeBlockIds: boolean) =>
+        store.update((state) => ({ ...state, includeBlockIds })),
       setHideBlockIds: (hideBlockIds: boolean) =>
         store.update((state) => ({ ...state, hideBlockIds })),
       setFileTemplate: (value?: string) => setTemplate('fileTemplate', value),

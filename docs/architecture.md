@@ -44,6 +44,14 @@ After building, run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/
 
 ### Annotation identity
 
+`includeBlockIds` defaults to false on a fresh installation. Saved settings from older versions imply true, independently of `hideBlockIds`. Only note creation consults this preference. The preview renders the selected mode and checks templates against inline references too, since the same templates may serve both kinds of notes.
+
+For clean notes, `src/fileManager/tracking.ts` writes a JSON array of the IDs from `withBlockIds` under `<plugin directory>/tracking/`. The `kindle-tracking` property identifies a snapshot by a digest of the book identity and ordered IDs. A rename leaves the key valid. A change from a device book to an Amazon edition can use the original identity to read the old snapshot, then the new identity to stage the next one. The note itself selects the committed revision. No passage or note text is copied into tracking files.
+
+The plugin verifies a snapshot before saving the corresponding note. A failed or cancelled note write leaves the previous revision usable. Retrying can reuse a staged file. Older snapshots remain available for rollback, so the folder grows with successful additions. A no-op writes nothing. The plugin reads the reference and count from disk before diffing to avoid stale metadata. A missing or invalid snapshot, or a nonempty note without either kind of tracking, stops that book and reports a recovery message.
+
+Clean imports compare the incoming IDs against the full recorded set and append unseen rows. A partial export never drops older IDs. Without inline anchors, edits and deletions in the note are local and later imports cannot interleave passages in reading order. `scripts/obsidian/clean-markdown.mjs` exercises mixed modes, rename, edits, repeat import and missing history in a disposable vault.
+
 New Obsidian block references retain the old checksum as a prefix. The suffix includes the starting location when available and a digest of the passage or standalone note. Identical occurrences get distinct suffixes. During updates, exact references match first. Each old reference can match only once, with visible Kindle locations taking priority. The plugin never renames existing blocks. Legacy rows with no location or other distinguishing evidence can only be matched in occurrence order.
 
 My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
@@ -52,7 +60,7 @@ My Clippings keeps standalone notes, including extra notes on the same passage. 
 
 The importer parses each delimited entry separately. Unreadable entries show a count and starting line numbers. A partial run leaves the previous success date unchanged. If all records are unreadable, the import fails before scanning the vault.
 
-Incoming highlights with numeric locations are ordered by starting location. When the device export omits passages that are already in the note, the importer can still insert before a later known location. Existing Markdown stays in place, including manually rearranged passages. Unlocated rows retain their relative order. New Kindle links use the start of a range and require an ASIN.
+Incoming highlights with numeric locations are ordered by starting location. For books with block IDs, the importer can insert before a later known location even when a device export omits passages already in the note. Existing Markdown stays in place, including manually rearranged passages. Unlocated rows retain their relative order. New Kindle links use the start of a range and require an ASIN.
 
 ### Offline sync check
 

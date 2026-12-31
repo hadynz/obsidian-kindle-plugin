@@ -96,13 +96,21 @@ export default class SyncManager {
     const metadata = await this.syncMetadata(book);
     if (syncCancellation.isCancelled) return;
 
-    const content = getRenderers().fileRenderer.render({
+    const settings = get(settingsStore);
+    const identified = withBlockIds(highlights);
+    const content = getRenderers(settings).fileRenderer.render({
       book,
-      highlights: withBlockIds(highlights),
+      highlights: identified,
       metadata,
     });
 
-    await this.fileManager.createFile(book, metadata, content, highlights.length);
+    await this.fileManager.createFile(
+      book,
+      metadata,
+      content,
+      highlights.length,
+      settings.includeBlockIds ? undefined : identified.map((h) => h.id)
+    );
   }
 
   private async syncMetadata(book: Book): Promise<BookMetadata> {

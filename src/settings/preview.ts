@@ -155,11 +155,20 @@ export class Preview {
         throw Error('Enter a template or switch to simple settings.');
       if (editing === 'fileNameTemplate' && !filename.replace(/\.md$/i, '').trim())
         throw Error('The filename is empty. Try {{ title }}.');
-      if (editing === 'fileTemplate' && !md.includes('^ref-'))
+      // A template must also work for existing books that use inline references.
+      const validation =
+        !settings.includeBlockIds &&
+        (editing === 'fileTemplate' || editing === 'highlightTemplate')
+          ? getRenderers({ ...settings, includeBlockIds: true }).fileRenderer.render({
+              ...this.entry,
+              metadata: details,
+            })
+          : md;
+      if (editing === 'fileTemplate' && !validation.includes('^ref-'))
         throw Error('Include {{ highlights }} so your passages appear.');
       if (
         editing === 'highlightTemplate' &&
-        !highlights.every((h) => md.includes('^ref-' + h.id))
+        !highlights.every((h) => validation.includes('^ref-' + h.id))
       )
         throw Error('Include {{ text }} so sync can identify each highlight.');
       const path = paper.createDiv({ cls: 'ks-path' });
@@ -180,11 +189,11 @@ export class Preview {
         );
         // Obsidian strips real block references in reading mode. Show them as
         // inline code when simulating Live Preview with visible identifiers.
-        const text = md.replace(
-          /(^|\s)(\^ref-[\w-]+)(?=\s*$)/gm,
-          (_, space: string, id: string) =>
-            settings.hideBlockIds ? '' : space + '`' + id + '`'
-        );
+        const text = !settings.includeBlockIds
+          ? md
+          : md.replace(/(^|\s)(\^ref-[\w-]+)(?=\s*$)/gm, (_, space: string, id: string) =>
+              settings.hideBlockIds ? '' : space + '`' + id + '`'
+            );
         const component = new Component();
         component.load();
         this.component = component;

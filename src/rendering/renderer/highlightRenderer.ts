@@ -17,7 +17,11 @@ dateFilter.setDefaultFormat('DD-MM-YYYY');
 export default class HighlightRenderer {
   private nunjucks: Environment;
 
-  constructor(private template: string, private appearance?: Appearance) {
+  constructor(
+    private template: string,
+    private appearance?: Appearance,
+    private includeBlockIds = true
+  ) {
     this.nunjucks = new Environment(null, { autoescape: false });
     this.nunjucks.addExtension('BlockRef', new BlockReferenceExtension());
     this.nunjucks.addFilter('date', dateFilter);
@@ -41,10 +45,10 @@ export default class HighlightRenderer {
       templateVariables.text = templateVariables.text.replace(/。 +/g, '。\n');
     }
 
-    const highlightTemplate = highlightTemplateWrapper.replace(
-      '{{ content }}',
-      () => this.template
-    );
+    // Bypass the extension entirely so literal text in a passage is never stripped.
+    const highlightTemplate = this.includeBlockIds
+      ? highlightTemplateWrapper.replace('{{ content }}', () => this.template)
+      : this.template;
 
     const renderedHighlight = this.nunjucks.renderString(highlightTemplate, templateVariables);
 
@@ -52,6 +56,7 @@ export default class HighlightRenderer {
       this.appearance && !this.appearance.legacyHighlight
         ? renderedHighlight
         : trimMultipleLines(renderedHighlight);
+    if (!this.includeBlockIds) return content;
     // A note-only template can omit {{text}}, leaving the wrapper without
     // an anchor. Keep the rendered note identifiable on subsequent imports.
     const blockRef = HighlightIdBlockRefPrefix + highlight.id;

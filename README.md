@@ -61,7 +61,16 @@ Open **Settings → Kindle Highlights**. Choose a sample book to see how your se
 
 Existing notes stay in place. Filename and book layout changes apply to new notes. Highlight formatting applies to newly imported passages.
 
-**Hide block IDs in Live Preview** keeps Kindle IDs such as `^ref-123` out of the way while reading. Edit a line or switch to Source mode to see the IDs. They stay in the file so links and repeat imports keep working.
+### How Kindle Highlights remembers imports
+
+New installations start with **Include block IDs** turned off. If you upgrade, your current settings and notes stay as they are. Changing this switch under **Settings → Kindle Highlights → Notes** only affects books you import for the first time.
+
+- **Off** keeps passages free of generated block IDs. The first import follows the source order. Later imports append new highlights at the end of the note, including passages from earlier in the book. Editing or deleting a passage in Obsidian keeps it from being imported again.
+- **On** adds an Obsidian block ID to each highlight so you can link to it from another note. These IDs also let sync insert additions in reading order. **Hide block IDs in Live Preview** reveals the ID when you edit the line. Source mode always shows the IDs.
+
+**Back up your import history.** For books without block IDs, one `kindle-tracking` property in each note points to the list of imported highlight IDs. The plugin stores these lists in its `tracking` folder, normally `.obsidian/plugins/obsidian-kindle-plugin/tracking/`. They contain no passages or personal notes. You can rename the note without losing its history.
+
+If you use multiple devices, keep the plugin up to date on each device and include that folder when copying or syncing the vault. Older versions cannot recognise these notes and may duplicate highlights. Keep a copy of the folder before uninstalling the plugin. If the history is missing or damaged, sync leaves that book untouched. Restore the tracking folder from a backup or the device that last imported the book, then retry.
 
 ## Network and file access
 

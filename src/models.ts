@@ -56,6 +56,7 @@ export type AmazonAccount = {
 };
 
 export type KindleFrontmatter = {
+  tracking?: string;
   bookId: string;
   title: string;
   author: string;
