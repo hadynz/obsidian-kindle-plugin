@@ -235,6 +235,40 @@ async function main() {
     },
     sentToBrowser: () =>
       fs.existsSync(opened) ? fs.readFileSync(opened, 'utf8').split('\n').filter(Boolean) : [],
+    // Settings moved out of the vault window in recent Obsidian versions.
+    settingsWindow: async () => {
+      const embedded = await evaluate(
+        "return !!document.querySelector('.ks-companion,.ks-back')"
+      );
+      return o.window((w) => (embedded ? w.id === page.id : w.title.startsWith('Settings')));
+    },
+    settingsPage: async (settings, name) => {
+      const target =
+        name === 'Back'
+          ? '.ks-back,.setting-page-back-button'
+          : '.ks-page > span:first-child,.mod-navigable .setting-item-name';
+      const label = JSON.stringify(name);
+      await until(
+        name,
+        () =>
+          settings.evaluate(`
+        const item = [...document.querySelectorAll(${JSON.stringify(target)})].find(el =>
+          el.offsetWidth && (${label} === 'Back' || el.textContent === ${label}));
+        if (!item) return false;
+        item.dataset.leavingPage = 'true';
+        item.click();
+        return true;
+      `),
+        5
+      );
+      // Both pages exist while Obsidian slides between them. Wait for the old
+      // one to unmount so Back and controls always belong to the new page.
+      await until(
+        'settings page transition',
+        () => settings.evaluate("return !document.querySelector('[data-leaving-page]')"),
+        5
+      );
+    },
     openSettings: () =>
       evaluate(`app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN)})`),
     closeSettings: async () => {

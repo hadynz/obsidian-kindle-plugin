@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 import { resolveTemplates } from '~/rendering';
 import { Settings, settingsStore, TemplateKey, withTemplate } from '~/store/settingsStore';
 
-import { button, heading } from './ui';
+import { button } from './ui';
 
 export const labels: Record<TemplateKey, string> = {
   fileNameTemplate: 'Filename',
@@ -54,10 +54,12 @@ const variables: Record<TemplateKey, string[]> = {
 };
 
 // The saved template, editor draft and active template have separate lifetimes.
-// Navigating between panels keeps a draft without changing what sync will write.
+// Navigating between pages keeps a draft without changing what sync will write.
 export class TemplateEditor {
-  key: TemplateKey = 'fileNameTemplate';
-  private drafts: Partial<Record<TemplateKey, string>> = {};
+  constructor(
+    private key: TemplateKey,
+    private drafts: Partial<Record<TemplateKey, string>>
+  ) {}
   private error?: HTMLElement;
   private save?: ButtonComponent;
 
@@ -71,31 +73,21 @@ export class TemplateEditor {
     this.save.setDisabled(!!message);
   }
 
-  clear(key: TemplateKey): void {
-    delete this.drafts[key];
+  clear(): void {
+    delete this.drafts[this.key];
   }
 
   display(
     parent: HTMLElement,
     update: () => void,
     refresh: () => void,
-    simple: (k: TemplateKey) => void
+    simple: () => void
   ): void {
     const selected = this.key;
     const state = get(settingsStore);
     const active = state[selected];
     const saved = state.inactiveTemplates[selected];
     const starter = resolveTemplates({ ...state, [selected]: undefined })[selected];
-    heading(parent, 'Templates', true);
-    const tabs = parent.createDiv({ cls: 'ks-types' });
-    for (const key of Object.keys(labels) as TemplateKey[]) {
-      const tab = button(tabs, labels[key], () => {
-        this.key = key;
-        update();
-      });
-      tab.dataset.template = key;
-      tab.setAttribute('aria-pressed', String(selected === key));
-    }
     const mode = parent.createDiv({ cls: 'ks-mode' });
     const intro = mode.createDiv();
     intro.createEl('strong', {
@@ -108,8 +100,7 @@ export class TemplateEditor {
         ? 'Your previous template is saved below.'
         : 'Customise the example below to create your own template.',
     });
-    if (active)
-      button(mode, 'Use simple settings', () => simple(selected)).addClass('ks-simple');
+    if (active) button(mode, 'Use simple settings', simple).addClass('ks-simple');
     const head = parent.createDiv({ cls: 'ks-between' });
     head.createEl('strong', { text: labels[selected] + ' template' });
     const picker = parent.createDiv({ cls: 'ks-variables' });
@@ -197,7 +188,7 @@ export class TemplateEditor {
         refresh();
         if (this.error.textContent) return;
         settingsStore.actions.setTemplate(selected, input.value);
-        this.clear(selected);
+        this.clear();
         update();
         new Notice('Custom ' + labels[selected].toLowerCase() + ' template active.');
       });

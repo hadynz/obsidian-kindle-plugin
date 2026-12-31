@@ -81,9 +81,8 @@ export default async function (o) {
   assert.equal(await o.evaluate("return !!document.querySelector('.modal .promo')"), false);
   await o.closeModals();
   await o.openSettings();
-  const settings = await o.window((w) => w.title.startsWith('Settings'));
+  const settings = await o.settingsWindow();
   try {
-    await settings.evaluate("document.querySelector('.ks-footer button').click()");
     await o.until(
       'Settings still links to re:read after Shelf dismissal',
       () =>

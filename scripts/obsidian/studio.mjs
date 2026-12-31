@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 
 export default async function (o) {
   await o.openSettings();
-  const page = await o.window((w) => w.title.startsWith('Settings'));
+  const page = await o.settingsWindow();
   const run = page.evaluate;
   const click = (sel) => run(`document.querySelector(${JSON.stringify(sel)}).click()`);
-  const tab = (name) => click(`.ks-nav [data-tab="${name}"]`);
+  const go = (name) => o.settingsPage(page, name);
+  const back = () => go('Back');
   const text = (sel) =>
     run(`return document.querySelector(${JSON.stringify(sel)})?.innerText`);
   const set = (sel, value, event = 'input') =>
@@ -22,29 +23,58 @@ export default async function (o) {
   const fit = async () =>
     assert.deepEqual(
       await run(
-        `return [...document.querySelectorAll('.ks-body,.ks-studio,.ks-controls,.ks-preview,.ks-types,.ks-types button,.ks-nav,.ks-paper')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.clientWidth,el.scrollWidth])`
+        `return [...document.querySelectorAll('.ks-banner,.ks-about,.ks-page,.ks-studio,.ks-controls,.ks-preview,.ks-paper,.ks-region')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.clientWidth,el.scrollWidth])`
       ),
       []
     );
   try {
-    await o.until('Studio', () => run('return !!document.querySelector(".ks-studio")'), 5);
-    assert(await run("return !!document.querySelector('.ks-studio > .ks-nav:first-child')"));
-    await page.click('.ks-nav [data-tab="Library"]');
-    await shot('library');
-    assert(
-      await run(`const panel = document.querySelector('.ks-studio');
-      return panel.parentElement.parentElement.clientWidth <= 570 ||
-        document.querySelector('.ks-controls').offsetTop === document.querySelector('.ks-preview').offsetTop;`)
+    await o.until(
+      'Settings home',
+      () => run("return !!document.querySelector('a.ks-companion')"),
+      5
     );
-    assert(await run("return document.querySelector('.ks-markdown h1')?.offsetHeight>0"));
-    assert((await text('.ks-path')).includes('Brandon Sanderson – The Way of Kings.md'));
+    await run(
+      "document.querySelector('.vertical-tab-nav-item.is-active')?.scrollIntoView({block:'center'})"
+    );
+    await shot('home');
+    const bounds =
+      await run(`return [...document.querySelectorAll('a.ks-companion,.ks-about button')].map(el=>{
+      const b=el.getBoundingClientRect();
+      return b.top>=0 && b.bottom<=innerHeight && el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
+    })`);
+    assert.deepEqual(bounds, [true, true, true, true, true]);
     await fit();
-    await click('.ks-covers button:nth-child(2)');
-    assert((await text('.ks-path')).includes('刘慈欣 – 三体.md'));
+    const version = await o.evaluate(
+      "return app.plugins.plugins['obsidian-kindle-plugin'].manifest.version"
+    );
+    const repo = 'https://github.com/hadynz/obsidian-kindle-plugin';
+    const links = [
+      'https://hady.geek.nz/reread/?utm_source=obsidian',
+      repo + '/releases/tag/' + version,
+      repo + '#readme',
+      'https://github.com/sponsors/hadynz',
+      'https://www.buymeacoffee.com/hadynz',
+    ];
+    for (const [i, link] of links.entries()) {
+      await run(`document.querySelectorAll('a.ks-companion,.ks-about button')[${i}].click()`);
+      await o.until(link, () => o.sentToBrowser().includes(link), 4);
+    }
+    console.log('Banner and all four About links visible and handed off to the browser');
+    await run("document.body.classList.replace('theme-light','theme-dark')");
+    await shot('dark');
+    await run("document.body.classList.replace('theme-dark','theme-light')");
+    await go('Library');
+    await shot('library');
+    await fit();
     await click('[data-key="cleanup"] .checkbox-container');
+    assert(
+      await run(
+        "return document.body.innerText.includes('The Way of Kings (The Stormlight Archive).md')"
+      )
+    );
+    await go('Filename template');
+    await click('.ks-covers button:nth-child(2)');
     assert((await text('.ks-path')).includes('三体（精装版）.md'));
-    await shot('full-title');
-    await click('.ks-controls .ks-link');
     await set('.ks-code', '{{ title');
     assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
     await set('.ks-code', '{{ title }} - ');
@@ -54,13 +84,19 @@ export default async function (o) {
     await click('.ks-controls .mod-cta');
     await shot('template');
     assert((await text('.ks-path')).includes('B000DEMO01'));
-    await tab('Library');
+    await back();
+    assert(await run("return !document.querySelector('[data-key=format]')?.offsetWidth"));
+    await go('Filename template');
     await click('.ks-simple');
     assert(!(await text('.ks-path')).includes('B000DEMO01'));
-    await click('.ks-controls .ks-link');
+    await back();
+    assert(await run("return !!document.querySelector('[data-key=format]')?.offsetWidth"));
+    await go('Filename template');
     assert(await run("return document.querySelector('.ks-code').value.includes('asin')"));
-    await tab('Library');
-    await click('.ks-controls .setting-item:last-child button');
+    await back();
+    await run(
+      "Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Add titles').click()"
+    );
     await o.until(
       'Ignored books',
       () => run("return !!document.querySelector('.ks-ignored')"),
@@ -75,67 +111,86 @@ export default async function (o) {
     await set('.ks-ignored', 'tHE wAY\nCairo');
     assert((await text('.modal [role="status"]')).includes('Midnight in Cairo'));
     await click('.modal-button-container .mod-cta');
-    await tab('Sync');
+    await back();
+    await go('Sync');
     await set('.ks-region select', 'france', 'change');
     assert((await text('.ks-region')).includes('lire.amazon.fr/notebook'));
     assert((await text('[data-key="metadata"]')).includes('amazon.fr'));
     await shot('sync');
     await fit();
-    await tab('Templates');
-    await click('[data-template="highlightTemplate"]');
+    await back();
+    assert(await run("return document.body.innerText.includes('amazon.fr')"));
+    await go('Templates');
+    await go('Highlight template');
     await set('.ks-code', '{{ note }}');
     assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
     await set('.ks-code', '> {{ text }}');
     assert(!(await run('return document.querySelector(".ks-controls .mod-cta").disabled')));
-    await click('[data-template="fileNameTemplate"]');
-    await tab('Notes');
-    await click('.ks-covers button:first-child');
+    await back();
+    await go('Book template');
+    await set('.ks-code', '{{ title }}');
+    assert(await run('return document.querySelector(".ks-controls .mod-cta").disabled'));
+    await back();
+    await go('Highlight template');
+    assert.equal(await run("return document.querySelector('.ks-code').value"), '> {{ text }}');
+    await back();
+    await back();
+    await go('Notes and highlights');
     await shot('notes');
+    await go('More formatting');
+    await go('Highlight template');
+    assert.equal(await run("return document.querySelector('.ks-code').value"), '> {{ text }}');
+    await back();
+    await back();
     await fit();
-    await click('.ks-styles button:last-child');
+    await set('[data-key=style] select', 'Marked', 'change');
+    assert(
+      await run("return !document.querySelector('[data-key=hideBlockIds]')?.offsetWidth")
+    );
+    await go('Preview note');
+    await click('.ks-covers button:first-child');
+    await shot('preview');
+    assert(await run("return document.querySelector('.ks-markdown h1')?.offsetHeight>0"));
     await click('.ks-views button:last-child');
     assert((await text('.ks-paper pre')).includes('==The smallest'));
     assert(!(await text('.ks-paper pre')).includes('^ref-'));
-    assert.equal(await text('[data-key="hideBlockIds"]'), undefined);
     await shot('clean-markdown');
+    await back();
     await click('[data-key="includeBlockIds"] .checkbox-container');
+    assert(
+      await run("return !!document.querySelector('[data-key=hideBlockIds]')?.offsetWidth")
+    );
+    await go('Preview note');
     assert((await text('.ks-paper pre')).includes('^ref-'));
-    assert((await text('[data-key="hideBlockIds"]')).includes('Live Preview'));
     await shot('linked-markdown');
+    await back();
     await click('[data-key="includeBlockIds"] .checkbox-container');
+    await go('More formatting');
+    assert(await run("return !!document.querySelector('[data-key=breaks]')?.offsetWidth"));
+    await back();
+    await go('Preview note');
     assert(!(await text('.ks-paper pre')).includes('^ref-'));
     await click('.ks-views button:first-child');
-    await click('.ks-footer button');
-    await o.until(
-      'Re:read in About',
-      () => run("return !!document.querySelector('a.ks-companion')"),
-      5
-    );
-    await shot('about');
-    assert.equal(
-      await run("return document.querySelector('a.ks-companion').href"),
-      'https://hady.geek.nz/reread/?utm_source=obsidian'
-    );
-    await click('a.ks-companion');
-    await o.until(
-      'Open re:read',
-      () => o.sentToBrowser().includes('https://hady.geek.nz/reread/?utm_source=obsidian'),
-      5
-    );
-    await run(
-      "document.querySelector('.ks-companion')?.closest('.modal').querySelector('.modal-header-button,.modal-close-button')?.click()"
-    );
-    await run("document.body.classList.replace('theme-light','theme-dark')");
-    await shot('dark');
-    await run("document.querySelector('.ks-studio').parentElement.style.maxWidth='345px'");
-    await tab('Templates');
+    await run("document.querySelector('.ks-studio').style.maxWidth='345px'");
     await fit();
     await shot('narrow');
+  } catch (error) {
+    await shot('failure');
+    throw error;
   } finally {
     page.close();
     await o.closeSettings();
   }
+  const saved = await o.evaluate(
+    "return await app.plugins.plugins['obsidian-kindle-plugin'].loadData()"
+  );
+  assert.equal(saved.amazonRegion, 'france');
+  assert.equal(saved.appearance.style, 'Marked');
+  assert.equal(saved.includeBlockIds, false);
+  assert.deepEqual(saved.ignoredBooks, ['tHE wAY', 'Cairo']);
+  assert(saved.inactiveTemplates.fileNameTemplate.includes('asin'));
+  assert(!saved.fileNameTemplate && !saved.fileTemplate && !saved.highlightTemplate);
   console.log(
-    'Studio preview, template validation and recovery, region, ignored titles, links and layout passed'
+    'Settings navigation, preview, template validation and recovery, region, ignored titles, links and layout passed'
   );
 }

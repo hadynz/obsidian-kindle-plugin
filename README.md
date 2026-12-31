@@ -51,20 +51,20 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 ## Settings
 
-Open **Settings → Kindle Highlights**. Choose a sample book to see how your settings affect the filename and note. Switch between **Live Preview** and **Markdown** without importing a book.
+Open **Settings → Kindle Highlights**. Select **Notes and highlights → Preview note** and choose a sample book to see how your settings affect the filename and note. Each template editor also shows a live preview beneath your draft. Switch between **Live Preview** and **Markdown** without importing a book.
 
-| Section       | What you can change                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Library**   | Browse or create a folder, choose a filename style and optionally remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching is case-insensitive. |
-| **Sync**      | Check the Amazon store and notebook URL, sync on startup, download book details or remember your last My Clippings file on this device.                                                                            |
-| **Notes**     | Choose plain, quoted or marked highlights, customise spacing and personal notes, and show or hide Kindle location links. Open **More formatting** for book details and Chinese line breaks.                        |
-| **Templates** | Customise the filename, book or highlight with [Nunjucks][2]. **Use simple settings** keeps your custom template for later. **Reset code** replaces the draft with the current simple layout.                      |
+| Section                  | What you can change                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Library**              | Browse or create a folder, choose a filename style and optionally remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching is case-insensitive. |
+| **Sync**                 | Check the Amazon store and notebook URL, sync on startup, download book details or remember your last My Clippings file on this device.                                                                            |
+| **Notes and highlights** | Choose plain, quoted or marked highlights, customise spacing and personal notes, and show or hide Kindle location links. Open **More formatting** for book details and Chinese line breaks.                        |
+| **Templates**            | Customise the filename, book or highlight with [Nunjucks][2]. **Use simple settings** keeps your custom template for later. **Reset code** replaces the draft with the current simple layout.                      |
 
 Existing notes stay in place. Filename and book layout changes apply to new notes. Highlight formatting applies to newly imported passages.
 
 ### How Kindle Highlights remembers imports
 
-New installations start with **Include block IDs** turned off. If you upgrade, your current settings and notes stay as they are. Changing this switch under **Settings → Kindle Highlights → Notes** only affects books you import for the first time.
+New installations start with **Include block IDs** turned off. If you upgrade, your current settings and notes stay as they are. Changing this switch under **Settings → Kindle Highlights → Notes and highlights** only affects books you import for the first time.
 
 - **Off** keeps passages free of generated block IDs. The first import follows the source order. Later imports append new highlights at the end of the note, including passages from earlier in the book. Editing or deleting a passage in Obsidian keeps it from being imported again.
 - **On** adds an Obsidian block ID to each highlight so you can link to it from another note. These IDs also let sync insert additions in reading order. **Hide block IDs in Live Preview** reveals the ID when you edit the line. Source mode always shows the IDs.
@@ -77,7 +77,7 @@ If you use multiple devices, keep the plugin up to date on each device and inclu
 
 - Amazon sync signs in to your regional Amazon store to read your Kindle notebook. It can also fetch book details and cover images from Amazon. No Amazon account is needed for My Clippings imports.
 - My Clippings reads the text file you select, which can be outside the vault. If you choose to remember the file, the plugin saves its path on this device.
-- The sync window and **About Kindle Highlights** include a static promotion for [re:read for iPhone](https://hady.geek.nz/reread/). Opening the link sends a fixed `utm_source=obsidian` referral tag to the website. The link contains no book, vault or account details.
+- The sync window and the top of **Settings → Kindle Highlights** include a static promotion for [re:read for iPhone](https://hady.geek.nz/reread/). Opening the link sends a fixed `utm_source=obsidian` referral tag to the website. The link contains no book, vault or account details.
 
 - To find existing notes, the plugin checks Markdown files in your highlights folder and its subfolders. If you select the vault root, it checks only notes at the top level.
 - **Copy log** writes the sync log to your clipboard when you click it. The plugin does not read your clipboard.

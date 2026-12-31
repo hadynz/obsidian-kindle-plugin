@@ -2,10 +2,7 @@ import { App, ButtonComponent, Modal, setIcon, Setting, TextAreaComponent } from
 
 import { settingsStore } from '~/store';
 
-export function heading(parent: HTMLElement, title: string, panel = false): void {
-  const heading = new Setting(parent).setName(title).setHeading();
-  heading.settingEl.addClass(panel ? 'ks-panel-heading' : 'ks-section-heading');
-}
+import { Group, group, row } from './navigation';
 
 export function button(
   parent: HTMLElement,
@@ -22,43 +19,59 @@ export function button(
   return control.buttonEl;
 }
 
-export class AboutModal extends Modal {
-  constructor(app: App, private version: string) {
-    super(app);
-  }
-  onOpen(): void {
-    this.titleEl.setText('Kindle Highlights');
-    this.contentEl.createEl('small', { text: 'Obsidian community plugin · v' + this.version });
-    this.contentEl.createEl('p', {
-      text: 'Import Kindle highlights and personal notes from Amazon or My Clippings into your vault.',
-    });
-    const companion = this.contentEl.createEl('a', {
-      cls: 'ks-companion',
-      href: 'https://hady.geek.nz/reread/?utm_source=obsidian',
-      attr: { target: '_blank', rel: 'noopener noreferrer' },
-    });
-    const logo = companion.createSpan({
-      cls: 'ks-logo',
-      text: 're',
-      attr: { 'aria-hidden': 'true' },
-    });
-    logo.createSpan({ text: ':' });
-    const copy = companion.createDiv();
-    copy.createEl('strong', { text: 're:read for iPhone' });
-    copy.createEl('small', {
-      text: 'Revisit your Kindle highlights on iPhone and export them to Obsidian or Notion.',
-    });
-    setIcon(companion.createSpan(), 'external-link');
-    const links = this.contentEl.createDiv({ cls: 'ks-about-links' });
-    links.createEl('a', {
-      text: 'Plugin documentation',
-      href: 'https://github.com/hadynz/obsidian-kindle-plugin#readme',
-    });
-    links.createEl('a', {
-      text: 'Buy me a coffee',
-      href: 'https://www.buymeacoffee.com/hadynz',
-    });
-  }
+export function companion(): Group {
+  return group(undefined, {
+    name: 're:read for iPhone',
+    searchable: false,
+    render: ({ settingEl }) => {
+      settingEl.empty();
+      settingEl.addClass('ks-banner');
+      const link = settingEl.createEl('a', {
+        cls: 'ks-companion',
+        href: 'https://hady.geek.nz/reread/?utm_source=obsidian',
+        attr: { target: '_blank', rel: 'noopener noreferrer' },
+      });
+      const logo = link.createSpan({
+        cls: 'ks-logo',
+        text: 're',
+        attr: { 'aria-hidden': 'true' },
+      });
+      logo.createSpan({ text: ':' });
+      const copy = link.createDiv();
+      copy.createDiv({ cls: 'setting-item-name', text: 're:read for iPhone' });
+      copy.createDiv({
+        cls: 'setting-item-description',
+        text: 'Revisit your Kindle highlights on the go. Export to Obsidian or Notion.',
+      });
+      setIcon(link.createSpan({ cls: 'ks-external' }), 'external-link');
+    },
+  });
+}
+
+function external(setting: Setting, title: string, url: string): void {
+  setting.addButton((b) =>
+    b.setButtonText(title).onClick(() => {
+      setting.settingEl.win.open(url, '_blank', 'noopener,noreferrer');
+    })
+  );
+}
+
+export function about(version: string): Group {
+  const repo = 'https://github.com/hadynz/obsidian-kindle-plugin';
+  return group(
+    'About',
+    row('Kindle Highlights', (s) => {
+      s.settingEl.addClass('ks-about');
+      s.setDesc('Version ' + version);
+      external(s, 'What’s new', repo + '/releases/tag/' + version);
+      external(s, 'Documentation', repo + '#readme');
+    }),
+    row('Support development', (s) => {
+      s.settingEl.addClass('ks-about');
+      external(s, 'Sponsor', 'https://github.com/sponsors/hadynz');
+      external(s, 'Buy me a coffee', 'https://www.buymeacoffee.com/hadynz');
+    })
+  );
 }
 
 export class IgnoredModal extends Modal {
