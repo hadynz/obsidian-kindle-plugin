@@ -9,12 +9,6 @@ import type { PendingMatch } from '~/sync/syncManager/matches';
 import type { Outcome } from '~/sync/syncManager/review';
 import { shortenTitle } from '~/utils';
 
-type Job = {
-  book: Book;
-};
-
-const MAX_UPDATED_BOOKS = 6;
-
 type JobError = {
   book: Book;
   reason: string;
@@ -48,16 +42,13 @@ export type SyncModalState = {
   run?: SyncRun;
   currentJob?: { book: Book; index: number };
   syncError: string | undefined;
-  jobs?: Job[] | undefined;
   matches: PendingMatch[];
   reviewTitle?: string;
   erroredJobs: JobError[];
-  updatedBooks: { book: Book; added: number }[];
-  updatedBookCount: number;
   importWarning?: string;
   isCancelling?: boolean;
   totalBooks?: number;
-  remoteBookCount?: number;
+  reviewCount?: number;
   syncedCount?: number;
   highlightsSynced?: number;
   highlightsAdded?: number;
@@ -71,8 +62,6 @@ const InitialState: SyncModalState = {
   syncError: undefined,
   erroredJobs: [],
   matches: [],
-  updatedBooks: [],
-  updatedBookCount: 0,
   activityLog: [],
 };
 
@@ -155,7 +144,7 @@ const createSyncModalStore = () => {
     syncing('sync:fetching-books');
   });
 
-  ee.on('fetchingBooksSuccess', (booksToSync: Book[], remoteBooks: Book[]) => {
+  ee.on('fetchingBooksSuccess', (booksToSync: Book[]) => {
     addRootLog(
       booksToSync.length > 0
         ? `Will sync ${booksToSync.length} book${booksToSync.length === 1 ? '' : 's'}`
@@ -164,9 +153,7 @@ const createSyncModalStore = () => {
     store.update((state) => ({
       ...state,
       status: 'sync:fetching-books',
-      jobs: booksToSync.map((book) => ({ book, status: 'idle' })),
       totalBooks: booksToSync.length,
-      remoteBookCount: remoteBooks.length,
     }));
   });
 
@@ -210,7 +197,6 @@ const createSyncModalStore = () => {
     store.update((state) => ({
       ...state,
       status: 'sync:complete',
-      jobs: undefined,
       currentJob: undefined,
       importWarning,
       syncDurationMs: state.syncStartedAt ? Date.now() - state.syncStartedAt : undefined,
@@ -239,7 +225,11 @@ const createSyncModalStore = () => {
           : 'Check which note should receive these highlights.';
     }
     addRootLog(`Possible match for "${match.book.title}" — waiting for review`);
-    store.update((state) => ({ ...state, matches: [...state.matches, match] }));
+    store.update((state) => ({
+      ...state,
+      reviewCount: (state.reviewCount ?? 0) + 1,
+      matches: [...state.matches, match],
+    }));
   });
 
   ee.on('resyncComplete', () => syncing('idle'));
@@ -277,11 +267,6 @@ const createSyncModalStore = () => {
     get(store).run?.success(book, highlights.length, added);
     store.update((state) => ({
       ...state,
-      updatedBooks:
-        added > 0 && state.updatedBooks.length < MAX_UPDATED_BOOKS
-          ? [...state.updatedBooks, { book, added }]
-          : state.updatedBooks,
-      updatedBookCount: state.updatedBookCount + (added > 0 ? 1 : 0),
       syncedCount: (state.syncedCount ?? 0) + 1,
       highlightsAdded: (state.highlightsAdded ?? 0) + added,
       highlightsSynced: (state.highlightsSynced ?? 0) + highlights.length,
@@ -304,7 +289,6 @@ const createSyncModalStore = () => {
     store.update((state) => ({
       ...state,
       status: 'sync:cancelled',
-      jobs: undefined,
       currentJob: undefined,
       isCancelling: false,
       syncedCount: summary.syncedCount,

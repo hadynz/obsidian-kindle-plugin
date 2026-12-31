@@ -149,6 +149,26 @@ export default async (o) => {
     await run();
     assert.equal(requests, 3);
     console.log('repeat: no additional requests for unchanged books');
+    await o.evaluate("document.querySelector('[data-outcome=unchanged]').click()");
+    await o.evaluate(
+      "Array.from(document.querySelectorAll('.results-list .entry')).find(b => b.innerText.includes('Person TWO')).click()"
+    );
+    await o.expect('Notebook page 2');
+    await o.expect('skipped the highlight download');
+    await o.expect('Matched by Amazon ASIN');
+    await o.until(
+      'notices cleared',
+      () => o.evaluate("return !document.querySelector('.notice')"),
+      12
+    );
+    await o.screenshot('amazon-book');
+    assert.equal(
+      await o.evaluate("return !!document.querySelector('.run-results .metrics')"),
+      false
+    );
+    assert.equal(requests, 3);
+    await o.evaluate("document.querySelector('.run-results .back').click()");
+    await o.evaluate("document.querySelector('.run-results .back').click()");
     await o.evaluate(`for (const f of app.vault.getMarkdownFiles()) {
       const content = await app.vault.read(f);
       await app.vault.modify(f, content.replace('---','---\\nowner: sample')+'\\nMy own notes\\n');
@@ -327,6 +347,7 @@ export default async (o) => {
     restrictExport = false;
     await o.evaluate("document.querySelector('.kp-shelf-modal .actions .mod-cta').click()");
     await o.expect('Sync complete');
+    await o.expect('1 book · Amazon retry');
     assert.equal(requests - beforeRetry, 2);
     assert((await one()).includes('Text for ONE 6'));
     assert.equal(await two(), later);

@@ -7,40 +7,45 @@ import { store } from './store';
 
 const book = (id: number) => ({ title: 'Same title', id: String(id), author: String(id) });
 
-it('counts changed books independently of title and caps the list without losing totals', () => {
-  ee.emit('syncSessionStart', 'amazon');
-  ee.emit('syncBookSuccess', book(0), [], 0);
-  for (let id = 1; id <= 100; id++) ee.emit('syncBookSuccess', book(id), [], id);
-  ee.emit('syncBookFailure', book(101), 'Could not save note');
+it('keeps every book even when many share a title', () => {
+  const run = new SyncRun('amazon', 'Books');
+  ee.emit('syncSessionStart', 'amazon', run);
+  for (let id = 0; id <= 100; id++) {
+    const row = run.record(book(id));
+    ee.emit('syncBookSuccess', row.book, [], id);
+  }
+  ee.emit('syncBookFailure', run.record(book(101)).book, 'Could not save note');
   ee.emit('syncSessionPartial');
   const state = get(store);
-  expect(state.updatedBookCount).toBe(100);
+  const rows = [...state.run.results.values()];
+  expect(rows).toHaveLength(102);
+  expect(rows.filter((row) => row.status === 'updated')).toHaveLength(100);
   expect(state.highlightsAdded).toBe(5050);
-  expect(state.updatedBooks).toEqual(
-    [1, 2, 3, 4, 5, 6].map((id) => ({ book: book(id), added: id }))
-  );
+  expect(rows[101].status).toBe('failed');
   expect(state.erroredJobs).toEqual([{ book: book(101), reason: 'Could not save note' }]);
   expect(state.syncMode).toBe('amazon');
   expect(state.syncedCount).toBe(101);
 });
 
 it('retains completed additions on cancellation and clears results for the next run', () => {
-  ee.emit('syncSessionStart', 'my-clippings');
-  ee.emit('syncBookSuccess', book(1), [], 2);
+  const run = new SyncRun('my-clippings', 'Books');
+  const row = run.record(book(1));
+  ee.emit('syncSessionStart', 'my-clippings', run);
+  ee.emit('syncBookSuccess', row.book, [], 2);
   ee.emit('syncCancelled', { totalCount: 3, syncedCount: 1 });
   expect(get(store)).toMatchObject({
     status: 'sync:cancelled',
     syncMode: 'my-clippings',
     highlightsAdded: 2,
-    updatedBooks: [{ book: book(1), added: 2 }],
   });
+  expect(row.added).toBe(2);
+  expect(run.cancelled).toBe(true);
   ee.emit('syncSessionStart', 'amazon');
   ee.emit('syncSessionSuccess');
   expect(get(store)).toMatchObject({
     status: 'sync:complete',
     syncMode: 'amazon',
-    updatedBookCount: 0,
-    updatedBooks: [],
+    run: undefined,
     erroredJobs: [],
   });
 });
@@ -101,7 +106,7 @@ it('keeps only the latest run across dismissal and updates reviews by run identi
   ee.emit('syncSessionPartial');
   expect(row.status).toBe('review');
   store.reviewed([{ match: previous, added: 3 }]);
-  expect(get(store).updatedBookCount).toBe(0);
+  expect(get(store).highlightsAdded).toBeUndefined();
   expect(row.status).toBe('review');
   store.dismiss();
   expect(get(store).run).toBe(run);

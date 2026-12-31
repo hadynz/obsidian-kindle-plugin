@@ -31,6 +31,12 @@ Remembering a My Clippings file is opt-in. Its absolute path stays in vault-loca
 
 After building, run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/studio.mjs` for the Settings window and repeat with `scripts/obsidian/block-ids.mjs` for the editor.
 
+## Sync results
+
+Each import creates a `SyncRun`. The results view groups and searches its per-book records independently of the bounded activity log. It renders 50 rows at a time. Dismissing the modal keeps the last run in memory. Starting a new import replaces it, and signing out or changing Amazon region clears Amazon results. Pending matches may come from earlier runs. Only the same book object can update a row when a review finishes.
+
+Run `node scripts/obsidian/run.mjs out scripts/obsidian/results.mjs` after building to exercise a mixed My Clippings import, search, review, reopening and note navigation. The notebook scenario checks a cached Amazon book and a targeted retry.
+
 ## Sync Behavior
 
 - The sign-in window and the notebook client use the same persistent Electron session. Sign-in ends on a matching regional reader origin and protocol, closure, cancellation, a fatal load failure or five minutes without completion. A retry replaces any outstanding window. `src/scraper/notebook.ts` uses session.fetch, available in recent desktop installers. Each page has a 30-second deadline. Cancellation stops waiting and ignores late responses.

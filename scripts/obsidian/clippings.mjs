@@ -131,7 +131,7 @@ export default async function (o) {
   await o.importClippings(file);
   await o.expect('Sync finished with errors');
   await o.expect('Skipped 1 unreadable My Clippings entry starting at line 6.');
-  await o.expect('2 added');
+  await o.expect('2 highlights added');
   await o.screenshot('partial-import');
   const next = await read();
   assert.equal(next.path, first.path);

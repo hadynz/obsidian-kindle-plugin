@@ -8,6 +8,7 @@
   import SyncStats from './SyncStats.svelte';
 
   export let app: App;
+  export let showResults: (() => void) | undefined;
   export let onSync: (mode: SyncMode) => void;
 
   let selectedMode = $settingsStore.lastSyncMode;
@@ -22,7 +23,7 @@
   }
 </script>
 
-<SyncStats />
+<SyncStats {showResults} />
 <div class="choices">
   <label class="row">
     <span use:setIcon={'cloud'} /> Source

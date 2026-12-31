@@ -1,16 +1,22 @@
 <script lang="ts">
   import type { App } from 'obsidian';
-  import type { SyncMode } from '~/models';
+  import type { Book, SyncMode } from '~/models';
   import IdleView from './views/IdleView.svelte';
   import SyncingView from './views/SyncingView.svelte';
   import { store } from './store';
 
+  import RunResults from './views/RunResults.svelte';
+  import SyncLog from './views/SyncLog.svelte';
   import MatchReview from './views/MatchReview.svelte';
   import type SyncManager from '~/sync/syncManager';
   import type { PendingMatch } from '~/sync/syncManager/matches';
   import { settingsStore } from '~/store';
   export let manager: SyncManager;
   export let app: App;
+  export let openNote: (path: string) => void;
+  $: finished = $store.status === 'sync:complete' || $store.status === 'sync:cancelled';
+  let showLast = false;
+  const lastTitle = 'Last sync results';
   let reviewing: PendingMatch[] = [];
   $: matches = $store.matches.filter(
     (match) =>
@@ -20,13 +26,18 @@
           phrase.trim() && match.book.title.toLowerCase().includes(phrase.trim().toLowerCase())
       )
   );
-  function review() {
-    reviewing = matches;
+  function review(book?: Book) {
+    reviewing = book ? matches.filter((m) => m.book === book) : matches;
     store.title('Review matches');
   }
   function back() {
     reviewing = [];
-    store.title();
+    store.title(showLast ? lastTitle : undefined);
+  }
+  function done() {
+    reviewing = [];
+    showLast = false;
+    onDone();
   }
   export let onDone: () => void;
   export let onRetry: () => void;
@@ -34,23 +45,39 @@
 </script>
 
 {#if reviewing.length && $store.reviewTitle}
-  <MatchReview
-    {app}
-    {manager}
-    matches={reviewing}
-    {back}
-    done={() => {
-      reviewing = [];
-      onDone();
-    }}
-  />
+  <MatchReview {app} {manager} matches={reviewing} {back} {done} />
+{:else if $store.run && (finished || (showLast && $store.status === 'idle'))}
+  {#key $store.run.started}
+    <RunResults
+      run={$store.run}
+      {matches}
+      {review}
+      {openNote}
+      onDone={done}
+      backTitle={showLast ? lastTitle : undefined}
+      onRetry={finished ? onRetry : undefined}
+    >
+      {#if $store.activityLog.length}<SyncLog />{/if}
+    </RunResults>
+  {/key}
 {:else if $store.status === 'idle'}
-  {#if matches.length}<button class="pending-review" on:click={review}
+  {#if matches.length}<button class="pending-review" on:click={() => review()}
       >Review matches ({matches.length})</button
     >{/if}
-  <IdleView {app} onSync={onClick} />
+  <IdleView
+    {app}
+    onSync={onClick}
+    showResults={$store.run && ($store.run.results.size || $store.run.error)
+      ? () => {
+          showLast = true;
+          store.title(lastTitle);
+        }
+      : undefined}
+  />
+{:else if finished}
+  <button on:click={done}>Done</button>
 {:else}
-  <SyncingView {onDone} {onRetry} {review} pending={matches.length} />
+  <SyncingView />
 {/if}
 
 <style>
