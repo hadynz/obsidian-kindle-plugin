@@ -4,6 +4,9 @@
   "devDependencies": {
     "eslint": "9.39.5",
     "eslint-plugin-obsidianmd": "0.6.0",
+    "obsidian-preview-rules": "npm:eslint-plugin-obsidianmd@0.4.2",
+    "stylelint": "17.16.0",
+    "stylelint-config-obsidianmd": "0.1.0",
     "typescript-eslint": "8.79.0",
     "typescript": "5.9.3"
   }

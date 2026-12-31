@@ -19,7 +19,8 @@
   ],
   "scripts": {
     "prettier": "prettier --write '**/*.{ts,js,css,html}'",
-    "lint": "tsc --noemit && svelte-check && eslint . --ext .ts",
+    "lint": "npm run lint:project && npm run check:obsidian",
+    "lint:project": "tsc --noemit && svelte-check && eslint . --ext .ts",
     "clean": "rimraf dist main.js*",
     "check:obsidian": "node scripts/obsidian-review/check.mjs",
     "test": "npm run check:obsidian && jest",
@@ -28,7 +29,7 @@
     "dev": "NODE_ENV=development webpack && cp ./dist/main.js* .",
     "build": "npm run check:obsidian && npm run build:plugin",
     "build:plugin": "NODE_ENV=production webpack && node scripts/obsidian-review/artifacts.mjs",
-    "verify": "node scripts/release.mjs check && npm run lint && node --test scripts/obsidian-review/*.test.mjs && npm run test-verbose && npm run build:plugin",
+    "verify": "node scripts/release.mjs check && npm run lint:project && node --test scripts/obsidian-review/*.test.mjs && npm run test-verbose && npm run build:plugin",
     "prepare": "husky install"
   },
   "dependencies": {

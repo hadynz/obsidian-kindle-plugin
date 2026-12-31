@@ -2,21 +2,25 @@
 
 ## Build & Test
 
-Run `npm install` from the repository root using Node 20.19+ or 24. The private npm workspace at `scripts/obsidian-review` keeps the directory's checker and its TypeScript and ESLint versions separate from the plugin build.
+Run `npm install` from the repository root using Node 24. The private npm workspace at `scripts/obsidian-review` keeps the directory's checker and its TypeScript and ESLint versions separate from the plugin build.
 
 | Command                  | What it checks                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run verify`         | Release metadata, lint, review regression tests, directory checks, Jest, webpack and the release files. Both GitHub workflows use this command. |
-| `npm run check:obsidian` | Obsidian's lint rules for plugin source, package, license and manifest, plus the README title and warning counts.                               |
-| `npm run lint`           | TypeScript, Svelte and project ESLint rules.                                                                                                    |
+| `npm run check:obsidian` | Directory checks for source, styles, package, dependencies, license, manifest and README.                                                       |
+| `npm run lint`           | TypeScript, Svelte, project ESLint and directory checks.                                                                                        |
 | `npm test`               | Directory checks followed by Jest. Use `npm run test-verbose` for detail.                                                                       |
 | `npm run build`          | Directory checks followed by webpack and checks of the files in `dist/`.                                                                        |
 
 ## Community directory review
 
-The checker uses Obsidian's [documented scanner configuration](https://github.com/obsidianmd/eslint-plugin/blob/0.6.0/docs/configuration.md#community-plugin-scanner-configuration) and the severity of the disable-comment rules in the 3.0.1 review. All blocking errors fail the check, including parser failures. The checker also reports advisory findings. The directory can use a different rule version or severity, and its scans of dependencies, runtime behaviour and published assets run separately.
+The checker prints errors, warnings and recommendations with file locations. GitHub Actions also shows counts by rule in the job summary. Errors always fail the check, including parser failures and restricted ESLint disables.
 
-`scripts/obsidian-review/warnings.json` records warning counts by file and rule. An increase fails locally and in CI, even when another count falls. Line moves are allowed. Replacing one warning with another under the same rule in the same file can leave the count unchanged. After fixing warnings, run `node scripts/obsidian-review/check.mjs --write-baseline` and review the diff for reductions. Never use a baseline update to hide a regression.
+The source checks use [Obsidian's scanner configuration](https://github.com/obsidianmd/eslint-plugin/blob/0.4.2/docs/configuration.md#community-plugin-scanner-configuration) with severities calibrated against the 3.0.1 report and the 3.1.1 preview. We pin 0.4.2 for the source rules because 0.6.0 misses many of the preview's minimum API version findings. We keep 0.6.0 for manifest and license validation. CSS checks use [Obsidian's Stylelint rules](https://github.com/obsidianmd/stylelint-config). Compare against a fresh dashboard preview when updating these pins. The published scorecard groups direct filesystem access by bundle. Locally we flag each import in the source. The local rules also flagged `moment` and a named CSS color that the preview omitted.
+
+The [npm advisory check](https://docs.npmjs.com/cli/v11/commands/npm-audit/#bulk-advisory-endpoint) sends installed production package names and versions to the public npm registry. It excludes development and peer dependencies. Advisories appear in the report without blocking releases because the registry changes independently of the code. If npm is offline or the lookup fails, the report marks the check unavailable. Run `npm --offline run check:obsidian` to skip the lookup explicitly.
+
+`scripts/obsidian-review/warnings.json` records local warning and recommendation counts by file and rule. An increase fails locally and in CI, even when another count falls. Line moves are allowed. Replacing one warning with another under the same rule in the same file can leave the count unchanged. After fixing warnings, run `node scripts/obsidian-review/check.mjs --write-baseline` and review the diff for reductions. Never use a baseline update to hide a regression.
 
 Before releasing, open [Kindle Highlights in the developer dashboard](https://community.obsidian.md/account/plugins/obsidian-kindle-plugin), select **Review branch** and run a preview scan on the exact PR commit. Check the **Error** findings first. After publishing, use **Check for new releases** if the listing still shows the previous version. Use **Request review** to recheck a detected release. Confirm search and installation work again. [Obsidian's review instructions](https://docs.obsidian.md/community-directory/manage-entry) cover each step.
 
@@ -70,7 +74,7 @@ cp /tmp/kindle-release/* "$PLUGIN_DIR/"
 
 - **CI** (`.github/workflows/main.yml`): Runs on PRs to master. Runs `npm run verify`.
 - **Release** (`.github/workflows/releases.yml`): Runs on pushes to master. Publishes a release if the version has none.
-- Both use Node 20, `actions/checkout@v4`, `actions/setup-node@v4`
+- Both use Node 24, `actions/checkout@v4`, `actions/setup-node@v4`
 
 ## GitHub Auth
 

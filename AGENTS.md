@@ -18,7 +18,7 @@ Working conventions and decisions for AI-assisted development on this repo.
 | `npm run lint`  | 0 errors (warnings OK) |
 | `npm run test`  | All pass (145+ tests)  |
 | `npm run build` | `dist/main.js` (~1MB)  |
-| Node version    | 20.x (CI) or 24.x      |
+| Node version    | 24.x (CI and local)    |
 
 ## Set Up and Check a Fresh Copy
 
@@ -26,7 +26,7 @@ No tools are needed beyond git and Node. There is no lockfile, on purpose (`.npm
 
 ```bash
 npm install     # about 2 minutes; also installs the pre-commit hook
-npm run lint    # tsc, svelte-check, eslint
+npm run lint    # tsc, svelte-check, eslint, directory review
 npm run test    # jest; specs sit beside the code as src/**/*.spec.ts
 npm run build   # directory checks, webpack and release files
 npm run verify  # complete PR and release checks, including the commands above
