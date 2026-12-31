@@ -2,6 +2,7 @@
   import { settingsStore, fileStore } from '~/store';
   import { isKindleCover } from './cover';
 
+  export let showResults: (() => void) | undefined;
   const positions = [3, 1, 0, 2, 4];
   $: books = positions.map((index) => $fileStore.books[index]);
   $: total = $fileStore.fileCount;
@@ -96,9 +97,26 @@
   {:else if !total}
     Choose a source and a folder to get started.
   {/if}
+  {#if showResults}
+    <button class="last" on:click={showResults}>View last sync results</button>
+  {/if}
 </div>
 
 <style>
+  .last {
+    display: block;
+    margin: 5px auto 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 2px 6px;
+    height: auto;
+    color: var(--text-accent);
+    font-size: var(--font-ui-small);
+    cursor: pointer;
+  }
+  .last:hover {
+    text-decoration: underline;
+  }
   .shelf {
     display: flex;
     justify-content: center;

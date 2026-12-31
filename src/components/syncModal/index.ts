@@ -1,4 +1,4 @@
-import { App, Modal, setIcon } from 'obsidian';
+import { App, Modal, Notice, setIcon } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type { SyncMode } from '~/models';
@@ -44,6 +44,22 @@ export default class SyncModal extends Modal {
           else this.props.onOnlineSync(erroredJobs.map(({ book }) => book.asin));
         },
         onDone: store.dismiss,
+        openNote: (path: string) => {
+          const note = this.app.vault.getFileByPath(path);
+          if (!note) {
+            new Notice('This note has moved or is no longer available.');
+            return;
+          }
+          void this.app.workspace
+            .getLeaf(false)
+            .openFile(note)
+            .then(
+              () => this.close(),
+              () => {
+                new Notice('Could not open this note.');
+              }
+            );
+        },
         onClick: (mode: SyncMode) => {
           if (mode === 'amazon') {
             this.props.onOnlineSync();

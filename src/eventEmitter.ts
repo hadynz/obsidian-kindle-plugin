@@ -14,7 +14,7 @@ interface MessageEvents {
   amazonRegionChanged: () => void;
   logoutFailure: () => void;
   fetchingBooks: () => void;
-  fetchingBooksSuccess: (booksToSync: Book[], remoteBooks: Book[]) => void;
+  fetchingBooksSuccess: (booksToSync: Book[]) => void;
   syncSessionStart: (mode: SyncMode, run?: SyncRun) => void;
   syncSessionSuccess: (scope?: 'retry') => void;
   syncSessionPartial: (warning?: string) => void;

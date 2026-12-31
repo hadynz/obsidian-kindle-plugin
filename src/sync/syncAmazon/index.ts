@@ -59,7 +59,7 @@ export default class SyncAmazon {
       }
       if (syncCancellation.isCancelled) return;
       syncCancellation.setTotalCount(books.length);
-      ee.emit('fetchingBooksSuccess', books, targets ? books : remoteBooks);
+      ee.emit('fetchingBooksSuccess', books);
       // Keep only entries in this complete notebook. Flush once per run, also
       // when interrupted, so already finished books need not be fetched again.
       const checks: BookChecks = Object.create(null) as BookChecks;

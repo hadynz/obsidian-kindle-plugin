@@ -51,6 +51,15 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 - **Safe filename handling** — Book titles with special characters are automatically sanitised to work with Obsidian's file system requirements
 
+## Check a sync result
+
+After an Amazon sync or a My Clippings import, select a group or search by title, author, ASIN or note path. Select a book to see what happened, how the plugin chose the note and how many highlights it found, already tracked and added. Choose **Open note** to go there.
+
+- Amazon results show the Kindle Notebook page where the book first appeared. When the annotation date is unchanged, the plugin can skip the download. In that case it explains why and leaves out the counts. A retry only lists the books you retried.
+- My Clippings results show the first line for each recognised book. If a book is missing, check the summary for skipped entries and compare the title with your file.
+
+Choose **View last sync results** in the sync window to reopen the latest run. The plugin keeps these results in memory until the next sync or plugin restart. Signing out or changing Amazon region also clears Amazon results.
+
 ## Review possible book matches
 
 If an import might duplicate a book, sync sets it aside and continues with the others. Choose **Review matches** to compare the incoming title, author and highlights with an existing note. If several notes look similar, select one by its path to see the counts for that note.
