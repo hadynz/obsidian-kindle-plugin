@@ -30,7 +30,9 @@ Keep the pre-commit hooks enabled. They check staged TypeScript with ESLint and 
 
 **Merging a new version to master releases it to users.** Nothing else does.
 
-1. On a branch, run `node scripts/release.mjs bump <version>`. It sets the version in `package.json`, `package-lock.json`, `manifest.json` and `versions.json`, and starts a section in `CHANGELOG.md`.
+For a minimum Obsidian version change, update `manifest.json` and describe it under `## Unreleased` in `CHANGELOG.md`. Keep the published entries in `versions.json` intact. The release workflow rejects pending notes until the version bump records the new minimum.
+
+1. On a branch, run `node scripts/release.mjs bump <version>`. It sets the version in `package.json`, `package-lock.json`, `manifest.json` and `versions.json`, and promotes the unreleased notes or starts a new section in `CHANGELOG.md`.
 2. Write that section for users: what they will notice, with thanks to contributors. It becomes the release notes.
 3. Open a PR. CI fails if the version files disagree or the notes are missing.
 4. Try the build in Obsidian, then merge.

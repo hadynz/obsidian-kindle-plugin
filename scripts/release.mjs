@@ -24,7 +24,7 @@ function notes(version) {
   return section?.split('\n').slice(1).join('\n').trim();
 }
 
-function check() {
+function check(publishing = false) {
   const { version, minAppVersion } = read('manifest.json');
   if (!VERSION.test(version)) fail(`manifest.json: "${version}" is not a version like 2.3.3`);
   const packaged = read('package.json').version;
@@ -33,13 +33,23 @@ function check() {
   const lock = read('package-lock.json');
   if (lock.version !== version || lock.packages[''].version !== version)
     fail(`package-lock.json must match manifest.json version ${version}`);
-  if (read('versions.json')[version] !== minAppVersion) {
+  // During development the manifest can target a newer app than the last
+  // published build. Never overwrite that build's compatibility record.
+  const unreleased = notes('Unreleased') !== undefined;
+  if (publishing && unreleased)
+    fail('Bump the plugin version before publishing unreleased changes.');
+  const recorded = read('versions.json')[version];
+  if (
+    !VERSION.test(minAppVersion) ||
+    !VERSION.test(recorded) ||
+    (!unreleased && recorded !== minAppVersion)
+  ) {
     fail(`versions.json needs "${version}": "${minAppVersion}"`);
   }
   const text = notes(version);
   if (!text) fail(`${CHANGELOG} has no notes under "## ${version}"`);
   if (text.includes(PLACEHOLDER)) fail(`${CHANGELOG}: write the notes for ${version}`);
-  return { version, text };
+  return { version, text, unreleased };
 }
 
 function bump(version) {
@@ -57,7 +67,10 @@ function bump(version) {
   write('manifest.json', { ...manifest, version });
   write('package.json', { ...read('package.json'), version });
   write('versions.json', { ...read('versions.json'), [version]: manifest.minAppVersion });
-  if (notes(version) === undefined) {
+  if (notes('Unreleased') !== undefined) {
+    const text = fs.readFileSync(CHANGELOG, 'utf8');
+    fs.writeFileSync(CHANGELOG, text.replace(/^## Unreleased[ \t]*$/m, `## ${version}`));
+  } else if (notes(version) === undefined) {
     const text = fs.readFileSync(CHANGELOG, 'utf8');
     const first = text.search(/^## /m);
     const section = `## ${version}\n\n${PLACEHOLDER}\n\n`;
@@ -68,6 +81,10 @@ function bump(version) {
 
 const [command, argument] = process.argv.slice(2);
 if (command === 'bump') bump(argument);
-else if (command === 'check') console.log(`${check().version} is ready to release`);
-else if (command === 'notes') console.log(check().text);
+else if (command === 'check') {
+  const { version, unreleased } = check();
+  console.log(
+    unreleased ? `Development build after ${version}` : `${version} is ready to release`
+  );
+} else if (command === 'notes') console.log(check(true).text);
 else fail('Use: node scripts/release.mjs bump <version> | check | notes');

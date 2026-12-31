@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## Unreleased
+
+- Kindle Highlights now requires Obsidian Desktop 1.8.7 or later. Users on earlier versions can keep Kindle Highlights 3.1.1.
+- Find Kindle Highlights through settings search on Obsidian 1.13.0 and later.
+- Sync now scans only the selected highlights folder. Ignoring and deleting a book follows your vault’s trash preference.
+
 ## 3.1.1
 
 - Fixed the errors flagged by Obsidian’s automated community plugin review. Your existing notes, templates and sync settings stay in place.

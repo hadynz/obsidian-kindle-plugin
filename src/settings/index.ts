@@ -24,7 +24,7 @@ import { syncCancellation } from '~/sync/syncCancellation';
 
 import { labels, TemplateEditor } from './editor';
 import { Preview, samples } from './preview';
-import { AboutModal, button, IgnoredModal } from './ui';
+import { AboutModal, button, heading, IgnoredModal } from './ui';
 
 const tabs = ['Library', 'Sync', 'Notes', 'Templates'] as const;
 type Panel = (typeof tabs)[number];
@@ -236,7 +236,7 @@ export class SettingsTab extends PluginSettingTab {
 
   private library(): void {
     const state = get(settingsStore);
-    this.controls.createEl('h3', { text: 'Library' });
+    heading(this.controls, 'Library', true);
     this.controls.createEl('small', {
       text: 'Changes apply to new files. Existing notes stay in place.',
     });
@@ -295,9 +295,9 @@ export class SettingsTab extends PluginSettingTab {
   private notes(): void {
     const state = get(settingsStore);
     const a = state.appearance;
-    this.controls.createEl('h3', { text: 'Notes & highlights' });
+    heading(this.controls, 'Notes & highlights', true);
     if (!state.highlightTemplate) {
-      this.controls.createEl('h4', { text: 'Highlight style' });
+      heading(this.controls, 'Highlight style');
       const styles = this.controls.createDiv({ cls: 'ks-styles' });
       const choices: Appearance['style'][] = ['Plain', 'Quote', 'Marked'];
       for (const style of choices) {
@@ -350,7 +350,7 @@ export class SettingsTab extends PluginSettingTab {
         a.breaks,
         (breaks) => actions.setAppearance({ breaks })
       );
-      this.controls.createEl('h4', { text: 'Book note' });
+      heading(this.controls, 'Book note');
       if (!state.fileTemplate)
         this.toggle(
           'legacyNote',
@@ -366,8 +366,8 @@ export class SettingsTab extends PluginSettingTab {
   private sync(): void {
     const state = get(settingsStore);
     const region = AmazonRegions[state.amazonRegion];
-    this.controls.createEl('h3', { text: 'Sync' });
-    this.controls.createEl('h4', { text: 'Amazon Kindle' });
+    heading(this.controls, 'Sync', true);
+    heading(this.controls, 'Amazon Kindle');
     if (state.isLoggedIn) {
       const count = this.fileManager.getKindleFiles().length;
       const when = state.lastSyncDate
@@ -428,7 +428,7 @@ export class SettingsTab extends PluginSettingTab {
       state.downloadBookMetadata,
       actions.setDownloadBookMetadata
     );
-    this.controls.createEl('h4', { text: 'My Clippings' });
+    heading(this.controls, 'My Clippings');
     this.toggle(
       'remember',
       'Remember the last file',

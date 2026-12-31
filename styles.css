@@ -253,7 +253,7 @@
   display: flex;
 }
 .ks-studio .ks-controls .setting-item:first-of-type,
-.ks-studio :is(h4, small, .ks-styles) + .setting-item {
+.ks-studio :is(.ks-section-heading, small, .ks-styles) + .setting-item {
   border-top: 0;
 }
 .ks-studio .setting-item-info {
@@ -289,18 +289,22 @@
   background: transparent;
   padding: 0;
 }
-.ks-studio .ks-controls :is(h3, h4),
+.ks-studio .ks-controls .setting-item-heading {
+  padding: 0;
+  border: 0;
+}
 .ks-studio .ks-markdown :is(h1, h2) {
   padding-inline: 0;
 }
-.ks-controls h3 {
+.ks-studio .ks-panel-heading .setting-item-name {
   margin: 0 0 8px;
   font-size: var(--font-ui-large);
   letter-spacing: -0.02em;
+  font-weight: var(--font-semibold);
 }
-.ks-controls h4 {
+.ks-studio .ks-section-heading .setting-item-name {
   margin: 16px 0 7px;
-  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
 }
 .ks-studio .ks-link {
   color: var(--text-accent);

@@ -1,5 +1,5 @@
 import matter from 'gray-matter';
-import { MetadataCache, normalizePath, TAbstractFile, TFile, Vault } from 'obsidian';
+import { MetadataCache, normalizePath, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type { Book, BookMetadata, KindleFile, KindleFrontmatter } from '~/models';
@@ -92,9 +92,23 @@ export default class FileManager {
   private markdownFiles(): TFile[] {
     const folder = normalizePath(get(settingsStore).highlightsFolder);
     const root = folder === '/' || folder === '';
-    return this.vault
-      .getMarkdownFiles()
-      .filter(({ path }) => (root ? !path.includes('/') : path.startsWith(folder + '/')));
+    const start = root ? this.vault.getRoot() : this.vault.getAbstractFileByPath(folder);
+    if (!start) return [];
+    if (!(start instanceof TFolder))
+      throw new Error('The highlights destination is not a folder.');
+
+    // Only inspect the selected subtree. For vault-root imports, the plugin
+    // has always excluded subfolders to avoid matching unrelated notes.
+    const files: TFile[] = [];
+    const pending = [start];
+    while (pending.length) {
+      for (const entry of pending.pop().children) {
+        if (entry instanceof TFile && entry.extension.toLowerCase() === 'md')
+          files.push(entry);
+        else if (!root && entry instanceof TFolder) pending.push(entry);
+      }
+    }
+    return files;
   }
 
   private async inspectNote(file: TFile): Promise<KindleFile | undefined> {

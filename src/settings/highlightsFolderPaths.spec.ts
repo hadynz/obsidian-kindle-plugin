@@ -1,11 +1,10 @@
-import { TFile, TFolder, Vault } from 'obsidian';
+import { TFolder, Vault } from 'obsidian';
 
 import { highlightsFolderPaths } from './highlightsFolderPaths';
 
 jest.mock(
   'obsidian',
   () => ({
-    TFile: class {},
     TFolder: class {},
   }),
   { virtual: true }
@@ -17,12 +16,10 @@ it('lists full paths at any depth, including the vault root and folders with the
   const root = folder('/');
   const vault = {
     getRoot: () => root,
-    getAllLoadedFiles: () => [
-      root,
+    getAllFolders: () => [
       folder('lit/Highlights/Kindle/2026'),
       folder('lit/Highlights/Kindle'),
       folder('other/Kindle'),
-      Object.assign(new TFile(), { path: 'lit/Highlights/Kindle/note.md' }),
       folder('other'),
       folder('lit/Highlights'),
       folder('lit'),
@@ -43,7 +40,7 @@ it('lists full paths at any depth, including the vault root and folders with the
 it('offers the vault root even when there are no loaded folders', () => {
   const vault = {
     getRoot: () => folder('/'),
-    getAllLoadedFiles: () => [],
+    getAllFolders: () => [],
   } as unknown as Vault;
 
   expect(highlightsFolderPaths(vault)).toEqual(['/']);

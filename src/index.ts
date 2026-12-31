@@ -162,7 +162,11 @@ export default class KindlePlugin extends Plugin {
               const current = get(settingsStore).ignoredBooks ?? [];
               settingsStore.actions.setIgnoredBooks([...current, title]);
 
-              await this.app.vault.trash(kindleFile.file, false);
+              const removed = await this.app.fileManager.trashFile(kindleFile.file);
+              if (!removed) {
+                new Notice('Book ignored. The note could not be moved to trash.');
+                return;
+              }
               new Notice('Book deleted and added to ignore list');
             });
         });

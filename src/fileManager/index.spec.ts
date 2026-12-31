@@ -1,4 +1,4 @@
-import type { MetadataCache, Vault } from 'obsidian';
+import { MetadataCache, TFile, TFolder, Vault } from 'obsidian';
 
 import type { Highlight } from '~/models';
 import SyncManager from '~/sync/syncManager';
@@ -10,13 +10,15 @@ jest.mock(
   () => ({
     normalizePath: (path: string) => path,
     TFile: class {},
+    TFolder: class {},
   }),
   { virtual: true }
 );
+let mockFolder = 'Books';
 jest.mock('~/store', () => ({
   settingsStore: {
     subscribe: (fn: (s: Record<string, unknown>) => void) => {
-      fn({ highlightsFolder: 'Books' });
+      fn({ highlightsFolder: mockFolder });
       return jest.fn();
     },
   },
@@ -44,12 +46,16 @@ Old ^ref-old
 Personal notes`;
 
 function setup(...texts: string[]) {
-  const files = texts.map((text, i) => ({ path: `Books/${i}.md`, text }));
+  const files = texts.map((text, i) =>
+    Object.assign(new TFile(), { path: `Books/${i}.md`, text, extension: 'md' })
+  );
+  const folder = (children: (TFile | TFolder)[]): TFolder =>
+    Object.assign(new TFolder(), { children });
+  const books = folder(files);
   const vault = {
     read: jest.fn((file: { text: string }) => Promise.resolve(file.text)),
-    getMarkdownFiles: jest.fn(() => files),
-    getAbstractFileByPath: jest.fn(() =>
-      files.find((file) => file.path === 'Books/Example.md')
+    getAbstractFileByPath: jest.fn((path: string) =>
+      path === 'Books' ? books : files.find((file) => file.path === path)
     ),
     create: jest.fn(),
     process: jest.fn((file: { text: string }, update: (text: string) => string) => {
@@ -62,14 +68,35 @@ function setup(...texts: string[]) {
     vault as unknown as Vault,
     cache as unknown as MetadataCache
   );
-  return { files, vault, manager, cache, sync: new SyncManager(manager) };
+  return { files, books, folder, vault, manager, cache, sync: new SyncManager(manager) };
 }
+
+it('skips non-Markdown entries and keeps the root selection shallow', async () => {
+  const rootNote = Object.assign(new TFile(), { path: 'root.md', extension: 'md' });
+  const ignored = Object.assign(new TFile(), { path: 'book.pdf', extension: 'pdf' });
+  const { folder, books, vault } = setup(note('kindle-asin: NESTED'));
+  const root = folder([rootNote, ignored, books]);
+  mockFolder = '/';
+  try {
+    const manager = new FileManager(
+      { ...vault, getRoot: () => root } as unknown as Vault,
+      {
+        getFileCache: () => ({ frontmatter: { 'kindle-asin': 'ROOT' } }),
+      } as unknown as MetadataCache
+    );
+    const notes = await manager.scanForSync();
+    expect(notes.map((entry) => entry.file.path)).toEqual(['root.md']);
+    expect(vault.getAbstractFileByPath).not.toHaveBeenCalled();
+  } finally {
+    mockFolder = 'Books';
+  }
+});
 
 it('updates a renamed ASIN-only note with a cold cache and preserves owner edits', async () => {
   const { files, vault, sync } = setup(note('kindle-asin: A'), note('kindle-asin: B'));
   const plan = await sync.planAmazonSync([book]);
   await sync.syncBook(book, highlights, plan.files);
-  expect(vault.getMarkdownFiles).toHaveBeenCalledTimes(1);
+  expect(vault.getAbstractFileByPath).toHaveBeenCalledWith('Books');
   expect(vault.create).not.toHaveBeenCalled();
   expect(files[0].text).toContain('rating: 4');
   expect(files[0].text).toContain('Old ^ref-old\nPersonal notes\nNew ^ref-new');
@@ -80,9 +107,13 @@ it('scans all scoped notes once and reads nested IDs and YAML dates', async () =
   const legacy = note(
     'kindle-sync:\n  bookId: 1\n  title: Example\n  lastAnnotatedDate: 2021-01-01'
   );
-  const { vault, files, sync } = setup(...Array<string>(1001).fill('Unrelated'), legacy);
+  const { vault, files, sync, books, folder } = setup(
+    ...Array<string>(1001).fill('Unrelated'),
+    legacy
+  );
   files[0].path = 'Books-Other/test.md';
   files[1001].path = 'Books/subfolder/old.md';
+  books.children = [...files.slice(1, 1001), folder([files[1001]])];
   const dated = { ...book, lastAnnotatedDate: new Date(2021, 0, 1) };
   const index = await sync.indexVault([dated]);
   expect(index.find(book)?.book.lastAnnotatedDate).toEqual(dated.lastAnnotatedDate);

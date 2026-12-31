@@ -1,14 +1,4 @@
 {
-  "src/components/folderPicker/folders.ts  obsidianmd/no-unsupported-api": 3,
-  "src/editor/blockIds.ts  obsidianmd/no-unsupported-api": 2,
-  "src/fileManager/index.ts  obsidianmd/no-unsupported-api": 3,
-  "src/index.ts  obsidianmd/no-unsupported-api": 9,
-  "src/index.ts  obsidianmd/prefer-file-manager-trash-file": 1,
-  "src/settings/editor.ts  obsidianmd/no-unsupported-api": 2,
-  "src/settings/index.ts  obsidianmd/no-unsupported-api": 14,
-  "src/settings/index.ts  obsidianmd/settings-tab/no-manual-html-headings": 7,
-  "src/settings/ui.ts  obsidianmd/no-unsupported-api": 1,
-  "src/store/settingsStore.ts  obsidianmd/no-unsupported-api": 2,
   "src/sync/syncClippings/index.ts  no-restricted-syntax": 1,
   "src/sync/syncClippings/parseBooks.ts  no-restricted-syntax": 1
 }
