@@ -4,7 +4,7 @@ For bug reports, include your Obsidian version, plugin version, operating system
 
 ## Running the checks
 
-Use Node 24. Run `npm install` from the repository root, then `npm run verify`. This checks TypeScript, Svelte, the Obsidian review rules, tests and the production build.
+Use Node 24. Run `npm ci` from the repository root, then `npm run verify`. This checks TypeScript, Svelte, the Obsidian review rules, tests and the production build.
 
 ## Opening a pull request
 

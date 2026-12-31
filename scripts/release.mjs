@@ -30,6 +30,9 @@ function check() {
   const packaged = read('package.json').version;
   if (packaged !== version)
     fail(`package.json says ${packaged}, manifest.json says ${version}`);
+  const lock = read('package-lock.json');
+  if (lock.version !== version || lock.packages[''].version !== version)
+    fail(`package-lock.json must match manifest.json version ${version}`);
   if (read('versions.json')[version] !== minAppVersion) {
     fail(`versions.json needs "${version}": "${minAppVersion}"`);
   }
@@ -47,6 +50,10 @@ function bump(version) {
   if (at === -1 || next[at] < now[at])
     fail(`${version} is not newer than ${manifest.version}`);
 
+  const lock = read('package-lock.json');
+  lock.version = version;
+  lock.packages[''].version = version;
+  write('package-lock.json', lock);
   write('manifest.json', { ...manifest, version });
   write('package.json', { ...read('package.json'), version });
   write('versions.json', { ...read('versions.json'), [version]: manifest.minAppVersion });

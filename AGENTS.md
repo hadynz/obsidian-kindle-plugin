@@ -22,10 +22,10 @@ Working conventions and decisions for AI-assisted development on this repo.
 
 ## Set Up and Check a Fresh Copy
 
-No tools are needed beyond git and Node. There is no lockfile, on purpose (`.npmrc`), so use `npm install`, not `npm ci`.
+No tools are needed beyond git and Node. Use `npm ci` for a reproducible install. Commit `package-lock.json` alongside dependency changes.
 
 ```bash
-npm install     # about 2 minutes; also installs the pre-commit hook
+npm ci          # installs locked dependencies and the pre-commit hook
 npm run lint    # tsc, svelte-check, eslint, directory review
 npm run test    # jest; specs sit beside the code as src/**/*.spec.ts
 npm run build   # directory checks, webpack and release files

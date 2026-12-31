@@ -2,7 +2,7 @@
 
 ## Build & Test
 
-Run `npm install` from the repository root using Node 24. The private npm workspace at `scripts/obsidian-review` keeps the directory's checker and its TypeScript and ESLint versions separate from the plugin build.
+Run `npm ci` from the repository root using Node 24. The private npm workspace at `scripts/obsidian-review` keeps the directory's checker and its TypeScript and ESLint versions separate from the plugin build.
 
 | Command                  | What it checks                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,11 +30,11 @@ Keep the pre-commit hooks enabled. They check staged TypeScript with ESLint and 
 
 **Merging a new version to master releases it to users.** Nothing else does.
 
-1. On a branch, run `node scripts/release.mjs bump <version>`. It sets the version in `package.json`, `manifest.json` and `versions.json`, and starts a section in `CHANGELOG.md`.
+1. On a branch, run `node scripts/release.mjs bump <version>`. It sets the version in `package.json`, `package-lock.json`, `manifest.json` and `versions.json`, and starts a section in `CHANGELOG.md`.
 2. Write that section for users: what they will notice, with thanks to contributors. It becomes the release notes.
 3. Open a PR. CI fails if the version files disagree or the notes are missing.
 4. Try the build in Obsidian, then merge.
-5. The release workflow (`.github/workflows/releases.yml`) lints, tests and builds. It then creates the tag and publishes the release with `main.js`, `manifest.json`, `styles.css` and the zip.
+5. The release workflow (`.github/workflows/releases.yml`) lints, tests and builds. It attests `main.js`, `manifest.json` and `styles.css` using GitHub Actions, then publishes those three files. A failed attestation stops publication.
 6. Obsidian scans the published release. Check the directory review as described above.
 
 If the workflow fails, nothing is published. Obsidian reads the version from master, so fix it soon: for a temporary problem, re-run the failed job; otherwise merge a fix, and the workflow tries again.

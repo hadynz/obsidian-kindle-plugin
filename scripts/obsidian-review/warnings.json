@@ -1,6 +1,5 @@
 {
   "src/components/folderPicker/folders.ts  obsidianmd/no-unsupported-api": 3,
-  "src/editor/blockIds.ts  import/no-extraneous-dependencies": 1,
   "src/editor/blockIds.ts  obsidianmd/no-unsupported-api": 2,
   "src/fileManager/index.ts  obsidianmd/no-unsupported-api": 3,
   "src/index.ts  obsidianmd/no-unsupported-api": 9,

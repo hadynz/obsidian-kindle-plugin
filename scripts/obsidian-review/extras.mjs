@@ -49,7 +49,7 @@ export function checkRanges(source) {
   });
 }
 
-// Use the installed production tree. The project deliberately has no lockfile.
+// Check the production tree actually installed for this build.
 export function installedVersions(tree) {
   const versions = Object.create(null);
   function visit({ dependencies }) {
