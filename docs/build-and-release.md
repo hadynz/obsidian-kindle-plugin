@@ -2,16 +2,25 @@
 
 ## Build & Test
 
-| Command                | Purpose         | Expected                                                 |
-| ---------------------- | --------------- | -------------------------------------------------------- |
-| `npm install`          | Install deps    | Clean (some deprecation warnings OK)                     |
-| `npm run lint`         | ESLint          | 0 errors required. Warnings acceptable (32 as of v2.0.0) |
-| `npm run test`         | Jest tests      | All pass (112 tests, 12 suites as of v2.0.0)             |
-| `npm run test-verbose` | Jest verbose    | Same as above with detail                                |
-| `npm run build`        | webpack → dist/ | Produces `dist/main.js` (~1MB) and `dist/manifest.json`  |
+Run `npm install` from the repository root using Node 20.19+ or 24. The private npm workspace at `scripts/obsidian-review` keeps the directory's checker and its TypeScript and ESLint versions separate from the plugin build.
 
-- **Pre-commit hooks**: lint-staged runs on staged files. Will reject commits with lint errors. Never bypass with `--no-verify`.
-- **Node version**: 20.x in CI; 24.x also works locally. Older Node versions (15, 19) break with modern deps.
+| Command                  | What it checks                                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run verify`         | Release metadata, lint, review regression tests, directory checks, Jest, webpack and the release files. Both GitHub workflows use this command. |
+| `npm run check:obsidian` | Obsidian's lint rules for plugin source, package, license and manifest, plus the README title and warning counts.                               |
+| `npm run lint`           | TypeScript, Svelte and project ESLint rules.                                                                                                    |
+| `npm test`               | Directory checks followed by Jest. Use `npm run test-verbose` for detail.                                                                       |
+| `npm run build`          | Directory checks followed by webpack and checks of the files in `dist/`.                                                                        |
+
+## Community directory review
+
+The checker uses Obsidian's [documented scanner configuration](https://github.com/obsidianmd/eslint-plugin/blob/0.6.0/docs/configuration.md#community-plugin-scanner-configuration) and the severity of the disable-comment rules in the 3.0.1 review. All blocking errors fail the check, including parser failures. The checker also reports advisory findings. The directory can use a different rule version or severity, and its scans of dependencies, runtime behaviour and published assets run separately.
+
+`scripts/obsidian-review/warnings.json` records warning counts by file and rule. An increase fails locally and in CI, even when another count falls. Line moves are allowed. Replacing one warning with another under the same rule in the same file can leave the count unchanged. After fixing warnings, run `node scripts/obsidian-review/check.mjs --write-baseline` and review the diff for reductions. Never use a baseline update to hide a regression.
+
+Before releasing, open [Kindle Highlights in the developer dashboard](https://community.obsidian.md/account/plugins/obsidian-kindle-plugin), select **Review branch** and run a preview scan on the exact PR commit. Check the **Error** findings first. After publishing, use **Check for new releases** if the listing still shows the previous version. Use **Request review** to recheck a detected release. Confirm search and installation work again. [Obsidian's review instructions](https://docs.obsidian.md/community-directory/manage-entry) cover each step.
+
+Keep the pre-commit hooks enabled. They run lint-staged on the files being committed.
 
 ## Release Process
 
@@ -22,7 +31,7 @@
 3. Open a PR. CI fails if the version files disagree or the notes are missing.
 4. Try the build in Obsidian, then merge.
 5. The release workflow (`.github/workflows/releases.yml`) lints, tests and builds. It then creates the tag and publishes the release with `main.js`, `manifest.json`, `styles.css` and the zip.
-6. Obsidian offers the new version to users.
+6. Obsidian scans the published release. Check the directory review as described above.
 
 If the workflow fails, nothing is published. Obsidian reads the version from master, so fix it soon: for a temporary problem, re-run the failed job; otherwise merge a fix, and the workflow tries again.
 
@@ -38,7 +47,7 @@ Copy built artifacts into a vault's plugin directory:
 VAULT="/Users/hosman/Documents/Test Vault/Test Vault"
 PLUGIN_DIR="$VAULT/.obsidian/plugins/obsidian-kindle-plugin"
 mkdir -p "$PLUGIN_DIR"
-cp dist/main.js dist/manifest.json "$PLUGIN_DIR/"
+cp dist/main.js dist/manifest.json dist/styles.css "$PLUGIN_DIR/"
 ```
 
 Then restart Obsidian (or toggle the plugin off/on in Settings → Community Plugins).
@@ -59,7 +68,7 @@ cp /tmp/kindle-release/* "$PLUGIN_DIR/"
 
 ## CI/CD
 
-- **CI** (`.github/workflows/main.yml`): Runs on PRs to master. Lint + test only.
+- **CI** (`.github/workflows/main.yml`): Runs on PRs to master. Runs `npm run verify`.
 - **Release** (`.github/workflows/releases.yml`): Runs on pushes to master. Publishes a release if the version has none.
 - Both use Node 20, `actions/checkout@v4`, `actions/setup-node@v4`
 

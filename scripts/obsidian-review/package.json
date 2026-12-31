@@ -1,0 +1,10 @@
+{
+  "name": "kindle-obsidian-review",
+  "private": true,
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "typescript-eslint": "8.79.0",
+    "typescript": "5.9.3"
+  }
+}

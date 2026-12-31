@@ -117,9 +117,8 @@ export class Preview {
       const cover = button(books, short, () => {
         this.index = i;
         refresh();
-        parent
-          .querySelectorAll<HTMLButtonElement>('.ks-covers button')
-          [i]?.focus({ preventScroll: true });
+        const covers = parent.querySelectorAll<HTMLButtonElement>('.ks-covers button');
+        covers[i]?.focus({ preventScroll: true });
       });
       cover.title = entry.book.title;
       cover.setAttribute('aria-label', entry.book.title);

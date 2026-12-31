@@ -1,27 +1,20 @@
 import matter from 'gray-matter';
 
-/**
- * Remove any falsy or undefined values from nested object
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const sanitize = (obj: any): any => {
-  return JSON.parse(
-    JSON.stringify(obj, (_key, value) => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-      return value === null ? undefined : value;
-    })
+type Frontmatter = Record<string, unknown>;
+
+// Keep the existing JSON conversion for dates and nested properties. Missing
+// Kindle values must not overwrite a reader's existing frontmatter.
+function sanitize(properties: Frontmatter): Frontmatter {
+  const json = JSON.stringify(properties, (_key, value: unknown) =>
+    value === null ? undefined : value
   );
-};
+  return JSON.parse(json) as Frontmatter;
+}
 
 export const mergeFrontmatter = (
   textWithFrontMatter: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  newFrontMatter: Record<string, any>
+  newFrontMatter: Frontmatter
 ): string => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const cleanFrontmatter = sanitize(newFrontMatter);
   const { data, content } = matter(textWithFrontMatter);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const mergedFrontMatter = Object.assign({}, data, cleanFrontmatter);
-  return matter.stringify(content, mergedFrontMatter);
+  return matter.stringify(content, { ...data, ...sanitize(newFrontMatter) });
 };

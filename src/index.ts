@@ -40,9 +40,11 @@ export default class KindlePlugin extends Plugin {
     // Earlier Obsidian versions do not expose Live Preview or CodeMirror 6.
     if (editorLivePreviewField && this.registerEditorExtension) {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const ids = require('./editor/blockIds') as typeof import('./editor/blockIds');
-        ids.registerBlockIds(this, this.fileManager);
+        // Bundle this module into main.js but only load it if the editor supports it.
+        const { registerBlockIds } = await import(
+          /* webpackMode: "eager" */ './editor/blockIds'
+        );
+        registerBlockIds(this, this.fileManager);
       } catch (error) {
         console.warn('Kindle: Live Preview block ID hiding unavailable', error);
       }
