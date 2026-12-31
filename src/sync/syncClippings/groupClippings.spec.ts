@@ -41,3 +41,39 @@ it('keeps repeated text on different pages without a location', () => {
   const [book] = groupClippings(readMyClippingsFile(page('1') + page('2') + page('2')));
   expect(book.annotations.map((h) => h.page.from)).toEqual([1, 2]);
 });
+
+it('separates same-title books before deduplicating, pairing notes and handling page-only rows', () => {
+  const home = (author: string, type: string, location: string, text: string) =>
+    entry(type, location, text).replace('Example (Person)', 'Home (' + author + ')');
+  const clips = ['Ada Smith', 'Sam Jones']
+    .map(
+      (author) =>
+        home(author, 'Highlight', '10-15', 'Identical text') +
+        home(author, 'Note', '11', author + ' note') +
+        home(author, 'Note', '22', 'Shared memo') +
+        home(author, 'Highlight', '30', 'Same page').replace('on Location', 'on page')
+    )
+    .join('');
+  const books = groupClippings(readMyClippingsFile(clips));
+  expect(books).toHaveLength(2);
+  for (const [i, author] of ['Ada Smith', 'Sam Jones'].entries()) {
+    expect(books[i]).toMatchObject({
+      title: 'Home',
+      author,
+      annotations: [
+        { content: 'Identical text', note: author + ' note' },
+        { content: '', note: 'Shared memo' },
+        { content: 'Same page' },
+      ],
+    });
+  }
+});
+
+it('groups simple surname-first credits with the same author', () => {
+  const clips =
+    entry('Highlight', '2-4', 'A').replace('(Person)', '(Ada Smith)') +
+    entry('Note', '3', 'Memo').replace('(Person)', '(Smith, Ada)');
+  expect(groupClippings(readMyClippingsFile(clips))).toMatchObject([
+    { author: 'Ada Smith', annotations: [{ content: 'A', note: 'Memo' }] },
+  ]);
+});

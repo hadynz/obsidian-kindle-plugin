@@ -9,11 +9,23 @@ import { syncCancellation } from '~/sync/syncCancellation';
 
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
-import { withBlockIds } from '../diffManager/helpers';
+import { startLocation, withBlockIds } from '../diffManager/helpers';
 
 import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
 import { templatesRequireBookMetadata } from './metadataTemplates';
+
+export class BookMatchError extends Error {
+  constructor(
+    readonly reason: 'ambiguous' | 'title' | 'overlap',
+    readonly candidates: KindleFile[]
+  ) {
+    const label =
+      reason === 'ambiguous' ? 'Ambiguous Kindle notes or editions' : 'Possible duplicate';
+    const paths = candidates.map((candidate) => candidate.file.path).join(', ');
+    super(`${label} — ${paths}. No note was changed.`);
+  }
+}
 
 export default class SyncManager {
   constructor(private fileManager: FileManager) {
@@ -52,18 +64,19 @@ export default class SyncManager {
     highlights: Highlight[],
     files: BookIndex<KindleFile>
   ): Promise<number> {
-    const file = files.find(book);
-    if (file === null) {
-      throw new Error(
-        `Ambiguous Kindle notes or editions for "${book.title}". No note was changed.`
-      );
+    if (!highlights.length) return 0;
+    const result = files.match(book);
+    if (result.kind === 'review') {
+      throw new BookMatchError(result.reason, result.candidates);
     }
-
-    if (highlights.length === 0) return 0;
-    if (file == null) {
+    if (result.kind === 'new') {
+      const candidates = files.sameAuthorAcrossSources(book);
+      if (candidates.length) await this.checkOverlap(highlights, candidates);
+      if (syncCancellation.isCancelled) return 0;
       await this.createBook(book, highlights);
       return highlights.length;
     }
+    const file = result.item;
     // Keep the Amazon identity and Kindle links when adding device highlights.
     const identity = !book.asin && file.book.asin ? file.book : book;
     const diffs = await this.resyncBook(
@@ -72,7 +85,34 @@ export default class SyncManager {
       highlights,
       !book.asin
     );
+    if (diffs.length && book.asin && !file.book.asin && !syncCancellation.isCancelled) {
+      files.promotedToAmazon(file, book.asin);
+    }
     return diffs.length;
+  }
+
+  // For completely different titles, require two independent locations
+  // before holding a new import. This never authorises a write to a candidate.
+  private async checkOverlap(
+    highlights: Highlight[],
+    candidates: KindleFile[]
+  ): Promise<void> {
+    const located = new Map<string, string>();
+    for (const highlight of withBlockIds(highlights)) {
+      const location = startLocation(highlight.location);
+      if (location && highlight.text) located.set(highlight.id, location);
+    }
+    if (new Set(located.values()).size < 2) return;
+
+    const matches: KindleFile[] = [];
+    for (const candidate of candidates) {
+      if (syncCancellation.isCancelled) return;
+      // Use a temporary copy so the writer does not retain full note bodies
+      // for the lifetime of the vault index.
+      const diff = await DiffManager.create(this.fileManager, { ...candidate });
+      if (diff.matchingLocations(located) >= 2) matches.push(candidate);
+    }
+    if (matches.length) throw new BookMatchError('overlap', matches);
   }
 
   public async resyncBook(

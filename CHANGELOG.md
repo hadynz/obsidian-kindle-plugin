@@ -5,6 +5,7 @@ Older versions are on the [releases page](https://github.com/hadynz/obsidian-kin
 
 ## Unreleased
 
+- My Clippings keeps books by different authors separate even when they share a title. When a possible match between Amazon and My Clippings needs review, sync leaves that book untouched and continues with the others.
 - Remove Kindle block IDs from existing notes under **Settings → Kindle Highlights → Notes and highlights → Review notes**. Preview a change and choose which notes to convert. The plugin skips linked or unverifiable IDs.
 - Converted notes use local tracking and receive new highlights at the end. Keep the plugin’s `tracking` folder with your vault across devices.
 - The plugin saves full copies in `migration-backups`. Choose **Review backups** to restore unchanged notes at their original paths.

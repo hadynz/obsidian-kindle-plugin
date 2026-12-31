@@ -1,6 +1,6 @@
 import type { Book } from '~/models';
 
-import { legacyKey } from './bookIndex';
+import { sourceKey } from './bookIndex';
 
 export type BookCheck = {
   annotated: string;
@@ -49,7 +49,7 @@ function matchesCheck(check: BookCheck, day: string, existing: Book | undefined)
 function uniqueBooks(books: Book[]): Book[] {
   const seen = new Set<string>();
   return books.filter((book) => {
-    const key = book.asin ? 'asin:' + book.asin : legacyKey(book);
+    const key = sourceKey(book);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

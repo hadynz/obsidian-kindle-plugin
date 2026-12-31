@@ -57,6 +57,16 @@ New Obsidian block references retain the old checksum as a prefix. The suffix in
 
 My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
 
+### Preventing duplicate books
+
+My Clippings partitions records by title and normalised author **before** pairing notes or deduplicating passages. This keeps different writers’ books separate even when the title, passage and location are identical. The title checksum and existing tracking format stay unchanged.
+
+`BookIndex.match` returns a match, a list to review, or a new book. A unique ASIN takes priority. Device books retain the original title and ID check with compatible author credits. When crossing sources, typography and a trailing Kindle Edition label can match automatically with the same author. Multiple candidates or competing editions require review.
+
+A punctuation change or missing subtitle with the same author across sources produces a possible duplicate. For other new titles, the importer only checks histories from that author on the other source when there are at least two located passages. Two identical modern passage IDs at distinct starting locations also trigger review. Unlocated highlights, legacy checksums and personal notes cannot establish this overlap. The importer never uses either signal to choose a file automatically.
+
+For now, `BookMatchError` uses the existing per-book failure path. Other books continue and the held import stays pending. Run `node scripts/obsidian/run.mjs out scripts/obsidian/matches.mjs` to check this flow with a disposable library.
+
 ### Converting existing notes
 
 The settings action and command both open `MigrationModal`. Only this tool scans Markdown, Canvas and Bases files for links to Kindle blocks. It checks references by ID across the vault, so even a matching ID in another book or an example can protect a note. It cannot check links outside those files. The initial review writes nothing.

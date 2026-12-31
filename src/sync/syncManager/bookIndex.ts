@@ -4,9 +4,8 @@ import type { Book } from '~/models';
 export const legacyKey = (book: Book): string =>
   JSON.stringify([String(book.id), book.title?.toLowerCase()]);
 
-// Fold typography only. Subtitles, series numbers and edition names matter.
-const typography = (value = ''): string =>
-  value
+const typography = (value?: string): string =>
+  (value ?? '')
     .normalize('NFC')
     .trim()
     .toLowerCase()
@@ -18,69 +17,152 @@ const typography = (value = ''): string =>
 const titleKey = (book: Book): string =>
   typography(book.title).replace(/ \(kindle edition\)$/, '');
 
-// Clippings commonly lists a single author as "Doe, Jo". Preserve all
-// names and punctuation for more complex author lists.
-const authorKey = (book: Book): string =>
-  typography(book.author).replace(/^([^\s,;]+), ([^\s,;]+)$/, '$2 $1');
+// Preserve middle names and multi-author credits.
+export const authorKey = (author?: string): string =>
+  typography(author).replace(/^([^\s,;]+), ([^\s,;]+)$/, '$2 $1');
 
-// null means there are multiple candidates. Never pick one by vault order.
-function record<T>(map: Map<string, T | null>, key: string, item: T): void {
-  map.set(key, map.has(key) ? null : item);
+export const sourceKey = (book: Book): string =>
+  book.asin ? 'asin:' + book.asin : JSON.stringify([legacyKey(book), authorKey(book.author)]);
+
+// These looser comparisons can only nominate a note for review. A prefix
+// alone (Dune / Dune Messiah) is not a subtitle.
+const words = (value: string) => value.replace(/[\p{P}\s]+/gu, ' ').trim();
+function hasSubtitle(value: string, title: string): boolean {
+  // A series marker can precede the actual subtitle.
+  for (const separator of value.matchAll(/[:：]| - /gu)) {
+    if (words(value.slice(0, separator.index)) === title) return true;
+  }
+  return false;
+}
+
+function related(a: string, b: string): boolean {
+  const left = words(a);
+  const right = words(b);
+  return (
+    !!left && !!right && (left === right || hasSubtitle(a, right) || hasSubtitle(b, left))
+  );
+}
+
+export type BookMatch<T> =
+  | { kind: 'matched'; item: T }
+  | { kind: 'review'; reason: 'ambiguous' | 'title'; candidates: T[] }
+  | { kind: 'new' };
+
+function record<T>(map: Map<string, T[]>, key: string, item: T) {
+  const items = map.get(key);
+  if (items) items.push(item);
+  else map.set(key, [item]);
+}
+
+function unique<T>(items: T[]): BookMatch<T> {
+  return items.length === 1
+    ? { kind: 'matched', item: items[0] }
+    : { kind: 'review', reason: 'ambiguous', candidates: items };
 }
 
 export class BookIndex<T> {
-  private byAsin = new Map<string, T | null>();
-  private legacy = new Map<string, T | null>();
-  private amazonTitles = new Map<string, T | null>();
-  private legacyTitles = new Map<string, T | null>();
-  private ambiguous = new Set<string>();
+  private promoted = new Set<T>();
+  private byAsin = new Map<string, T[]>();
+  private byTitle = new Map<string, T[]>();
+  private byAuthor = new Map<string, T[]>();
+  private incoming = new Map<string, Set<string>>();
 
   constructor(items: T[], private bookOf: (item: T) => Book, remote: Book[] = []) {
     for (const item of items) {
       const book = bookOf(item);
       if (book.asin) record(this.byAsin, book.asin, item);
-      if (book.id == null || !book.title) continue;
-      if (!book.asin) record(this.legacy, legacyKey(book), item);
-      record(book.asin ? this.amazonTitles : this.legacyTitles, titleKey(book), item);
+      if (!book.title) continue;
+      record(this.byTitle, titleKey(book), item);
+      const author = authorKey(book.author);
+      if (author) record(this.byAuthor, author, item);
     }
-
-    // No two editions (or two distinct Clippings titles) may claim one note.
-    const editions = new Map<string, string>();
+    // Include ignored books and other editions outside a targeted retry.
     for (const book of remote) {
       const key = titleKey(book);
-      const edition = book.asin || legacyKey(book);
-      if (editions.has(key) && editions.get(key) !== edition) this.ambiguous.add(key);
-      editions.set(key, edition);
+      const sources = this.incoming.get(key) ?? new Set<string>();
+      sources.add(sourceKey(book));
+      this.incoming.set(key, sources);
     }
   }
 
-  find(book: Book): T | null | undefined {
-    if (book.asin && this.byAsin.has(book.asin)) return this.byAsin.get(book.asin);
+  // An Amazon update can give a device note an ASIN during this very run.
+  // Keep it out of later comparisons against other Amazon editions.
+  promotedToAmazon(item: T, asin: string) {
+    this.promoted.add(item);
+    this.byAsin.set(asin, [item]);
+  }
+
+  // Only inspect notes from the other source by the same known author.
+  // In particular, two different ASINs are never suggestions for each other.
+  sameAuthorAcrossSources(book: Book): T[] {
+    const items = this.byAuthor.get(authorKey(book.author)) ?? [];
+    return items.filter(
+      (item) => !this.promoted.has(item) && !!this.bookOf(item).asin !== !!book.asin
+    );
+  }
+
+  match(book: Book): BookMatch<T> {
+    const asin = book.asin && this.byAsin.get(book.asin);
+    if (asin) return unique(asin);
 
     const key = titleKey(book);
-    const candidate = (book.asin ? this.legacyTitles : this.amazonTitles).get(key);
-    if (candidate === undefined) {
-      // Within a single source, retain strict ASIN or legacy identity.
-      return book.asin ? undefined : this.legacy.get(legacyKey(book));
+    const items = this.byTitle.get(key) ?? [];
+    const author = authorKey(book.author);
+    const cross = items.filter(
+      (item) => !this.promoted.has(item) && !!this.bookOf(item).asin !== !!book.asin
+    );
+    const multiple = this.incoming.get(key)?.size > 1;
+    if (cross.length) {
+      if (items.length > 1 || multiple || this.bookOf(cross[0]).id == null) {
+        return { kind: 'review', reason: 'ambiguous', candidates: book.asin ? cross : items };
+      }
+      const existing = this.bookOf(cross[0]);
+      const other = authorKey(existing.author);
+      if (book.title.toLowerCase() === existing.title.toLowerCase()) {
+        if (legacyKey(book) === legacyKey(existing) && (!author || !other || author === other))
+          return unique(cross);
+        return { kind: 'review', reason: 'ambiguous', candidates: cross };
+      }
+      if (author && author === other) return unique(cross);
+      if (!author || !other) return { kind: 'review', reason: 'ambiguous', candidates: cross };
     }
-    if (
-      candidate === null ||
-      this.ambiguous.has(key) ||
-      (this.amazonTitles.has(key) && this.legacyTitles.has(key))
-    )
-      return null;
 
-    const existing = this.bookOf(candidate);
-    const author = authorKey(book);
-    const other = authorKey(existing);
-    if (book.title.toLowerCase() === existing.title.toLowerCase()) {
-      // Keep requiring the original ID for exact titles, even on older
-      // notes without author metadata. Never overwrite a conflicting author.
-      if (legacyKey(book) !== legacyKey(existing)) return undefined;
-      return author && other && author !== other ? null : candidate;
+    if (!book.asin) {
+      const sameTitle = items.filter((item) => {
+        const other = this.bookOf(item);
+        return !other.asin && legacyKey(other) === legacyKey(book);
+      });
+      const compatible = sameTitle.filter((item) => {
+        const other = authorKey(this.bookOf(item).author);
+        return !author || !other || author === other;
+      });
+      if (compatible.length) {
+        if (
+          multiple &&
+          (!author || compatible.some((item) => !authorKey(this.bookOf(item).author)))
+        ) {
+          return { kind: 'review', reason: 'ambiguous', candidates: compatible };
+        }
+        return unique(compatible);
+      }
     }
 
-    // Only bridge different spellings with corroborating authors.
-    return key && author && author === other ? candidate : undefined;
+    const candidates = this.sameAuthorAcrossSources(book).filter((item) =>
+      related(key, titleKey(this.bookOf(item)))
+    );
+    return candidates.length
+      ? { kind: 'review', reason: 'title', candidates }
+      : { kind: 'new' };
+  }
+
+  // The sync planner treats a review as unresolved even if a previous
+  // Amazon check recorded an empty notebook.
+  find(book: Book): T | null | undefined {
+    const result = this.match(book);
+    return result.kind === 'matched'
+      ? result.item
+      : result.kind === 'review'
+      ? null
+      : undefined;
   }
 }

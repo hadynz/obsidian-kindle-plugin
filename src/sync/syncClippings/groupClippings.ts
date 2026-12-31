@@ -1,33 +1,40 @@
 import { Book, groupToBooks, readMyClippingsFile } from '@hadynz/kindle-clippings';
 
+import { authorKey } from '../syncManager/bookIndex';
+
+type Rows = ReturnType<typeof readMyClippingsFile>;
+
+// The upstream parser groups by title alone, even when de-duplicating
+// ranges. Partition before it sees the rows, including standalone notes.
+export function groupClippings(rows: Rows): Book[] {
+  const groups = new Map<string, Rows>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.title, authorKey(row.authors)]);
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+  }
+  return Array.from(groups.values()).flatMap(groupBook);
+}
+
 // The library drops notes with no corresponding highlight and overwrites
 // earlier notes on the same passage. Pair once, keeping the rest individually.
-export function groupClippings(rows: ReturnType<typeof readMyClippingsFile>): Book[] {
+function groupBook(rows: Rows): Book[] {
   // The library deduplicates by starting location even when it is undefined.
   // Handle page-only entries separately so repeats on other pages survive.
-  const books = groupToBooks(
+  let [book] = groupToBooks(
     rows.filter((row) => row.type !== 'NOTE' && row.location?.from != null)
   );
-  const byTitle = new Map(books.map((book) => [book.title, book]));
   const seen = new Set<string>();
   for (const row of rows) {
     if (!row.content || row.type === 'BOOKMARK') continue;
     if (row.type !== 'NOTE' && row.location?.from != null) continue;
-    const key = JSON.stringify([
-      row.title,
-      row.type,
-      row.location?.from,
-      row.page?.from,
-      row.content,
-    ]);
+    const key = JSON.stringify([row.type, row.location?.from, row.page?.from, row.content]);
     if (seen.has(key)) continue;
     seen.add(key);
 
-    let book = byTitle.get(row.title);
     if (!book) {
       book = { title: row.title, author: row.authors, annotations: [] };
-      byTitle.set(row.title, book);
-      books.push(book);
     }
     if (row.type !== 'NOTE') {
       book.annotations.push({
@@ -59,5 +66,5 @@ export function groupClippings(rows: ReturnType<typeof readMyClippingsFile>): Bo
       });
     }
   }
-  return books;
+  return book ? [book] : [];
 }

@@ -25,15 +25,11 @@ it('recognizes a simple surname-first author without discarding middle names', (
   expect(index([amazon], [other]).find(other)).toBeUndefined();
 });
 
-it('requires an author for changed titles and preserves meaningful differences', () => {
+it('preserves meaningful differences between books', () => {
   for (const changed of [
-    { ...device, author: undefined },
     { ...device, author: 'Someone Else' },
-    { ...device, title: 'Éva’s Story' },
     { ...device, title: 'Éva’s Story – Part 2' },
     { ...device, title: 'Éva’s Story – Part 1 (Second Edition)' },
-    { ...device, title: 'Éva’s Story – Part 1: A Memoir' },
-    { ...device, title: amazon.title }, // identical title with the wrong checksum
   ]) {
     expect(index([amazon], [changed]).find(changed)).toBeUndefined();
     expect(index([changed], [amazon]).find(amazon)).toBeUndefined();
@@ -67,4 +63,88 @@ it('keeps ASIN authoritative and does not loosen same-source matching', () => {
   expect(index([amazon, edition, device], [amazon, edition]).find(amazon)).toBe(amazon);
   const clippings = { ...amazon, asin: undefined };
   expect(index([device], [clippings]).find(clippings)).toBeUndefined();
+});
+
+it.each([
+  ['Éva’s Story', 'Éva’s Story – Part 1'],
+  ['Getting Things Done', 'Getting Things Done: The Art of Stress-Free Productivity'],
+  ['Outliers', 'Outliers: The Story of Success'],
+  ['The Three Body Problem', 'The Three-Body Problem'],
+  ['A story', 'A story — A memoir'],
+  ['三体', '三体：地球往事'],
+  ['Éva’s Story – Part 1', 'Éva’s Story – Part 1: A Memoir'],
+])('holds %s for review in both directions without choosing a note', (short, full) => {
+  const cloud = { ...amazon, title: full };
+  const local = { ...device, title: short, author: 'Doe, Jo' };
+  for (const [existing, incoming] of [
+    [cloud, local],
+    [local, cloud],
+  ]) {
+    const books = index([existing], [incoming]);
+    expect(books.match(incoming)).toEqual({
+      kind: 'review',
+      reason: 'title',
+      candidates: [existing],
+    });
+    expect(books.find(incoming)).toBeNull();
+  }
+});
+
+it('does not suggest a plain prefix, conflicting credit or different ASIN', () => {
+  const cloud = { ...amazon, title: 'Dune' };
+  for (const incoming of [
+    { ...device, title: 'Dune Messiah' },
+    { ...device, title: 'Dune: The Novel', author: 'Someone Else' },
+    { ...device, title: 'Dune: The Novel', author: '' },
+    { ...amazon, title: 'Dune: The Novel', asin: 'B' },
+  ])
+    expect(index([cloud], [incoming]).match(incoming)).toEqual({ kind: 'new' });
+});
+
+it('retains every candidate and gives an exact ASIN priority over them', () => {
+  const first = { ...device, title: 'Home: A Memoir' };
+  const second = { ...device, title: 'Home: A Story' };
+  const incoming = { ...amazon, title: 'Home' };
+  expect(index([first, second], [incoming]).match(incoming)).toEqual({
+    kind: 'review',
+    reason: 'title',
+    candidates: [first, second],
+  });
+  expect(index([first, second, amazon], [incoming]).match(incoming)).toEqual({
+    kind: 'matched',
+    item: amazon,
+  });
+});
+
+it('holds incomplete cross-source identities for review instead of creating another note', () => {
+  for (const changed of [
+    { ...device, author: undefined },
+    { ...device, title: amazon.title },
+  ]) {
+    expect(index([amazon], [changed]).match(changed).kind).toBe('review');
+    expect(index([changed], [amazon]).match(amazon).kind).toBe('review');
+  }
+});
+
+it('distinguishes same-title device books by author on partial and repeated imports', () => {
+  const first = { ...device, author: 'Ada Smith' };
+  const second = { ...device, author: 'Sam Jones' };
+  const other = { ...device, author: 'Jones, Sam' };
+  const unknown = { ...device, author: '' };
+  expect(index([first], [other]).match(other).kind).toBe('new');
+  const books = index([first, second], [first, other]);
+  expect(books.find(first)).toBe(first);
+  expect(books.find(other)).toBe(second);
+  expect(books.find(unknown)).toBeNull();
+  expect(index([unknown], [first, other]).find(first)).toBeNull();
+  expect(index([first, first], [first]).find(first)).toBeNull();
+});
+
+it('does not offer a different ASIN when a device note and another edition coexist', () => {
+  const copy = { ...amazon, asin: 'B' };
+  expect(index([copy, device], [amazon]).match(amazon)).toEqual({
+    kind: 'review',
+    reason: 'ambiguous',
+    candidates: [device],
+  });
 });
