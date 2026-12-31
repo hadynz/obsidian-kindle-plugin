@@ -1,4 +1,5 @@
 import { type MetadataCache, TFile, TFolder, type Vault } from 'obsidian';
+import { get } from 'svelte/store';
 
 import type { Book, Highlight } from '~/models';
 import { settingsStore } from '~/store';
@@ -42,7 +43,7 @@ function setup() {
     read: (file: { text: string }) => Promise.resolve(file.text),
     create: jest.fn((path: string, text: string) => {
       records.push(Object.assign(new TFile(), { path, text, extension: 'md' }));
-      return Promise.resolve();
+      return Promise.resolve(records[records.length - 1]);
     }),
     process: jest.fn((file: { text: string }, update: (text: string) => string) => {
       file.text = update(file.text);
@@ -299,5 +300,160 @@ describe('duplicate prevention', () => {
     expect(records).toHaveLength(2);
     expect(records[0].text).not.toContain(earlier.text);
     expect(records[1].text).not.toContain(passage.text);
+  });
+});
+
+describe('reviewing book matches', () => {
+  const cloud = { ...book, title: 'A Book: A Memoir' };
+  const device = { ...book, asin: undefined };
+  const saved = () => get(settingsStore).bookMatches;
+  beforeEach(() => settingsStore.store.update((s) => ({ ...s, bookMatches: [] })));
+
+  async function pending(controller: SyncManager, incoming: Book) {
+    const index = await controller.indexVault([incoming]);
+    const result = index.match(incoming);
+    if (result.kind !== 'review') throw Error('Expected review, got ' + result.kind);
+    return {
+      book: incoming,
+      highlights: [passage, earlier],
+      candidates: result.candidates,
+      folder: 'Books',
+    };
+  }
+
+  it.each([true, false])(
+    'links clippings to a renamed note and keeps its mode (inline %s)',
+    async (inline) => {
+      const { sync, records, manager, vault } = setup();
+      settingsStore.actions.setIncludeBlockIds(inline);
+      await sync([passage], cloud);
+      records[0].text += '\nPersonal entry\n';
+      const controller = manager();
+      const match = await pending(controller, device);
+      const target = await controller.compareMatch(match, match.candidates[0]);
+      expect(target).toMatchObject({ count: 1, added: 1 });
+      expect(vault.process).not.toHaveBeenCalled();
+      expect(await controller.applyMatches([{ match, target, remember: true }])).toEqual([
+        { match, added: 1 },
+      ]);
+      expect(saved()).toHaveLength(1);
+      expect(JSON.stringify(saved())).not.toContain(passage.text);
+      expect(records[0].text.includes('^ref-')).toBe(inline);
+      expect(records[0].text).toContain('Personal entry');
+      expect(records[0].text).toContain('kindle-asin: B123');
+      records[0].path = 'Books/Moved.md';
+      expect(await sync(match.highlights, device)).toBe(0);
+      expect(await sync([...match.highlights, note], device)).toBe(1);
+      expect(records).toHaveLength(1);
+      settingsStore.actions.setBookMatch(saved()[0], true);
+      expect(saved()).toEqual([]);
+      await pending(manager(), device);
+    }
+  );
+
+  it('keeps a one-time Amazon import out of settings and preserves device identity', async () => {
+    const { sync, records, manager, vault } = setup();
+    await sync([passage], device);
+    const controller = manager();
+    const match = await pending(controller, cloud);
+    const target = await controller.compareMatch(match, match.candidates[0]);
+    expect(await controller.applyMatches([{ match, target, remember: false }])).toEqual([
+      { match, added: 1 },
+    ]);
+    expect(saved()).toEqual([]);
+    expect(records[0].text).not.toContain('kindle-asin: B123');
+    const again = await pending(controller, cloud);
+    const noop = await controller.compareMatch(again, again.candidates[0]);
+    expect(
+      await controller.applyMatches([{ match: again, target: noop, remember: true }])
+    ).toEqual([{ match: again, added: 0 }]);
+    expect(vault.process).toHaveBeenCalledTimes(1);
+    expect(await sync([...match.highlights, note], cloud)).toBe(1);
+    expect(await sync(match.highlights, device)).toBe(0);
+    expect(records).toHaveLength(1);
+    expect(get(settingsStore).amazonChecks.B123).toBeNull();
+  });
+
+  it.each(['edit', 'move', 'delete', 'folder', 'write failure'])(
+    'rejects a stale or failed choice after %s',
+    async (change) => {
+      const { sync, records, manager, vault } = setup();
+      await sync([passage], cloud);
+      const controller = manager();
+      const match = await pending(controller, device);
+      const target = await controller.compareMatch(match, match.candidates[0]);
+      if (change === 'edit') records[0].text += 'My edit';
+      if (change === 'move') records[0].path = 'Books/Other.md';
+      if (change === 'delete') records.pop();
+      if (change === 'folder') settingsStore.actions.setHighlightsFolder('Other');
+      if (change === 'write failure') vault.process.mockRejectedValueOnce(Error('Disk full'));
+      const before = records[0]?.text;
+      const [result] = await controller.applyMatches([{ match, target, remember: true }]);
+      expect(result.error).toBeTruthy();
+      expect(saved()).toEqual([]);
+      expect(records[0]?.text).toEqual(before);
+    }
+  );
+
+  it('rejects a separate import when this book was created since review', async () => {
+    const { sync, records, manager } = setup();
+    await sync([passage], cloud);
+    const controller = manager();
+    const match = await pending(controller, device);
+    expect(await controller.applyMatches([{ match, remember: false }])).toEqual([
+      { match, added: 2 },
+    ]);
+    const [retry] = await controller.applyMatches([{ match, remember: true }]);
+    expect(retry.error).toMatch(/appeared/);
+    expect(records).toHaveLength(2);
+    expect(saved()).toEqual([]);
+  });
+
+  it('prevents competing Amazon editions from claiming a device note', async () => {
+    const { sync, records, manager } = setup();
+    await sync([passage], device);
+    const controller = manager();
+    const first = await pending(controller, cloud);
+    const second = await pending(controller, { ...cloud, asin: 'OTHER' });
+    const target = await controller.compareMatch(first, first.candidates[0]);
+    await controller.applyMatches([{ match: first, target, remember: true }]);
+    await expect(controller.compareMatch(second, second.candidates[0])).rejects.toThrow(
+      /another Amazon edition/
+    );
+    expect(saved()).toHaveLength(1);
+    expect(records).toHaveLength(1);
+  });
+
+  it('does not guess another copy if the selected one disappears', async () => {
+    const { sync, records, manager } = setup();
+    await sync([passage], cloud);
+    records.push(Object.assign(new TFile(), records[0], { path: 'Books/Copy.md' }));
+    const controller = manager();
+    const match = await pending(controller, cloud);
+    const target = await controller.compareMatch(match, match.candidates[1]);
+    expect(await controller.applyMatches([{ match, target, remember: true }])).toEqual([
+      { match, added: 1 },
+    ]);
+    expect(records[0].text).not.toContain(earlier.text);
+    expect(records[1].text).toContain(earlier.text);
+    expect(await sync(match.highlights, cloud)).toBe(0);
+    records.pop();
+    await pending(manager(), cloud);
+  });
+
+  it('uses an unused filename for a separate book and reuses it on the next import', async () => {
+    const { sync, records, manager } = setup();
+    await sync([passage], cloud);
+    const original = records[0].text;
+    records[0].path = 'Books/Jo Reader – A Book.md';
+    const controller = manager();
+    const match = await pending(controller, device);
+    expect(await controller.applyMatches([{ match, remember: true }])).toEqual([
+      { match, added: 2 },
+    ]);
+    expect(records[0].text).toEqual(original);
+    expect(records[1].path).toBe('Books/Jo Reader – A Book (2).md');
+    expect(await sync(match.highlights, device)).toBe(0);
+    expect(records).toHaveLength(2);
   });
 });

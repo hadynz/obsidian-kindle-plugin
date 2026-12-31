@@ -7,6 +7,8 @@ import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
 
+import { BookMatchError } from '../syncManager/matches';
+
 import { openDialog } from './openDialog';
 import { parseBooks } from './parseBooks';
 
@@ -103,7 +105,14 @@ export default class SyncKindleClippings {
         } catch (error) {
           if (syncCancellation.isCancelled) break;
           failed = true;
-          ee.emit('syncBookFailure', book, String(error));
+          if (error instanceof BookMatchError) {
+            ee.emit('syncBookReview', {
+              book,
+              highlights,
+              candidates: error.candidates,
+              folder: get(settingsStore).highlightsFolder,
+            });
+          } else ee.emit('syncBookFailure', book, String(error));
         }
       }
 

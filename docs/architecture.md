@@ -65,7 +65,13 @@ My Clippings partitions records by title and normalised author **before** pairin
 
 A punctuation change or missing subtitle with the same author across sources produces a possible duplicate. For other new titles, the importer only checks histories from that author on the other source when there are at least two located passages. Two identical modern passage IDs at distinct starting locations also trigger review. Unlocated highlights, legacy checksums and personal notes cannot establish this overlap. The importer never uses either signal to choose a file automatically.
 
-For now, `BookMatchError` uses the existing per-book failure path. Other books continue and the held import stays pending. Run `node scripts/obsidian/run.mjs out scripts/obsidian/matches.mjs` to check this flow with a disposable library.
+The Amazon and My Clippings importers translate `BookMatchError` into `syncBookReview`. Held books keep the run partial, so the last complete sync and Amazon checks cannot skip them. Other books continue. The sync modal store keeps pending highlights in memory across modal closes. A new import of the same source replaces the pending entry. Signing out or switching Amazon regions clears pending Amazon data.
+
+`MatchReview` previews the same `DiffManager` additions used by sync. Applying choices takes the sync lock and checks the folder, edition, file and original text before updating. Each choice succeeds or fails independently. Explicit separate imports alone can allocate a numbered filename. Neither choice merges two existing notes.
+
+`bookMatches` in plugin settings stores source and target identities, the folder, note path and display metadata. A saved choice follows a unique identity across renames. When choosing between copies of one edition, both identity and path must agree. An unresolved target returns to review. Incoming highlights and note bodies stay out of these settings. Forgetting a choice clears that preference and invalidates the relevant Amazon check.
+
+Run `node scripts/obsidian/run.mjs out scripts/obsidian/matches.mjs` to check this flow with a disposable library. The notebook fixture also checks selection between copies of the same Amazon edition.
 
 ### Converting existing notes
 

@@ -174,18 +174,29 @@ export default class FileManager {
     metadata: BookMetadata,
     content: string,
     highlightsCount: number,
-    ids?: string[]
-  ): Promise<void> {
-    const path = normalizePath(bookFilePath(book, metadata));
+    ids?: string[],
+    separate = false
+  ): Promise<TFile> {
+    const original = normalizePath(bookFilePath(book, metadata));
+    let path = original;
+    // Only an explicit Keep separate may choose an unused alternative.
+    if (separate) {
+      const stem = original.replace(/\.md$/i, '');
+      for (let n = 2; this.vault.getAbstractFileByPath(path); n++) path = `${stem} (${n}).md`;
+    }
     if (this.vault.getAbstractFileByPath(path)) {
       throw new Error(`A file already exists at ${path}. No note was changed.`);
     }
     const tracking = ids && (await this.tracking.stage(book, ids));
     if (syncCancellation.isCancelled) return;
-    await this.vault.create(
+    return this.vault.create(
       path,
       this.generateBookContent(book, content, highlightsCount, tracking)
     );
+  }
+
+  public unchanged(file: KindleFile, text: string): boolean {
+    return this.originals.get(file) === text;
   }
 
   public async updateFile(

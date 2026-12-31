@@ -7,6 +7,8 @@
   import { store } from '../store';
   import { isKindleCover } from './cover';
 
+  export let pending: number;
+  export let review: () => void;
   export let onDone: () => void;
   export let onRetry: () => void;
 
@@ -39,7 +41,7 @@
   let heading: string;
   $: if (cancelled) heading = 'Sync cancelled';
   else if (complete && added > 0) heading = `${count(added, 'highlight')} added`;
-  else if (partial) heading = 'No highlights added';
+  else if (partial || (complete && pending)) heading = 'No highlights added';
   else if (complete) heading = 'All up to date';
   else if (cancelling) heading = 'Cancelling sync';
   else heading = amazon ? 'Syncing highlights' : 'Importing clippings';
@@ -169,6 +171,17 @@
     {#if remaining > 0}<p class="more">And {count(remaining, 'more book')}</p>{/if}
   {/if}
 
+  {#if finished && pending}
+    <div class="matches">
+      <strong>{pending} possible book {pending === 1 ? 'match' : 'matches'}</strong>
+      <p>
+        {pending === 1 ? 'This book may' : 'These books may'} already be in your vault. Review before
+        importing.
+      </p>
+      <button class="mod-cta" on:click={review}>Review matches</button>
+    </div>
+  {/if}
+
   {#if $store.activityLog.length}
     <details bind:open={detailsOpen}>
       <summary>Sync details</summary>
@@ -206,7 +219,9 @@
         >{amazon ? 'Retry failed books' : 'Choose file again'}</button
       >
     {:else if finished}
-      <button class="mod-cta" on:click={onDone}>Done</button>
+      <button class:mod-cta={!pending} on:click={onDone}
+        >{pending ? 'Review later' : 'Done'}</button
+      >
     {:else}
       <button
         class="mod-warning"
@@ -219,6 +234,18 @@
 </div>
 
 <style>
+  .matches {
+    background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+    padding: 14px 16px;
+    border-radius: var(--radius-m);
+  }
+  .matches p {
+    margin: 4px 0 12px;
+    font-size: var(--font-ui-small);
+  }
+  .matches button {
+    width: 100%;
+  }
   .result {
     display: grid;
     gap: 16px;

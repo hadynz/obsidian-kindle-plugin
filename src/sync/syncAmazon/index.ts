@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 
 import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
-import type { Book, KindleFile } from '~/models';
+import type { Book, Highlight, KindleFile } from '~/models';
 import { scrapeBooks, scrapeHighlightsForBook } from '~/scraper';
 import { BookExportLimitError, NotebookError } from '~/scraper/notebook';
 import { settingsStore } from '~/store';
@@ -11,6 +11,7 @@ import { syncCancellation } from '~/sync/syncCancellation';
 
 import type { BookIndex } from '../syncManager/bookIndex';
 import { annotationDay, BookChecks } from '../syncManager/diffBooks';
+import { BookMatchError } from '../syncManager/matches';
 
 const stoppedAt = (book: Book, error: unknown): unknown =>
   error instanceof NotebookError
@@ -118,6 +119,7 @@ export default class SyncAmazon {
         break;
       }
 
+      let highlights: Highlight[];
       try {
         // Never let an earlier successful check hide a failed or interrupted retry.
         checks[book.asin] = null;
@@ -125,7 +127,7 @@ export default class SyncAmazon {
         const checked = new Date().toISOString().slice(0, 10);
         let skipped = false;
 
-        const highlights = await scrapeHighlightsForBook(
+        highlights = await scrapeHighlightsForBook(
           book,
           () => syncCancellation.isCancelled,
           () => {
@@ -160,6 +162,15 @@ export default class SyncAmazon {
         if (error instanceof NotebookError && !(error instanceof BookExportLimitError))
           throw stoppedAt(book, error);
         failed++;
+        if (error instanceof BookMatchError) {
+          ee.emit('syncBookReview', {
+            book,
+            highlights,
+            candidates: error.candidates,
+            folder: get(settingsStore).highlightsFolder,
+          });
+          continue;
+        }
         ee.emit(
           'syncBookFailure',
           book,
