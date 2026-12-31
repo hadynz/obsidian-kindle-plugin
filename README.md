@@ -75,6 +75,16 @@ New installations start with **Include block IDs** turned off. If you upgrade, y
 
 If you use multiple devices, keep the plugin up to date on each device and include that folder when copying or syncing the vault. Older versions cannot recognise these notes and may duplicate highlights. Keep a copy of the folder before uninstalling the plugin. If the history is missing or damaged, sync leaves that book untouched. Restore the tracking folder from a backup or the device that last imported the book, then retry.
 
+### Remove block IDs from existing notes
+
+Open **Settings → Kindle Highlights → Notes and highlights → Review notes**, or run **Remove or restore Kindle block IDs** from the command palette. The plugin checks your highlights folder and looks for block links in Markdown, Canvas and Bases files across the vault. This runs locally and only when you open the tool.
+
+1. Expand **Preview** to see a sample change. The plugin skips a whole note if it finds a link to one of its IDs or cannot verify the IDs. Check links from outside the vault yourself.
+2. Deselect any books you want to keep as they are. Choose **Convert** to back up the selected notes and move their IDs into local tracking. Later syncs append new highlights to those notes. This leaves your **Include block IDs** preference for new books unchanged.
+3. To undo a conversion, open **Review backups** and choose **Restore**. The plugin only restores notes that still match the converted copy at the original path. If you edited, moved or synced a note, you can recover the original text manually from the backup.
+
+Backups contain **the full text of each original note**, including personal writing. They stay in the plugin’s `migration-backups` folder as JSON files until you remove them or uninstall the plugin. Each file records the note’s `path` and `original` text. The separate `tracking` folder is still required for future syncs.
+
 ## Network and file access
 
 - Amazon sync signs in to your regional Amazon store to read your Kindle notebook. It can also fetch book details and cover images from Amazon. No Amazon account is needed for My Clippings imports.

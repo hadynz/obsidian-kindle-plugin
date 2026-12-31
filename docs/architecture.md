@@ -57,6 +57,14 @@ New Obsidian block references retain the old checksum as a prefix. The suffix in
 
 My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
 
+### Converting existing notes
+
+The settings action and command both open `MigrationModal`. Only this tool scans Markdown, Canvas and Bases files for links to Kindle blocks. It checks references by ID across the vault, so even a matching ID in another book or an example can protect a note. It cannot check links outside those files. The initial review writes nothing.
+
+`src/fileManager/conversion.ts` checks Obsidian’s indexed block positions, unique IDs and the saved highlight count. A legacy numeric ID needs the original single-line passage, a matching checksum and a location in the old default format. The converter uses `withBlockIds` to derive the same identity as sync. Conversion inserts one tracking property and removes the verified suffixes without rerendering the rest of the note.
+
+`src/fileManager/migration.ts` checks links again on confirmation, verifies a full JSON backup under `<plugin directory>/migration-backups/` and stages the normal tracking snapshot. Each note commits separately through `Vault.process` with a final content check. Closing the modal stops subsequent work. The backup filename is a digest of its contents. Restore validates the backup and requires the original path and exact converted contents. No automatic cleanup runs. Exercise this flow with `node scripts/obsidian/run.mjs out scripts/obsidian/migration.mjs`.
+
 ### My Clippings imports
 
 The importer parses each delimited entry separately. Unreadable entries show a count and starting line numbers. A partial run leaves the previous success date unchanged. If all records are unreadable, the import fails before scanning the vault.

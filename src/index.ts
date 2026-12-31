@@ -9,6 +9,7 @@ import { ee } from '~/eventEmitter';
 import FileManager from '~/fileManager';
 import { registerNotifications } from '~/notifications';
 import { SettingsTab } from '~/settings';
+import { MigrationModal } from '~/settings/migration';
 import { initializeStores, settingsStore } from '~/store';
 import { SyncAmazon, syncCancellation, SyncClippings, SyncManager } from '~/sync';
 
@@ -97,6 +98,12 @@ export default class KindlePlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: 'kindle-migrate-block-ids',
+      name: 'Remove or restore Kindle block IDs',
+      callback: () => this.reviewBlockIds(),
+    });
+
     this.addSettingTab(new SettingsTab(this.app, this, this.fileManager));
 
     registerNotifications();
@@ -117,6 +124,10 @@ export default class KindlePlugin extends Plugin {
         console.warn('Settings store not ready for sync on boot check:', error);
       }
     }, 100);
+  }
+
+  public reviewBlockIds(): void {
+    new MigrationModal(this.app, this.fileManager, this.manifest.dir).open();
   }
 
   private registerEvents(): void {

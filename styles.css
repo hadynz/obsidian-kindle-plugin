@@ -545,3 +545,55 @@ button.ks-page,
     overflow: hidden;
   }
 }
+
+.modal.ks-migration {
+  width: min(570px, 94vw);
+  overflow-wrap: anywhere;
+}
+
+.ks-migration .modal-content > p:first-child {
+  margin-top: 0;
+}
+
+.ks-migration-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ks-migration-list {
+  max-height: 30vh;
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  overflow-y: auto;
+}
+
+.ks-migration .setting-item {
+  padding: var(--size-4-2) 0;
+}
+
+.ks-migration summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.ks-migration summary:hover {
+  color: var(--text-normal);
+}
+
+.ks-migration del {
+  color: var(--text-error);
+  font-family: var(--font-monospace);
+}
+
+.ks-migration-skipped,
+.ks-migration-help {
+  margin-top: var(--size-4-3);
+}
+
+.ks-migration-help code {
+  user-select: text;
+  white-space: normal;
+}
