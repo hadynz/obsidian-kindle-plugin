@@ -87,6 +87,7 @@ const config: Configuration = {
     mainFields: ['svelte', 'browser', 'module', 'main'],
   },
   externals: {
+    '@codemirror/view': 'commonjs2 @codemirror/view',
     electron: 'commonjs2 electron',
     obsidian: 'commonjs2 obsidian',
   },

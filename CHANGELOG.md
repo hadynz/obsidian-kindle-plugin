@@ -3,6 +3,15 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.1.0
+
+- Preview filenames, highlights and personal notes with sample books in **Settings → Kindle Highlights**. Switch between Live Preview and Markdown without changing your vault.
+- Choose simple formatting options or edit a custom template. **Use simple settings** keeps your template for later. Upgrading preserves your existing layouts and templates.
+- Kindle block IDs are now hidden by default in Live Preview. Edit a line or switch to Source mode to see them. The IDs stay in your files so links and repeat imports keep working.
+- Optionally remove text in parentheses from filenames, including full-width parentheses, and restore Chinese line breaks in highlights. Thanks to @ProudBenzene for the proposals in #332 and #333.
+- Check your Amazon notebook URL and see where extra book details come from. You can also remember your last My Clippings file on this device. Its path stays out of synced settings.
+- Find [re:read for iPhone](https://hady.geek.nz/reread/) in **About Kindle Highlights**, even if you dismissed it on Shelf.
+
 ## 3.0.1
 
 - The Re:read link in Shelf now tells the website that you came from Obsidian. Everyone gets the same link. It contains no personal, vault or book information.

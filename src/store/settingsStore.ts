@@ -3,9 +3,19 @@ import { writable } from 'svelte/store';
 import type KindlePlugin from '~/.';
 import { ee } from '~/eventEmitter';
 import type { AmazonAccountRegion, SyncMode } from '~/models';
+import { Appearance, defaultAppearance, legacyAppearance } from '~/rendering/appearance';
 import type { BookChecks } from '~/sync/syncManager/diffBooks';
 
-type Settings = {
+export type TemplateKey = 'fileNameTemplate' | 'fileTemplate' | 'highlightTemplate';
+
+const pathKey = 'obsidian-kindle-plugin:clippingsPath';
+
+export type Settings = {
+  appearance: Appearance;
+  inactiveTemplates: Partial<Record<TemplateKey, string>>;
+  hideBlockIds: boolean;
+  rememberClippings: boolean;
+  clippingsPath?: string;
   amazonChecks: BookChecks;
   amazonRegion: AmazonAccountRegion;
   highlightsFolder: string;
@@ -26,7 +36,22 @@ type Settings = {
   history?: string;
 };
 
+// Previewing and saving an edited template must use identical whitespace rules.
+// Restoring a pre-Studio template keeps its original trimming behaviour.
+export function withTemplate(state: Settings, key: TemplateKey, value?: string): Settings {
+  const edited = value && value !== (state[key] ?? state.inactiveTemplates[key]);
+  const appearance =
+    key === 'highlightTemplate' && edited
+      ? { ...state.appearance, legacyCustomHighlight: false }
+      : state.appearance;
+  return { ...state, appearance, [key]: value };
+}
+
 const DEFAULT_SETTINGS: Settings = {
+  appearance: defaultAppearance,
+  inactiveTemplates: {},
+  hideBlockIds: true,
+  rememberClippings: false,
   amazonChecks: {},
   amazonRegion: 'global',
   highlightsFolder: '/',
@@ -46,16 +71,26 @@ const createSettingsStore = () => {
 
   // Load settings data from disk into store
   const initialize = async (plugin: KindlePlugin): Promise<void> => {
-    const data = Object.assign({}, DEFAULT_SETTINGS, await plugin.loadData()) as Settings;
+    const previous = (await plugin.loadData()) as Partial<Settings> | null;
+    const data = { ...DEFAULT_SETTINGS, ...previous };
+    // Older vaults implicitly used the original filename and note layouts.
+    const appearance =
+      previous && !previous.appearance
+        ? legacyAppearance
+        : { ...defaultAppearance, ...previous?.appearance };
+    const localPath: unknown =
+      data.rememberClippings && plugin.app?.loadLocalStorage?.(pathKey);
 
     const settings: Settings = {
       ...data,
+      appearance,
+      clippingsPath: typeof localPath === 'string' ? localPath : undefined,
       amazonChecks: data.amazonChecks ?? {},
       lastSyncDate: data.lastSyncDate ? new Date(data.lastSyncDate) : undefined,
     };
 
+    _plugin = undefined;
     store.set(settings);
-
     _plugin = plugin;
   };
 
@@ -86,8 +121,10 @@ const createSettingsStore = () => {
   store.subscribe((settings) => {
     if (_plugin) {
       // Transform settings fields for serialization
+      // Absolute paths are local to this device. Never write them into synced data.json.
       const data = {
         ...settings,
+        clippingsPath: undefined,
         lastSyncDate: settings.lastSyncDate ? settings.lastSyncDate.toJSON() : undefined,
       };
 
@@ -132,20 +169,37 @@ const createSettingsStore = () => {
     });
   };
 
-  const setHighlightTemplate = (value: string) => {
+  function setTemplate(key: TemplateKey, value?: string): void {
     store.update((state) => {
-      state.highlightTemplate = value;
-      return state;
+      const inactiveTemplates = { ...state.inactiveTemplates };
+      if (value) delete inactiveTemplates[key];
+      else if (state[key]) inactiveTemplates[key] = state[key];
+      return { ...withTemplate(state, key, value || undefined), inactiveTemplates };
     });
-  };
+  }
 
-  const setFileTemplate = (value: string) => {
-    store.update((state) => ({ ...state, fileTemplate: value }));
-  };
+  function setAppearance(patch: Partial<Appearance>): void {
+    store.update((state) => {
+      const appearance = { ...state.appearance, ...patch };
+      if ('format' in patch || 'cleanup' in patch) appearance.legacyTitle = false;
+      if ('style' in patch || 'separator' in patch || 'link' in patch || 'personal' in patch)
+        appearance.legacyHighlight = false;
+      return { ...state, appearance };
+    });
+  }
 
-  const setFileNameTemplate = (value: string) => {
-    store.update((state) => ({ ...state, fileNameTemplate: value }));
-  };
+  function setClippingsPath(value?: string): void {
+    store.update((state) => {
+      const clippingsPath = state.rememberClippings ? value : undefined;
+      _plugin?.app?.saveLocalStorage?.(pathKey, clippingsPath ?? null);
+      return { ...state, clippingsPath };
+    });
+  }
+
+  function setRememberClippings(rememberClippings: boolean): void {
+    if (!rememberClippings) setClippingsPath(undefined);
+    store.update((state) => ({ ...state, rememberClippings }));
+  }
 
   const setSyncOnBoot = (value: boolean) => {
     store.update((state) => {
@@ -186,9 +240,15 @@ const createSettingsStore = () => {
       setHighlightsFolder,
       login,
       logout,
-      setFileTemplate,
-      setFileNameTemplate,
-      setHighlightTemplate,
+      setTemplate,
+      setAppearance,
+      setClippingsPath,
+      setRememberClippings,
+      setHideBlockIds: (hideBlockIds: boolean) =>
+        store.update((state) => ({ ...state, hideBlockIds })),
+      setFileTemplate: (value?: string) => setTemplate('fileTemplate', value),
+      setFileNameTemplate: (value?: string) => setTemplate('fileNameTemplate', value),
+      setHighlightTemplate: (value?: string) => setTemplate('highlightTemplate', value),
       setSyncOnBoot,
       setDownloadBookMetadata,
       setAmazonRegion,

@@ -12,7 +12,7 @@ const noteFields: (keyof BookMetadata)[] = [
   'publisher',
   'authorUrl',
 ];
-const fileNameFields: (keyof BookMetadata)[] = ['publicationDate'];
+const fileNameFields: (keyof BookMetadata)[] = ['publicationDate', 'isbn'];
 
 function referencesMetadata(value: unknown, fields: string[]): boolean {
   if (Array.isArray(value)) return value.some((child) => referencesMetadata(child, fields));

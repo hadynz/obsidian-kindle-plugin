@@ -146,3 +146,509 @@
   gap: 6px;
   margin-inline-end: auto;
 }
+
+/* Studio uses the actual pane width, including detached Settings windows. */
+.ks-studio {
+  container-type: inline-size;
+  color: var(--text-normal);
+  --ks-soft: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  --ks-border: var(--background-modifier-border);
+}
+.ks-studio small,
+.ks-companion small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ks-nav,
+.ks-footer,
+.ks-sample,
+.ks-covers,
+.ks-types,
+.ks-styles,
+.ks-views,
+.ks-path,
+.ks-between,
+.ks-companion,
+.ks-about-links {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+}
+.ks-sample,
+.ks-between,
+.ks-footer,
+.ks-about-links {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ks-nav {
+  border-bottom: 1px solid var(--ks-border);
+  padding-bottom: 10px;
+}
+.ks-nav button {
+  flex: 1;
+}
+.ks-studio span:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+}
+.ks-studio button {
+  gap: 6px;
+  white-space: normal;
+  height: auto;
+  min-height: var(--input-height);
+  padding: 6px 10px;
+  line-height: 1.35;
+}
+.ks-studio button .svg-icon,
+.ks-path .svg-icon {
+  height: 15px;
+  width: 15px;
+}
+.ks-nav,
+.ks-types,
+.ks-views {
+  gap: 3px;
+}
+.ks-studio :is(.ks-nav, .ks-views, .ks-types, .ks-footer, .ks-variables) button,
+.ks-studio :is(.ks-link, .ks-more) {
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+}
+.ks-studio :is(.ks-nav, .ks-views, .ks-types, .ks-footer, .ks-variables) button:hover,
+.ks-studio :is(.ks-link, .ks-more):hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.ks-studio :is(.ks-nav, .ks-views) button[aria-pressed='true'] {
+  color: var(--text-accent);
+  background: var(--ks-soft);
+}
+.ks-body {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  border-bottom: 1px solid var(--ks-border);
+}
+.ks-controls,
+.ks-preview {
+  min-width: 0;
+  padding: 20px 16px 16px 0;
+}
+.ks-studio .ks-preview {
+  padding: 16px;
+  background: var(--background-secondary);
+  border-left: 1px solid var(--ks-border);
+}
+.ks-studio .ks-controls .setting-item {
+  gap: 8px;
+  background: transparent;
+  border-radius: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--ks-border);
+  display: flex;
+}
+.ks-studio .ks-controls .setting-item:first-of-type,
+.ks-studio :is(h4, small, .ks-styles) + .setting-item {
+  border-top: 0;
+}
+.ks-studio .setting-item-info {
+  padding: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ks-studio .setting-item-control {
+  min-width: 0;
+  flex: 0 0 auto;
+  max-width: 58%;
+}
+.ks-studio .setting-item-control .dropdown {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.ks-studio .setting-item-name {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+.ks-studio .setting-item-description {
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.ks-studio .ks-controls :is(h3, h4),
+.ks-studio .ks-markdown :is(h1, h2) {
+  padding-inline: 0;
+}
+.ks-controls h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-ui-large);
+  letter-spacing: -0.02em;
+}
+.ks-controls h4 {
+  margin: 16px 0 7px;
+  font-size: var(--font-ui-small);
+}
+.ks-studio .ks-link {
+  color: var(--text-accent);
+  padding: 4px 0;
+  min-height: 24px;
+}
+.ks-studio .ks-link:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.ks-controls > .ks-link {
+  margin: 0 0 9px;
+}
+.ks-studio .ks-more {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  width: 100%;
+  border-top: 1px solid var(--ks-border);
+  border-radius: 0;
+  padding: 10px 0;
+}
+.ks-mode,
+.ks-example,
+.ks-variables {
+  padding: 12px;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  margin: 6px 0 12px;
+  overflow-wrap: anywhere;
+  font-size: var(--font-ui-small);
+}
+.ks-mode {
+  background: var(--ks-soft);
+}
+.ks-mode small,
+.ks-example strong {
+  margin-top: 3px;
+  display: block;
+}
+.ks-mode .ks-simple,
+.ks-mode .ks-between,
+.ks-example strong + small {
+  margin-top: 9px;
+}
+.ks-mode .ks-between .ks-simple {
+  margin: 0;
+}
+.ks-example strong:last-child {
+  color: var(--text-accent);
+}
+.ks-controls .ks-region.setting-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ks-studio .ks-region .setting-item-control,
+.ks-studio .ks-region select {
+  width: 100%;
+  max-width: 100%;
+}
+.ks-styles button,
+.ks-types button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ks-studio .ks-styles button {
+  flex-direction: column;
+  box-shadow: none;
+  border: 1px solid var(--ks-border);
+  padding: 11px 3px;
+  background: var(--background-secondary);
+}
+.ks-studio .ks-styles button .svg-icon {
+  height: 21px;
+  width: 21px;
+}
+.ks-studio .ks-styles button:is([aria-pressed='true'], :hover) {
+  color: var(--text-accent);
+  background: var(--ks-soft);
+  border-color: var(--interactive-accent);
+}
+.ks-types {
+  margin: 14px 0;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: 4px;
+}
+.ks-studio .ks-types button {
+  padding: 5px 2px;
+}
+.ks-studio .ks-types button[aria-pressed='true'] {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--input-shadow);
+}
+.ks-studio .ks-code,
+.ks-ignored {
+  width: 100%;
+  height: auto;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  resize: vertical;
+  line-height: 1.5;
+  padding: 10px;
+  display: block;
+  margin: 6px 0 10px;
+}
+.ks-studio .ks-variables input {
+  width: 100%;
+  margin-bottom: 5px;
+}
+.ks-variables > div {
+  max-height: 132px;
+  overflow-y: auto;
+}
+.ks-studio .ks-variables button {
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  padding: 3px 5px;
+  font-size: var(--font-ui-smaller);
+}
+.ks-studio [hidden] {
+  display: none;
+}
+.ks-studio .ks-error,
+.ks-problem {
+  color: var(--text-error);
+}
+.ks-problem {
+  padding: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ks-controls .ks-between,
+.ks-controls .ks-scope {
+  margin-top: 12px;
+  font-size: var(--font-ui-small);
+}
+.ks-sample {
+  font-size: var(--font-ui-small);
+  padding-bottom: 15px;
+}
+.ks-sample > div:first-child {
+  flex: 1;
+  min-width: 112px;
+}
+.ks-covers {
+  gap: 6px;
+}
+.ks-covers button {
+  width: 31px;
+  height: 44px;
+  min-height: 0;
+  box-shadow: inset 3px 0 2px #0002, 0 2px 3px #0002;
+  border-radius: 2px 4px 4px 2px;
+  background: linear-gradient(155deg, #18476a 36%, #ed9964 37%, #ae4731);
+  color: white;
+  font: bold 10px/1.1 Georgia, serif;
+  text-shadow: 0 1px 2px #0009;
+  padding: 2px 0;
+}
+.ks-covers button:nth-child(2) {
+  background: radial-gradient(circle at 57% 28%, #ef8369 8%, transparent 9%),
+    linear-gradient(145deg, #20254a, #408c9c);
+}
+.ks-covers button:nth-child(3) {
+  background: linear-gradient(15deg, #225885 25%, #f1ebd8 26%);
+  color: #25334c;
+  text-shadow: none;
+}
+.ks-covers button:nth-child(4) {
+  background: linear-gradient(40deg, #875435, #301d38 55%, #a66d36);
+  color: #ffe0a7;
+}
+.ks-covers button[aria-pressed='true'] {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.ks-studio button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.ks-paper {
+  background: var(--background-primary);
+  border: 1px solid var(--ks-border);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  box-shadow: var(--input-shadow);
+}
+.ks-views {
+  padding: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ks-border);
+}
+.ks-views button {
+  font-size: var(--font-ui-smaller);
+  padding: 5px 8px;
+}
+.ks-path {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  padding: 16px 16px 0;
+  overflow-wrap: anywhere;
+}
+.ks-preview .ks-markdown,
+.ks-preview .ks-paper pre {
+  margin: 0;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: var(--font-ui-medium);
+}
+/* Obsidian hides level-one headings inside the Settings window. */
+.ks-studio .ks-preview .ks-markdown h1 {
+  display: block !important;
+  font-size: 1.55em;
+  margin: 0 0 6px;
+}
+.ks-preview .ks-markdown h2 {
+  font-size: 1.14em;
+  margin: 20px 0 10px;
+}
+.ks-preview .ks-markdown p {
+  margin: 8px 0;
+}
+.ks-preview .ks-markdown hr {
+  margin: 16px 0;
+}
+.ks-preview .ks-markdown .callout {
+  font-size: var(--font-ui-small);
+  padding: 12px;
+}
+.ks-preview .ks-paper pre {
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+  background: transparent;
+  user-select: text;
+}
+.ks-caption {
+  text-align: center;
+  margin-top: 12px;
+}
+.ks-footer {
+  margin-top: 8px;
+}
+.ks-studio .ks-footer button {
+  padding-inline: 0;
+  font-size: var(--font-ui-smaller);
+}
+.ks-companion {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 18px 0;
+  gap: 14px;
+}
+a.ks-companion {
+  text-decoration: none;
+  color: var(--text-normal);
+}
+.ks-companion:hover strong {
+  color: var(--text-accent);
+}
+.ks-logo {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  place-content: center;
+  width: 42px;
+  height: 42px;
+  color: #29251f;
+  background: #f7eddb;
+  border-radius: 11px;
+  font: bold 22px Georgia, serif;
+  letter-spacing: -1px;
+}
+.ks-logo span {
+  color: #ba4b22;
+}
+.ks-about-links {
+  font-size: var(--font-ui-small);
+}
+.ks-preview .ks-markdown a[href^='kindle:'] {
+  white-space: nowrap;
+  font-size: var(--font-ui-small);
+  background-image: none;
+  padding-right: 0;
+}
+@container (max-width:720px) {
+  .ks-preview .ks-markdown {
+    font-size: var(--font-ui-small);
+    line-height: 1.45;
+    padding: 13px;
+  }
+  .ks-preview .ks-markdown .callout {
+    margin: 10px 0;
+    padding: 9px;
+  }
+  .ks-preview .ks-markdown h2 {
+    margin: 13px 0 6px;
+  }
+  .ks-preview .ks-markdown hr {
+    margin: 10px 0;
+  }
+  .ks-studio .ks-views button {
+    font-size: var(--font-ui-smaller);
+  }
+  .ks-preview .ks-path {
+    padding: 12px 13px 0;
+  }
+  .ks-preview .ks-sample small {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .ks-nav button {
+    padding: 6px;
+  }
+  .ks-body {
+    grid-template-columns: 48% 52%;
+  }
+  .ks-controls {
+    padding: 15px 12px 10px 0;
+  }
+  .ks-studio .ks-preview {
+    padding: 14px 12px;
+  }
+  .ks-studio .ks-controls .setting-item {
+    flex-direction: row;
+    align-items: center;
+  }
+  .ks-studio .ks-controls .ks-region {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ks-studio .ks-controls .setting-item-control {
+    width: auto;
+  }
+  .ks-studio .ks-controls .ks-region .setting-item-control {
+    width: 100%;
+  }
+}
+@container (max-width:570px) {
+  .ks-body {
+    display: block;
+  }
+  .ks-controls {
+    padding-right: 0;
+  }
+  .ks-studio .ks-preview {
+    border: 0;
+    border-radius: var(--radius-m);
+  }
+  .ks-studio .ks-nav button {
+    font-size: var(--font-ui-smaller);
+    padding: 6px 2px;
+  }
+  .ks-studio .ks-nav span:has(> svg) {
+    display: none;
+  }
+}

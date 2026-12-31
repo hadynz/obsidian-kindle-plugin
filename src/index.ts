@@ -1,4 +1,4 @@
-import { addIcon, Notice, Plugin } from 'obsidian';
+import { addIcon, editorLivePreviewField, Notice, Plugin } from 'obsidian';
 import { get } from 'svelte/store';
 
 import kindleIcon from '~/assets/kindleIcon.svg';
@@ -36,6 +36,17 @@ export default class KindlePlugin extends Plugin {
     const syncManager = new SyncManager(this.fileManager);
 
     await initializeStores(this, this.fileManager);
+
+    // Earlier Obsidian versions do not expose Live Preview or CodeMirror 6.
+    if (editorLivePreviewField && this.registerEditorExtension) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const ids = require('./editor/blockIds') as typeof import('./editor/blockIds');
+        ids.registerBlockIds(this, this.fileManager);
+      } catch (error) {
+        console.warn('Kindle: Live Preview block ID hiding unavailable', error);
+      }
+    }
 
     this.syncAmazon = new SyncAmazon(syncManager);
     this.syncClippings = new SyncClippings(syncManager);

@@ -2,8 +2,9 @@ import { Environment } from 'nunjucks';
 import dateFilter from 'nunjucks-date-filter';
 
 import type { Book, Highlight } from '~/models';
-import highlightTemplateWrapper from '~/rendering//templates/highlightTemplateWrapper.njk';
+import highlightTemplateWrapper from '~/rendering/templates/highlightTemplateWrapper.njk';
 
+import type { Appearance } from '../appearance';
 import { BlockReferenceExtension } from '../nunjucks.extensions';
 
 import { highlightTemplateVariables } from './templateVariables';
@@ -16,7 +17,7 @@ dateFilter.setDefaultFormat('DD-MM-YYYY');
 export default class HighlightRenderer {
   private nunjucks: Environment;
 
-  constructor(private template: string) {
+  constructor(private template: string, private appearance?: Appearance) {
     this.nunjucks = new Environment(null, { autoescape: false });
     this.nunjucks.addExtension('BlockRef', new BlockReferenceExtension());
     this.nunjucks.addFilter('date', dateFilter);
@@ -34,11 +35,23 @@ export default class HighlightRenderer {
   public render(highlight: Highlight, book: Book): string {
     const templateVariables = highlightTemplateVariables(highlight, book);
 
-    const highlightTemplate = highlightTemplateWrapper.replace('{{ content }}', this.template);
+    // Only change presentation. Sync hashes the original passage, and notes
+    // or titles containing the same punctuation must remain unchanged.
+    if (this.appearance?.breaks && templateVariables.text) {
+      templateVariables.text = templateVariables.text.replace(/。 +/g, '。\n');
+    }
+
+    const highlightTemplate = highlightTemplateWrapper.replace(
+      '{{ content }}',
+      () => this.template
+    );
 
     const renderedHighlight = this.nunjucks.renderString(highlightTemplate, templateVariables);
 
-    const content = trimMultipleLines(renderedHighlight);
+    const content =
+      this.appearance && !this.appearance.legacyHighlight
+        ? renderedHighlight
+        : trimMultipleLines(renderedHighlight);
     // A note-only template can omit {{text}}, leaving the wrapper without
     // an anchor. Keep the rendered note identifiable on subsequent imports.
     const blockRef = HighlightIdBlockRefPrefix + highlight.id;

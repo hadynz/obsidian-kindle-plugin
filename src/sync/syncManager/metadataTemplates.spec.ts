@@ -29,12 +29,13 @@ describe('templatesRequireBookMetadata', () => {
     expect(templatesRequireBookMetadata(minimalNote)).toBe(false);
   });
 
-  it('recognizes the publication date in the filename', () => {
+  it('requests filename metadata only for publication dates and ISBNs', () => {
     expect(
       templatesRequireBookMetadata(minimalNote, '{{ publicationDate | default("") }}')
     ).toBe(true);
+    expect(templatesRequireBookMetadata(minimalNote, '{{ isbn }}-{{ title }}')).toBe(true);
     expect(
-      templatesRequireBookMetadata(minimalNote, '{{ isbn }}-{{ pages }}-{{ title }}')
+      templatesRequireBookMetadata(minimalNote, '{{ asin }}-{{ pages }}-{{ title }}')
     ).toBe(false);
   });
 
@@ -109,8 +110,22 @@ describe('SyncManager metadata downloads', () => {
     expect(download).toHaveBeenCalledWith(book);
   });
 
-  it('respects the existing download setting and ASIN requirement', async () => {
+  it('uses the active layout and ignores disabled custom templates', async () => {
     settingsStore.actions.setFileTemplate(undefined);
+    settingsStore.actions.setFileNameTemplate('{{ isbn }}');
+    await manager.syncBook(book, highlights, files);
+    expect(download).toHaveBeenCalledTimes(1);
+    settingsStore.actions.setFileNameTemplate(undefined);
+    await manager.syncBook(book, highlights, files);
+    expect(download).toHaveBeenCalledTimes(1);
+    settingsStore.actions.setAppearance({ legacyNote: true });
+    await manager.syncBook(book, highlights, files);
+    expect(download).toHaveBeenCalledTimes(2);
+    settingsStore.actions.setAppearance({ legacyNote: false });
+  });
+
+  it('respects the existing download setting and ASIN requirement', async () => {
+    settingsStore.actions.setFileTemplate('{{ publisher }}\n{{highlights}}');
     settingsStore.actions.setDownloadBookMetadata(false);
     await manager.syncBook(book, highlights, files);
     settingsStore.actions.setDownloadBookMetadata(true);

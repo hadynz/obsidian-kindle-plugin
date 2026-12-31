@@ -80,6 +80,23 @@ export default async function (o) {
   await o.expect('5 books · 25 highlights');
   assert.equal(await o.evaluate("return !!document.querySelector('.modal .promo')"), false);
   await o.closeModals();
+  await o.openSettings();
+  const settings = await o.window((w) => w.title.startsWith('Settings'));
+  try {
+    await settings.evaluate("document.querySelector('.ks-footer button').click()");
+    await o.until(
+      'Settings still links to re:read after Shelf dismissal',
+      () =>
+        settings.evaluate(
+          "return document.querySelector('a.ks-companion')?.href === 'https://hady.geek.nz/reread/?utm_source=obsidian'"
+        ),
+      5
+    );
+    console.log('Settings kept the re:read link after Shelf dismissal');
+  } finally {
+    settings.close();
+    await o.closeSettings();
+  }
   await o.evaluate(
     "await app.vault.rename(app.vault.getAbstractFileByPath('Reading/Kindle'), 'Reading/Other')"
   );

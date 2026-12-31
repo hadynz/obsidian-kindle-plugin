@@ -3,6 +3,8 @@ import sanitize from 'sanitize-filename';
 
 import type { Book, BookMetadata } from '~/models';
 
+import { Appearance, withoutParentheses } from '../appearance';
+
 import { fileNameTemplateVariables } from './templateVariables';
 
 /**
@@ -34,7 +36,7 @@ export const sanitizeForObsidian = (fileName: string): string => {
 export default class FileNameRenderer {
   private nunjucks: Environment;
 
-  constructor(private template: string) {
+  constructor(private template: string, private appearance?: Appearance) {
     this.nunjucks = new nunjucks.Environment(null, { autoescape: false });
   }
 
@@ -50,10 +52,20 @@ export default class FileNameRenderer {
   public render(book: Partial<Book>, metadata: Partial<BookMetadata>): string {
     const templateVariables = fileNameTemplateVariables(book, metadata);
 
+    if (this.appearance) {
+      // Preserve the old {{title}} shortening rules for upgraded vaults.
+      // {{longTitle}} always exposes the original, even when cleanup is on.
+      if (!this.appearance.cleanup) templateVariables.title = book.title;
+      else if (!this.appearance.legacyTitle) {
+        templateVariables.title = withoutParentheses(book.title);
+      }
+    }
+
     const rendered = this.nunjucks.renderString(this.template, templateVariables);
 
     const fileName = sanitizeForObsidian(rendered);
 
+    if (!fileName) throw new Error('The filename template produced an empty filename.');
     return `${fileName}.md`;
   }
 }
