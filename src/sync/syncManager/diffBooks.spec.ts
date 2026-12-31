@@ -1,5 +1,3 @@
-import faker from 'faker';
-
 import type { Book } from '~/models';
 
 import { BookIndex } from './bookIndex';
@@ -14,7 +12,7 @@ const book = (id: string, lastAnnotatedDate?: Date): Book => {
   return {
     id,
     title: 'Title ' + id,
-    author: faker.name.findName(),
+    author: 'Taylor Smith',
     lastAnnotatedDate,
   };
 };

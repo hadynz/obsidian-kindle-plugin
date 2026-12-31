@@ -15,7 +15,7 @@ jobs:
           node-version: '24.x'
 
       - name: Install modules
-        run: npm install
+        run: npm ci
 
       - name: Verify release, Obsidian review, tests and build
         run: npm run verify

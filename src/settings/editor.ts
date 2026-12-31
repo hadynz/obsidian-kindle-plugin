@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 import { resolveTemplates } from '~/rendering';
 import { Settings, settingsStore, TemplateKey, withTemplate } from '~/store/settingsStore';
 
-import { button } from './ui';
+import { button, heading } from './ui';
 
 export const labels: Record<TemplateKey, string> = {
   fileNameTemplate: 'Filename',
@@ -86,7 +86,7 @@ export class TemplateEditor {
     const active = state[selected];
     const saved = state.inactiveTemplates[selected];
     const starter = resolveTemplates({ ...state, [selected]: undefined })[selected];
-    parent.createEl('h3', { text: 'Templates' });
+    heading(parent, 'Templates', true);
     const tabs = parent.createDiv({ cls: 'ks-types' });
     for (const key of Object.keys(labels) as TemplateKey[]) {
       const tab = button(tabs, labels[key], () => {

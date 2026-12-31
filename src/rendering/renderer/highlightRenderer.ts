@@ -27,7 +27,7 @@ export default class HighlightRenderer {
     try {
       this.nunjucks.renderString(template ?? '', { text: '' });
       return true;
-    } catch (error) {
+    } catch {
       return false;
     }
   }

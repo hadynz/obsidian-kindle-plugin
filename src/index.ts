@@ -30,8 +30,6 @@ export default class KindlePlugin extends Plugin {
   private storeUnsubscribe: (() => void) | undefined;
 
   public async onload(): Promise<void> {
-    console.log('Kindle Highlights plugin: loading plugin', new Date().toLocaleString());
-
     this.fileManager = new FileManager(this.app.vault, this.app.metadataCache);
     const syncManager = new SyncManager(this.fileManager);
 
@@ -102,7 +100,7 @@ export default class KindlePlugin extends Plugin {
 
     // Check for sync on boot asynchronously to prevent blocking
     // Use setTimeout to defer this check until after initialization completes
-    setTimeout(() => {
+    window.setTimeout(() => {
       try {
         if (get(settingsStore).syncOnBoot) {
           // Don't await - let it run in background
@@ -143,7 +141,6 @@ export default class KindlePlugin extends Plugin {
               const title = kindleFile.frontmatter.title;
               const current = get(settingsStore).ignoredBooks ?? [];
               settingsStore.actions.setIgnoredBooks([...current, title]);
-              console.log('Kindle: Ignored book:', title);
               new Notice('Book ignored: will be skipped on future syncs');
             });
         });
@@ -165,8 +162,11 @@ export default class KindlePlugin extends Plugin {
               const current = get(settingsStore).ignoredBooks ?? [];
               settingsStore.actions.setIgnoredBooks([...current, title]);
 
-              await this.app.vault.trash(kindleFile.file, false);
-              console.log('Kindle: Ignored and deleted book:', title, kindleFile.file.path);
+              const removed = await this.app.fileManager.trashFile(kindleFile.file);
+              if (!removed) {
+                new Notice('Book ignored. The note could not be moved to trash.');
+                return;
+              }
               new Notice('Book deleted and added to ignore list');
             });
         });
@@ -180,8 +180,12 @@ export default class KindlePlugin extends Plugin {
 
   private showSyncModal(): void {
     new SyncModal(this.app, {
-      onOnlineSync: (retryAsins) => this.startAmazonSync(retryAsins),
-      onMyClippingsSync: () => this.syncClippings.startSync(),
+      onOnlineSync: (retryAsins) => {
+        void this.startAmazonSync(retryAsins);
+      },
+      onMyClippingsSync: () => {
+        void this.syncClippings.startSync();
+      },
     }).show();
   }
 
@@ -227,6 +231,5 @@ export default class KindlePlugin extends Plugin {
     this.ribbonIconEl.removeClass('kindle-ribbon-syncing');
     this.statusBarEl.setText('');
     ee.removeAllListeners();
-    console.log('Kindle Highlights plugin: unloading plugin', new Date().toLocaleString());
   }
 }

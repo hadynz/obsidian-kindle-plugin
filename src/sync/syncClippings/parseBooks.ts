@@ -1,7 +1,6 @@
 import type { Book } from '@hadynz/kindle-clippings';
 import { ParsedBlock } from '@hadynz/kindle-clippings/dist/blocks/ParsedBlock';
 import fs from 'fs';
-import moment from 'moment';
 
 import type { BookHighlight, Highlight } from '~/models';
 import { hash } from '~/utils';
@@ -27,7 +26,7 @@ const normalizeMetadataDate = (line: string): string => {
   const [, year, month, day, period, hour, minute, second] = parts;
   if (period && (+hour < 1 || +hour > 12)) return prefix;
   const hours = period ? (+hour % 12) + (period === '下午' ? 12 : 0) : 0;
-  const date = moment.utc([
+  const date = window.moment.utc([
     +year,
     +month - 1,
     +day,

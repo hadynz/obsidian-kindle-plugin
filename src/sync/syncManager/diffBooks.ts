@@ -1,6 +1,3 @@
-import _ from 'lodash';
-import moment from 'moment';
-
 import type { Book } from '~/models';
 
 import { legacyKey } from './bookIndex';
@@ -22,11 +19,11 @@ const DAY = 'YYYY-MM-DD';
 // Amazon and the note give a calendar date, parsed at local midnight.
 // Compare those dates to UTC check days without shifting them across a day.
 export function annotationDay(date?: Date): string {
-  return date && Number.isFinite(date.getTime()) ? moment(date).format(DAY) : '';
+  return date && Number.isFinite(date.getTime()) ? window.moment(date).format(DAY) : '';
 }
 
 function isRecent(day: string, checked: string): boolean {
-  return checked < moment.utc(day, DAY).add(2, 'days').format(DAY);
+  return checked < window.moment.utc(day, DAY).add(2, 'days').format(DAY);
 }
 
 function matchesCheck(check: BookCheck, day: string, existing: Book | undefined): boolean {
@@ -35,10 +32,11 @@ function matchesCheck(check: BookCheck, day: string, existing: Book | undefined)
     check?.annotated !== day ||
     typeof check.empty !== 'boolean' ||
     typeof check.checked !== 'string' ||
-    !moment.utc(check.checked, DAY, true).isValid() ||
+    !window.moment.utc(check.checked, DAY, true).isValid() ||
     (check.noteDate !== undefined &&
       check.noteDate !== '' &&
-      (typeof check.noteDate !== 'string' || !moment.utc(check.noteDate, DAY, true).isValid()))
+      (typeof check.noteDate !== 'string' ||
+        !window.moment.utc(check.noteDate, DAY, true).isValid()))
   )
     return false;
 
@@ -46,6 +44,16 @@ function matchesCheck(check: BookCheck, day: string, existing: Book | undefined)
   const local = annotationDay(existing.lastAnnotatedDate);
   if (!local && existing.lastAnnotatedDate != null) return false;
   return local === (check.noteDate ?? day);
+}
+
+function uniqueBooks(books: Book[]): Book[] {
+  const seen = new Set<string>();
+  return books.filter((book) => {
+    const key = book.asin ? 'asin:' + book.asin : legacyKey(book);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export const diffBooks = (
@@ -59,9 +67,9 @@ export const diffBooks = (
   const changed: Book[] = [];
   const recent: Book[] = [];
   const due: Book[] = [];
-  const today = moment.utc(now).format(DAY);
-  const cutoff = moment.utc(now).subtract(RECHECK_DAYS, 'days').format(DAY);
-  const lastSync = moment.utc(lastSyncDate ?? now).format(DAY);
+  const today = window.moment.utc(now).format(DAY);
+  const cutoff = window.moment.utc(now).subtract(RECHECK_DAYS, 'days').format(DAY);
+  const lastSync = window.moment.utc(lastSyncDate ?? now).format(DAY);
 
   for (const book of remoteBooks) {
     const existing = find(book);
@@ -87,9 +95,13 @@ export const diffBooks = (
       changed.push(book);
     else if (day && isRecent(day, lastSync)) recent.push(book);
   }
-  const routine = _.sortBy(_.uniqBy(due, 'asin'), (book) => checks[book.asin].checked);
-  return _.uniqBy(
-    [...newBooks, ...changed, ...recent, ...routine.slice(0, MAX_ROUTINE_RECHECKS)],
-    (book) => (book.asin ? 'asin:' + book.asin : legacyKey(book))
+  const routine = uniqueBooks(due).sort((a, b) =>
+    checks[a.asin].checked.localeCompare(checks[b.asin].checked)
   );
+  return uniqueBooks([
+    ...newBooks,
+    ...changed,
+    ...recent,
+    ...routine.slice(0, MAX_ROUTINE_RECHECKS),
+  ]);
 };

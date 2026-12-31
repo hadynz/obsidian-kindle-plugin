@@ -1,4 +1,5 @@
 module.exports = {
+  setupFiles: ['<rootDir>/scripts/jest-setup.cjs'],
   transform: {
     '^.+\\.tsx?$': 'ts-jest',
     '^.+\\.njk?$': 'jest-text-transformer',

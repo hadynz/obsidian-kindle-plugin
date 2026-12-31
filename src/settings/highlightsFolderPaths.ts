@@ -1,12 +1,9 @@
-import { TFolder, Vault } from 'obsidian';
+import type { Vault } from 'obsidian';
 
 export const highlightsFolderPaths = (vault: Vault): string[] => {
-  const rootPath = vault.getRoot().path;
   const folders = vault
-    .getAllLoadedFiles()
-    .filter((file) => file instanceof TFolder && file.path !== rootPath)
+    .getAllFolders(false)
     .map((folder) => folder.path)
     .sort();
-
-  return [rootPath, ...folders];
+  return [vault.getRoot().path, ...folders];
 };

@@ -1,5 +1,3 @@
-import faker from 'faker';
-
 import type { BookHighlight } from '~/models';
 import bookTemplate from '~/rendering/templates/bookTemplate.njk';
 import defaultHighlightTemplate from '~/rendering/templates/defaultHighlightTemplate.njk';
@@ -38,24 +36,24 @@ describe('FileRenderer', () => {
     describe('file template variables', () => {
       const bookHighlight: BookHighlight = {
         book: {
-          id: faker.random.alphaNumeric(4),
+          id: 'id01',
           title: 'My book title: extended description',
-          author: faker.name.findName(),
-          asin: faker.random.alphaNumeric(4),
-          url: faker.internet.url(),
-          imageUrl: faker.image.imageUrl(),
+          author: 'Taylor Smith',
+          asin: 'id02',
+          url: 'https://example.org/book',
+          imageUrl: 'https://example.org/cover.jpg',
           lastAnnotatedDate: new Date(2022, 3, 4),
         },
         metadata: {
-          isbn: faker.random.alphaNumeric(4),
-          pages: faker.datatype.number(100).toString(),
-          publicationDate: faker.date.past().toISOString(),
-          publisher: faker.company.companyName(),
-          authorUrl: faker.internet.url(),
+          isbn: 'id03',
+          pages: '83',
+          publicationDate: '2019-09-17T00:00:00.000Z',
+          publisher: 'Example Press',
+          authorUrl: 'https://example.org/book',
         },
         highlights: [
           {
-            id: faker.random.alphaNumeric(4),
+            id: 'id04',
             text: 'highlighted text',
           },
         ],
@@ -84,14 +82,14 @@ describe('FileRenderer', () => {
     describe('file template variables works for null values', () => {
       const bookHighlight: BookHighlight = {
         book: {
-          id: faker.random.alphaNumeric(4),
+          id: 'id05',
           title: 'My book title: extended description',
-          author: faker.name.findName(),
+          author: 'Taylor Smith',
         },
         metadata: {},
         highlights: [
           {
-            id: faker.random.alphaNumeric(4),
+            id: 'id06',
             text: 'highlighted text',
           },
         ],
@@ -117,12 +115,12 @@ describe('FileRenderer', () => {
     it('Simple render of a minimalist file template', () => {
       const bookHighlight: BookHighlight = {
         book: {
-          id: faker.random.alphaNumeric(4),
+          id: 'id07',
           title: 'My book title: extended description',
-          author: faker.name.findName(),
+          author: 'Taylor Smith',
         },
         metadata: {
-          publisher: faker.company.companyName(),
+          publisher: 'Example Press',
         },
         highlights: [
           {
@@ -168,9 +166,9 @@ describe('FileRenderer', () => {
     it('Simple render works without optional metadata', () => {
       const bookHighlight: BookHighlight = {
         book: {
-          id: faker.random.alphaNumeric(4),
+          id: 'id08',
           title: 'My book title: extended description',
-          author: faker.name.findName(),
+          author: 'Taylor Smith',
         },
         highlights: [],
       };

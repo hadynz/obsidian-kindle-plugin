@@ -1,4 +1,3 @@
-import _ from 'lodash';
 import { get } from 'svelte/store';
 
 import type { AmazonAccount, AmazonAccountRegion } from '~/models';
@@ -75,9 +74,6 @@ export const currentAmazonRegion = (): AmazonAccount => {
 export const orderedAmazonRegions = (): AmazonAccountRegion[] => {
   const keys = Object.keys(AmazonRegions) as AmazonAccountRegion[];
 
-  // Remove 'global' as we will add it manually again top of the list
-  _.remove(keys, (key) => key === 'global');
-
-  const orderedKeys = _.orderBy(keys, (key) => key.toLowerCase(), 'asc');
-  return ['global', ...orderedKeys];
+  const regions = keys.filter((key) => key !== 'global');
+  return ['global', ...regions.sort((a, b) => a.localeCompare(b))];
 };

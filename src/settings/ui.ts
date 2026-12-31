@@ -1,6 +1,11 @@
-import { App, ButtonComponent, Modal, setIcon, TextAreaComponent } from 'obsidian';
+import { App, ButtonComponent, Modal, setIcon, Setting, TextAreaComponent } from 'obsidian';
 
 import { settingsStore } from '~/store';
+
+export function heading(parent: HTMLElement, title: string, panel = false): void {
+  const heading = new Setting(parent).setName(title).setHeading();
+  heading.settingEl.addClass(panel ? 'ks-panel-heading' : 'ks-section-heading');
+}
 
 export function button(
   parent: HTMLElement,
@@ -10,7 +15,7 @@ export function button(
 ): HTMLButtonElement {
   const control = new ButtonComponent(parent).setButtonText(label).onClick(clicked);
   if (icon) {
-    const span = control.buttonEl.createSpan();
+    const span = control.buttonEl.createSpan({ cls: 'ks-icon' });
     setIcon(span, icon);
     control.buttonEl.prepend(span);
   }
