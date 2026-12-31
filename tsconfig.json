@@ -5,6 +5,7 @@
   "exclude": ["node_modules/*"],
   "compilerOptions": {
     "types": ["node", "svelte", "jest", "electron"],
+    "module": "es2020",
     "baseUrl": ".",
     "paths": {
       "src": ["src/*", "tests/*"],

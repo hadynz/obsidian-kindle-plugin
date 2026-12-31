@@ -49,11 +49,8 @@ jobs:
       - name: Build
         if: steps.version.outputs.new == 'true'
         run: |
-          node scripts/release.mjs check
           npm install
-          npm run lint
-          npm run test-verbose
-          npm run build
+          npm run verify
           zip -r -j "$PLUGIN_NAME.zip" dist -x "*.map"
 
       # The files are attached before the release becomes public

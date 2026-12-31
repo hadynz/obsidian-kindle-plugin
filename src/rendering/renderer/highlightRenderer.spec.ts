@@ -104,8 +104,7 @@ describe('HighlightRenderer', () => {
       const renderer = new HighlightRenderer('{{text}} - {{appLink}}');
 
       expect(renderer.render(highlight, book)).toMatch(
-        // eslint-disable-next-line no-regex-spaces
-        new RegExp('^highlighted text -  \\^ref-.*$')
+        new RegExp('^highlighted text - {2}\\^ref-.*$')
       );
     });
 

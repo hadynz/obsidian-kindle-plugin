@@ -28,10 +28,11 @@ No tools are needed beyond git and Node. There is no lockfile, on purpose (`.npm
 npm install     # about 2 minutes; also installs the pre-commit hook
 npm run lint    # tsc, svelte-check, eslint
 npm run test    # jest; specs sit beside the code as src/**/*.spec.ts
-npm run build   # webpack; CI does not run this on PRs, so run it yourself
+npm run build   # directory checks, webpack and release files
+npm run verify  # complete PR and release checks, including the commands above
 ```
 
-Run all three checks before opening a PR. If `tsc` reports errors inside `node_modules`, suspect a newly released dependency, not your change.
+Run `npm run verify` before opening a PR. For review warnings and the dashboard preview, see [Community directory review](docs/build-and-release.md#community-directory-review). If `tsc` reports errors inside `node_modules`, suspect a newly released dependency, not your change.
 
 **What CI does not test:** the Obsidian UI, Amazon login and a live Amazon sync. Check these as below, or list in the PR what the owner should check by hand. Never claim to have tested something you didn't run.
 

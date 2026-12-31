@@ -95,6 +95,18 @@ bookName: New Book
     expect(actual).toEqual(expectedYamlContent);
   });
 
+  it('omits missing properties but keeps empty strings, zero, false and existing values', () => {
+    const merged = mergeFrontmatter('---\ntitle: Original\n---\nBody', {
+      title: null,
+      stats: { missing: null, absent: undefined, count: 0, finished: false, label: '' },
+    });
+    expect(merged).toContain('title: Original');
+    expect(merged).toContain('count: 0');
+    expect(merged).toContain('finished: false');
+    expect(merged).toContain("label: ''");
+    expect(merged).not.toMatch(/missing|absent/);
+  });
+
   it('Frontmatter with undefined values does not throw exception', () => {
     expect(() => {
       mergeFrontmatter('', {

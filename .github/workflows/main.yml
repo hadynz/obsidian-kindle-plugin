@@ -14,14 +14,8 @@ jobs:
         with:
           node-version: '20.x'
 
-      - name: Check version files and release notes
-        run: node scripts/release.mjs check
-
       - name: Install modules
         run: npm install
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Run tests
-        run: npm run test-verbose
+      - name: Verify release, Obsidian review, tests and build
+        run: npm run verify

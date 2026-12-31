@@ -1,7 +1,7 @@
 {
   "name": "obsidian-kindle-plugin",
   "version": "3.1.0",
-  "description": "Sync your Kindle book highlights using your Amazon login or uploading your My Clippings file",
+  "description": "Sync your Kindle book highlights using your Amazon login or uploading your My Clippings file.",
   "main": "src/index.ts",
   "repository": {
     "type": "git",
@@ -14,15 +14,19 @@
     "url": "https://hady.geek.nz"
   },
   "license": "MIT",
+  "workspaces": ["scripts/obsidian-review"],
   "scripts": {
     "prettier": "prettier --write '**/*.{ts,js,css,html}'",
     "lint": "tsc --noemit && svelte-check && eslint . --ext .ts",
     "clean": "rimraf dist main.js*",
-    "test": "jest",
-    "test-verbose": "jest --verbose",
+    "check:obsidian": "node scripts/obsidian-review/check.mjs",
+    "test": "npm run check:obsidian && jest",
+    "test-verbose": "npm test -- --verbose",
     "test-watch": "jest --watch",
     "dev": "NODE_ENV=development webpack && cp ./dist/main.js* .",
-    "build": "NODE_ENV=production webpack",
+    "build": "npm run check:obsidian && npm run build:plugin",
+    "build:plugin": "NODE_ENV=production webpack && node scripts/obsidian-review/artifacts.mjs",
+    "verify": "node scripts/release.mjs check && npm run lint && node --test scripts/obsidian-review/*.test.mjs && npm run test-verbose && npm run build:plugin",
     "prepare": "husky install"
   },
   "dependencies": {
