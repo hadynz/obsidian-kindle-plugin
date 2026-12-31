@@ -155,6 +155,22 @@ describe('Studio highlights', () => {
     expect(highlightRenderer.render(highlight, book)).toBe('\n\nPassage $& ^ref-1\n\n\n');
   });
 
+  it.each(Array.from('。！？…」』）】'))(
+    'restores a break after %s only when enabled',
+    (mark) => {
+      const text = `开头${mark} \t 下一行${mark}没有空格\nEnglish. Next`;
+      const row = { ...highlight, text, note: '' };
+      const render = (breaks: boolean) =>
+        getRenderers({
+          appearance: { ...defaultAppearance, breaks, link: false },
+          includeBlockIds: false,
+        }).highlightRenderer.render(row, book);
+      expect(render(false)).toContain(text);
+      expect(render(true)).toContain(`开头${mark}\n下一行${mark}没有空格\nEnglish. Next`);
+      expect(row.text).toBe(text);
+    }
+  );
+
   it('restores Chinese breaks only for display, preserving original text and IDs', () => {
     const [row] = withBlockIds([{ ...highlight, text: '一。 二。', note: '三。 四。' }]);
     const render = (breaks: boolean) =>
