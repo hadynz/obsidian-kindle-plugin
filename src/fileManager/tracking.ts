@@ -5,7 +5,7 @@ import type { Book, KindleFrontmatter } from '~/models';
 
 // One reference per note, independent of its filename. Bind each snapshot to
 // the edition and the complete ID list, including repeats and standalone notes.
-function revision(book: Book, ids: string[]): string {
+export function revision(book: Book, ids: string[]): string {
   const identity = book.asin || [book.id, book.title, book.author ?? ''];
   const digest = createHash('sha256')
     .update(JSON.stringify([identity, ids]))

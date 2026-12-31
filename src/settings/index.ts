@@ -81,12 +81,14 @@ function choice<K extends 'format' | 'style' | 'personal' | 'separator'>(
 
 export class SettingsTab extends PluginSettingTab {
   private version: string;
+  private reviewBlockIds: () => void;
   private legacy?: LegacyPages;
   private preview: PreviewPanel;
 
   constructor(app: App, plugin: KindlePlugin, private fileManager: FileManager) {
     super(app, plugin);
     this.version = plugin.manifest.version;
+    this.reviewBlockIds = () => plugin.reviewBlockIds();
     this.preview = new PreviewPanel(plugin);
   }
 
@@ -308,7 +310,12 @@ export class SettingsTab extends PluginSettingTab {
           () => state().hideBlockIds,
           actions.setHideBlockIds,
           ids
-        )
+        ),
+        row('Block IDs in existing notes', (s) => {
+          s.setDesc(
+            'Review notes before removing IDs, or restore them from a backup.'
+          ).addButton((b) => b.setButtonText('Review notes').onClick(this.reviewBlockIds));
+        })
       )
     );
   }

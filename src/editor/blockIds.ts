@@ -11,10 +11,7 @@ import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
 import { settingsStore } from '~/store';
-
-// Only the legacy numeric checksum and the location-aware IDs written by withBlockIds.
-// Leave user-defined block references, links and surrounding Markdown untouched.
-const kindleId = /(?:^|[ \t])\^(ref-\d{1,5}(?:-(?:l\d+|x)-[a-f0-9]{20}(?:-\d+)?)?)[ \t]*$/;
+import { kindleId } from '~/utils/kindleId';
 
 function hiddenIds(view: EditorView, files: FileManager, plugin: Plugin): DecorationSet {
   const { state, hasFocus } = view;

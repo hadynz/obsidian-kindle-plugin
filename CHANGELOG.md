@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## Unreleased
+
+- Remove Kindle block IDs from existing notes under **Settings → Kindle Highlights → Notes and highlights → Review notes**. Preview a change and choose which notes to convert. The plugin skips linked or unverifiable IDs.
+- Converted notes use local tracking and receive new highlights at the end. Keep the plugin’s `tracking` folder with your vault across devices.
+- The plugin saves full copies in `migration-backups`. Choose **Review backups** to restore unchanged notes at their original paths.
+
 ## 3.4.1
 
 - When Amazon hides or shortens a highlight because of an export limit, sync now skips that book and continues with the rest of your library. Your existing note stays unchanged.

@@ -46,7 +46,7 @@ function toKindleFile(file: TFile, data: Record<string, unknown>): KindleFile | 
   return { file, frontmatter, book: frontMatterToBook(frontmatter) };
 }
 
-function parseNote(file: TFile, text: string): KindleFile | undefined {
+export function parseNote(file: TFile, text: string): KindleFile | undefined {
   // Only parse YAML, never gray-matter's executable language extensions.
   if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || !text.includes('kindle-')) return;
   try {
@@ -102,7 +102,7 @@ export default class FileManager {
     return text;
   }
 
-  private markdownFiles(): TFile[] {
+  public markdownFiles(): TFile[] {
     const folder = normalizePath(get(settingsStore).highlightsFolder);
     const root = folder === '/' || folder === '';
     const start = root ? this.vault.getRoot() : this.vault.getAbstractFileByPath(folder);
