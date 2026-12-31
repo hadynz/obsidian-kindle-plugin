@@ -10,11 +10,25 @@ export class NotebookError extends Error {
   }
 }
 
-const signIn = 'Amazon sign-in required. Sign in again and retry the sync.';
-const unexpected = 'Amazon returned an unexpected Kindle notebook page. Sync stopped.';
+// Only an explicit export restriction is safe to isolate to one book.
+export class BookExportLimitError extends NotebookError {
+  constructor(location?: string) {
+    super(
+      "a highlight exceeds Amazon's export limit.",
+      location ? ` (Location ${location})` : ''
+    );
+  }
 
-export function requireNotebook(condition: boolean, reason = unexpected, place = ''): void {
-  if (!condition) throw new NotebookError(reason, place);
+  get reason(): string {
+    return `Amazon's export limit affected a highlight${this.place}. This book was left unchanged.`;
+  }
+}
+
+const signIn = 'Amazon sign-in required. Sign in again and retry the sync.';
+const unexpected = 'Amazon returned an unexpected Kindle notebook page.';
+
+export function requireNotebook(condition: boolean): void {
+  if (!condition) throw new NotebookError(unexpected);
 }
 
 const maxNotebookPages = 1000;
@@ -24,9 +38,7 @@ export function checkNextPage(token: string, seen: Set<string>): void {
   if (!token) return;
   requireNotebook(!seen.has(token));
   if (seen.size + 1 >= maxNotebookPages) {
-    throw new NotebookError(
-      'Amazon returned a continuation after 1,000 notebook pages. Sync stopped.'
-    );
+    throw new NotebookError('Amazon returned a continuation after 1,000 notebook pages.');
   }
   seen.add(token);
 }
