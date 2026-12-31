@@ -98,7 +98,9 @@ The settings action and command both open `MigrationModal`. Only this tool scans
 
 The importer parses each delimited entry separately. Unreadable entries show a count and starting line numbers. A partial run leaves the previous success date unchanged. If all records are unreadable, the import fails before scanning the vault.
 
-The parser normalises German metadata labels before grouping. A `Notiz` can precede its `Markierung`. The usual matching rules pair it only with a single containing location range. Titles and clipping bodies stay unchanged.
+Only the metadata line goes through `normalizeHeader` in `src/sync/syncClippings/headers/index.ts`. It separates the timestamp at the last pipe and normalises numeric ranges in the labels. Each field uses the first language rule that changes it. Titles and clipping bodies stay unchanged.
+
+To support another language, add a module alongside `german.ts` and `chinese.ts` and register it in `rules`. Implement `normalizeLabels` or `normalizeDate` as needed. Leave unfamiliar inputs unchanged and use `Location` for explicit positions. Test the new format alongside existing ones in the same file. The usual matching rules pair a note with a single containing location range even if the note appears first.
 
 Incoming highlights with numeric locations are ordered by starting location. For books with block IDs, the importer can insert before a later known location even when a device export omits passages already in the note. Existing Markdown stays in place, including manually rearranged passages. Unlocated rows retain their relative order. New Kindle links use the start of a range and require an ASIN.
 
