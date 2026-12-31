@@ -6,7 +6,10 @@ type Rows = ReturnType<typeof readMyClippingsFile>;
 
 // The upstream parser groups by title alone, even when de-duplicating
 // ranges. Partition before it sees the rows, including standalone notes.
-export function groupClippings(rows: Rows): Book[] {
+export function groupClippings(
+  rows: Rows,
+  onGroup?: (book: Book, first: Rows[number]) => void
+): Book[] {
   const groups = new Map<string, Rows>();
   for (const row of rows) {
     const key = JSON.stringify([row.title, authorKey(row.authors)]);
@@ -14,7 +17,11 @@ export function groupClippings(rows: Rows): Book[] {
     group.push(row);
     groups.set(key, group);
   }
-  return Array.from(groups.values()).flatMap(groupBook);
+  return Array.from(groups.values()).flatMap((group) => {
+    const books = groupBook(group);
+    for (const book of books) onGroup?.(book, group[0]);
+    return books;
+  });
 }
 
 // The library drops notes with no corresponding highlight and overwrites

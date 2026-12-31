@@ -7,6 +7,7 @@ import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
 
+import { SyncRun } from '../outcomes';
 import { BookMatchError } from '../syncManager/matches';
 
 import { openDialog } from './openDialog';
@@ -58,15 +59,24 @@ export default class SyncKindleClippings {
     syncCancellation.start('my-clippings');
 
     try {
-      ee.emit('syncSessionStart', 'my-clippings');
+      const run = new SyncRun('my-clippings', get(settingsStore).highlightsFolder);
+      ee.emit('syncSessionStart', 'my-clippings', run);
 
       ee.emit('syncLog', 'Reading My Clippings file…');
       let warning: string;
       let failed = false;
-      const bookHighlights = parseBooks(clippingsFile, (message) => {
-        warning = message;
-        ee.emit('syncLog', message);
-      });
+      const bookHighlights = parseBooks(
+        clippingsFile,
+        (message) => {
+          warning = message;
+          ee.emit('syncLog', message);
+        },
+        ({ book, highlights }, line) => {
+          const outcome = run.record(book);
+          outcome.firstLine = line;
+          outcome.found = highlights.length;
+        }
+      );
       if (rememberSelection && get(settingsStore).rememberClippings) {
         settingsStore.actions.setClippingsPath(clippingsFile);
       }
@@ -83,7 +93,9 @@ export default class SyncKindleClippings {
 
       const included = bookHighlights.filter(({ book }) => {
         const title = book.title.toLowerCase().trim();
-        return !ignoredLower.some((pattern) => title.includes(pattern));
+        if (!ignoredLower.some((pattern) => title.includes(pattern))) return true;
+        run.record(book).status = 'ignored';
+        return false;
       });
       syncCancellation.setTotalCount(included.length);
 
@@ -98,7 +110,12 @@ export default class SyncKindleClippings {
 
         ee.emit('syncBook', book, index);
         try {
-          const added = await this.syncManager.syncBook(book, highlights, files);
+          const added = await this.syncManager.syncBook(
+            book,
+            highlights,
+            files,
+            run.record(book)
+          );
           if (syncCancellation.isCancelled) break;
           syncCancellation.incrementSynced();
           ee.emit('syncBookSuccess', book, highlights, added);
@@ -109,6 +126,7 @@ export default class SyncKindleClippings {
             ee.emit('syncBookReview', {
               book,
               highlights,
+              reason: error.reason,
               candidates: error.candidates,
               folder: get(settingsStore).highlightsFolder,
             });

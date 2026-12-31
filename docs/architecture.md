@@ -57,6 +57,12 @@ New Obsidian block references retain the old checksum as a prefix. The suffix in
 
 My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
 
+### Per-book sync results
+
+`SyncRun` holds the most recent library import in memory. It records the source, selected folder and one outcome per discovered book. The Amazon planner distinguishes a skipped download from a completed download with zero additions. A retry records only its requested books. My Clippings records the first valid source line per group before filtering ignored titles. Unreadable entries stay in the run warning because their book identity may be unknown.
+
+The scanner, importer and review pass the same `Book` object through the run. A map keyed by that object keeps editions distinct and prevents deferred choices from other runs changing this one. Counts and destination paths come from the existing import operations. Results require no extra network requests or note reads. A new library import replaces the run, and signing out or switching Amazon regions clears Amazon results. No results are saved to disk.
+
 ### Preventing duplicate books
 
 My Clippings partitions records by title and normalised author **before** pairing notes or deduplicating passages. This keeps different writers’ books separate even when the title, passage and location are identical. The title checksum and existing tracking format stay unchanged.

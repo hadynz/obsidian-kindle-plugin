@@ -50,7 +50,12 @@ it('reads a 980-book notebook including overlapping pages without waiting for sc
         )
     );
   }
-  const books = await scrapeBooks();
+  const discovery = jest.fn();
+  const books = await scrapeBooks(discovery);
+  expect(discovery).toHaveBeenCalledTimes(980);
+  expect(discovery).toHaveBeenNthCalledWith(80, books[79], 1);
+  expect(discovery).toHaveBeenNthCalledWith(81, books[80], 2);
+  expect(discovery).toHaveBeenLastCalledWith(books[979], 13);
   expect(books.map((entry) => entry.asin)).toEqual(ids);
   expect(mockFetch).toHaveBeenCalledTimes(13);
   expect(mockFetch).toHaveBeenNthCalledWith(

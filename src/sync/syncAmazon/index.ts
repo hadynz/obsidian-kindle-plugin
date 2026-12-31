@@ -1,5 +1,6 @@
 import { get } from 'svelte/store';
 
+import { currentAmazonRegion } from '~/amazonRegion';
 import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile } from '~/models';
@@ -9,6 +10,7 @@ import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
 
+import { SyncRun } from '../outcomes';
 import type { BookIndex } from '../syncManager/bookIndex';
 import { annotationDay, BookChecks } from '../syncManager/diffBooks';
 import { BookMatchError } from '../syncManager/matches';
@@ -29,17 +31,28 @@ export default class SyncAmazon {
 
     syncCancellation.start('amazon');
     try {
-      ee.emit('syncSessionStart', 'amazon');
+      const targets = retryAsins && new Set(retryAsins);
+      const run = new SyncRun(
+        'amazon',
+        get(settingsStore).highlightsFolder,
+        currentAmazonRegion().hostname,
+        !!targets
+      );
+      ee.emit('syncSessionStart', 'amazon', run);
       if (!(await this.login()) || syncCancellation.isCancelled) return;
 
       ee.emit('fetchingBooks');
       const previous = get(settingsStore).amazonChecks;
-      const remoteBooks = await scrapeBooks();
+      const remoteBooks = await scrapeBooks((book, page) => {
+        if (!targets || targets.has(book.asin)) run.record(book).notebookPage = page;
+      });
       if (syncCancellation.isCancelled) return;
 
-      const { books: planned, files } = await this.syncManager.planAmazonSync(remoteBooks);
+      const { books: planned, files } = await this.syncManager.planAmazonSync(
+        remoteBooks,
+        run
+      );
       // Match against the complete library before narrowing a retry to failed books.
-      const targets = retryAsins && new Set(retryAsins);
       const books = targets ? planned.filter((book) => targets.has(book.asin)) : planned;
       if (targets && (!targets.size || targets.size !== books.length)) {
         throw new Error('The Kindle library changed. Run a full sync to check all books.');
@@ -56,7 +69,7 @@ export default class SyncAmazon {
       }
       let failed: number;
       try {
-        failed = await this.syncBooks(books, files, checks);
+        failed = await this.syncBooks(books, files, checks, run);
       } finally {
         settingsStore.actions.saveAmazonChecks(previous, checks);
       }
@@ -111,7 +124,8 @@ export default class SyncAmazon {
   private async syncBooks(
     books: Book[],
     files: BookIndex<KindleFile>,
-    checks: BookChecks
+    checks: BookChecks,
+    run: SyncRun
   ): Promise<number> {
     let failed = 0;
     for (const [index, book] of books.entries()) {
@@ -119,6 +133,7 @@ export default class SyncAmazon {
         break;
       }
 
+      const outcome = run.record(book);
       let highlights: Highlight[];
       try {
         // Never let an earlier successful check hide a failed or interrupted retry.
@@ -130,12 +145,14 @@ export default class SyncAmazon {
         highlights = await scrapeHighlightsForBook(
           book,
           () => syncCancellation.isCancelled,
-          () => {
+          (count) => {
+            outcome.unavailable = count;
             skipped = true;
           }
         );
         if (syncCancellation.isCancelled) break;
-        const added = await this.syncManager.syncBook(book, highlights, files);
+        outcome.found = highlights.length;
+        const added = await this.syncManager.syncBook(book, highlights, files, outcome);
         if (syncCancellation.isCancelled) break;
 
         const annotated = annotationDay(book.lastAnnotatedDate);
@@ -159,13 +176,16 @@ export default class SyncAmazon {
         }
       } catch (error) {
         if (syncCancellation.isCancelled) break;
-        if (error instanceof NotebookError && !(error instanceof BookExportLimitError))
+        if (error instanceof NotebookError && !(error instanceof BookExportLimitError)) {
+          run.fail(book, error.message);
           throw stoppedAt(book, error);
+        }
         failed++;
         if (error instanceof BookMatchError) {
           ee.emit('syncBookReview', {
             book,
             highlights,
+            reason: error.reason,
             candidates: error.candidates,
             folder: get(settingsStore).highlightsFolder,
           });

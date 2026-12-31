@@ -41,6 +41,16 @@ it('continues after a broken record and a failed book, leaving last success unch
     highlightsAdded: 1,
     syncedCount: 1,
   });
+  expect([...get(store).run.results.values()]).toMatchObject([
+    {
+      book: { title: 'First' },
+      status: 'failed',
+      found: 1,
+      firstLine: 1,
+      reason: 'Error: unavailable',
+    },
+    { book: { title: 'Second' }, status: 'updated', added: 1, found: 1, firstLine: 8 },
+  ]);
   expect(get(settingsStore).lastSyncDate).toEqual(previous);
   expect(syncCancellation.isActive).toBe(false);
   read.mockReturnValueOnce(entry('Second'));
@@ -48,6 +58,28 @@ it('continues after a broken record and a failed book, leaving last success unch
   expect(get(store).importWarning).toBeUndefined();
   expect(get(store).erroredJobs).toEqual([]);
   expect(get(settingsStore).lastSyncDate).toBeInstanceOf(Date);
+});
+
+it('keeps ignored and unchanged titles searchable without retaining clippings or paths', async () => {
+  settingsStore.actions.setIgnoredBooks(['IGNORE']);
+  try {
+    const file = '\n' + entry('Ignore this') + entry('Other') + entry('Ignore this');
+    jest.spyOn(fs, 'readFileSync').mockReturnValueOnce(file);
+    const manager = { indexVault: jest.fn(), syncBook: jest.fn().mockResolvedValue(0) };
+    await new SyncClippings(manager as unknown as SyncManager).startSync(
+      'my-private-file.txt'
+    );
+    const run = get(store).run;
+    const rows = [...run.results.values()];
+    expect(rows).toMatchObject([
+      { book: { title: 'Ignore this' }, status: 'ignored', firstLine: 2, found: 1 },
+      { book: { title: 'Other' }, status: 'unchanged', firstLine: 7, found: 1, added: 0 },
+    ]);
+    expect(manager.syncBook).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(rows)).not.toMatch(/Excerpt|my-private-file/);
+  } finally {
+    settingsStore.actions.setIgnoredBooks([]);
+  }
 });
 
 describe('remembered My Clippings selection', () => {

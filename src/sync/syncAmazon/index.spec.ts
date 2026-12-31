@@ -17,7 +17,11 @@ const mockRows = jest.fn();
 jest.mock('electron', () => ({ remote: {} }));
 jest.mock('~/components/amazonLoginModal', () => jest.fn(() => ({ doLogin: mockLogin })));
 jest.mock('~/scraper', () => ({
-  scrapeBooks: () => mockBooks() as Promise<unknown>,
+  scrapeBooks: async (discover: (entry: typeof book, page: number) => void) => {
+    const books = (await mockBooks()) as (typeof book)[];
+    books.forEach((b, i) => discover(b, i + 1));
+    return books;
+  },
   scrapeHighlightsForBook: (...args: unknown[]) => mockRows(...args) as Promise<unknown>,
 }));
 
@@ -57,6 +61,8 @@ it('does not save a book when cancelled during retrieval', async () => {
   await amazon.startSync();
   expect(manager.syncBook).not.toHaveBeenCalled();
   expect(get(store).status).toBe('sync:cancelled');
+  expect(get(store).run.cancelled).toBe(true);
+  expect(get(store).run.results.get(book).status).toBe('incomplete');
 });
 
 it('keeps vault failures in the completion summary without advancing the last success', async () => {
@@ -177,6 +183,10 @@ describe('Amazon check history', () => {
     expect(readChecks().TEST.empty).toBe(true);
     expect(readChecks().TWO).toBeNull();
     expect(get(store).syncError).toContain('Expired');
+    expect([...get(store).run.results.values()]).toMatchObject([
+      { status: 'unchanged', found: 0, added: 0, notebookPage: 1 },
+      { status: 'failed', reason: 'Expired', notebookPage: 2 },
+    ]);
   });
 
   it('continues past an export limit and retries only that book without recording a full success', async () => {
@@ -190,8 +200,20 @@ describe('Amazon check history', () => {
     await amazon.startSync();
 
     expect(manager.syncBook).toHaveBeenCalledTimes(2);
-    expect(manager.syncBook).toHaveBeenNthCalledWith(1, dated, [], files);
-    expect(manager.syncBook).toHaveBeenNthCalledWith(2, later, [], files);
+    expect(manager.syncBook).toHaveBeenNthCalledWith(
+      1,
+      dated,
+      [],
+      files,
+      expect.objectContaining({ book: dated })
+    );
+    expect(manager.syncBook).toHaveBeenNthCalledWith(
+      2,
+      later,
+      [],
+      files,
+      expect.objectContaining({ book: later })
+    );
     expect(get(store).status).toBe('sync:complete');
     expect(get(store).erroredJobs).toEqual([
       {
@@ -261,7 +283,14 @@ it('matches the whole library but fetches only the books requested for retry', a
   const lastFullSync = get(settingsStore).lastSyncDate;
   await amazon.startSync([book.asin]);
   expect(get(settingsStore).lastSyncDate).toBe(lastFullSync);
-  expect(manager.planAmazonSync).toHaveBeenCalledWith([other, book]);
+  expect(get(store).run.retry).toBe(true);
+  expect([...get(store).run.results.values()]).toMatchObject([
+    { book, notebookPage: 2, status: 'unchanged' },
+  ]);
+  expect(manager.planAmazonSync).toHaveBeenCalledWith(
+    [other, book],
+    expect.objectContaining({ retry: true })
+  );
   expect(mockRows).toHaveBeenCalledTimes(1);
   expect(mockRows).toHaveBeenCalledWith(book, expect.any(Function), expect.any(Function));
   expect(get(store).status).toBe('sync:complete');

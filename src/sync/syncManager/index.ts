@@ -10,6 +10,7 @@ import { syncCancellation } from '~/sync/syncCancellation';
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
 import { startLocation, withBlockIds } from '../diffManager/helpers';
+import { BookOutcome, destination, SyncRun } from '../outcomes';
 
 import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
@@ -35,34 +36,56 @@ export default class SyncManager {
   }
 
   public async planAmazonSync(
-    remoteBooks: Book[]
+    remoteBooks: Book[],
+    run?: SyncRun
   ): Promise<{ books: Book[]; files: BookIndex<KindleFile> }> {
     const { lastSyncDate, ignoredBooks, amazonChecks } = get(settingsStore);
     // All editions participate in matching, even when a title is ignored.
     const files = await this.indexVault(remoteBooks);
     const ignored = (ignoredBooks ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
-    const included = remoteBooks.filter(
-      (book) => !ignored.some((pattern) => book.title.toLowerCase().includes(pattern))
-    );
+    const included = remoteBooks.filter((book) => {
+      if (!ignored.some((pattern) => book.title.toLowerCase().includes(pattern))) return true;
+      const row = run?.results.get(book);
+      if (row) row.status = 'ignored';
+      return false;
+    });
     const books = diffBooks(
       included,
       (book) => {
-        const file = files.find(book);
-        return file === null ? null : file?.book;
+        const result = files.match(book);
+        const row = run?.results.get(book);
+        if (row) row.destination = destination(book, result);
+        return result.kind === 'review'
+          ? null
+          : result.kind === 'matched'
+          ? result.item.book
+          : undefined;
       },
       lastSyncDate,
       amazonChecks
     );
+    if (run) {
+      const planned = new Set(books);
+      for (const row of run.results.values()) {
+        if (row.status === 'ignored' || planned.has(row.book)) continue;
+        row.status = 'unchanged';
+        row.reason = amazonChecks?.[row.book.asin]?.empty
+          ? 'The last check found no highlights. The annotation date has not changed, so the plugin skipped the download.'
+          : 'The annotation date has not changed. The plugin skipped the highlight download.';
+      }
+    }
     return { books, files };
   }
 
   public async syncBook(
     book: Book,
     highlights: Highlight[],
-    files: BookIndex<KindleFile>
+    files: BookIndex<KindleFile>,
+    outcome?: BookOutcome
   ): Promise<number> {
     if (!highlights.length) return 0;
     const result = files.match(book);
+    if (outcome) outcome.destination = destination(book, result);
     if (result.kind === 'review') {
       throw new BookMatchError(result.reason, result.candidates);
     }
@@ -70,7 +93,8 @@ export default class SyncManager {
       const candidates = files.sameAuthorAcrossSources(book);
       if (candidates.length) await this.checkOverlap(highlights, candidates);
       if (syncCancellation.isCancelled) return 0;
-      await this.createBook(book, highlights);
+      const created = await this.createBook(book, highlights);
+      if (outcome && created) outcome.destination = { path: created.path, via: 'created' };
       return highlights.length;
     }
     const file = result.item;

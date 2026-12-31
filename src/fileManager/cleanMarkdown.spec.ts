@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 
 import type { Book, Highlight } from '~/models';
 import { settingsStore } from '~/store';
+import { SyncRun } from '~/sync/outcomes';
 import SyncManager from '~/sync/syncManager';
 
 import FileManager from './index';
@@ -303,6 +304,35 @@ describe('duplicate prevention', () => {
   });
 });
 
+it('records the real note path for creation, a cached date and a renamed note', async () => {
+  const { manager, records } = setup();
+  const controller = manager();
+  const title = { ...book, lastAnnotatedDate: new Date(2020, 0, 15) };
+  const first = new SyncRun('amazon', 'Books');
+  const row = first.record(title);
+  await controller.syncBook(title, [passage], await controller.indexVault([title]), row);
+  expect(row.destination).toEqual({ path: records[0].path, via: 'created' });
+  records[0].path = 'Books/My edits.md';
+  const run = new SyncRun('amazon', 'Books');
+  const ignored = { ...title, title: 'Excluded', asin: 'IGNORE' };
+  run.record(title);
+  run.record(ignored);
+  settingsStore.actions.setIgnoredBooks(['Excluded']);
+  try {
+    const { books } = await controller.planAmazonSync([ignored, title], run);
+    expect(books).toEqual([]);
+    expect(run.results.get(ignored).status).toBe('ignored');
+    expect(run.results.get(title)).toMatchObject({
+      status: 'unchanged',
+      destination: { path: records[0].path, via: 'asin' },
+    });
+    expect(run.results.get(title).found).toBeUndefined();
+    expect(run.results.get(title).reason).toContain('skipped');
+  } finally {
+    settingsStore.actions.setIgnoredBooks([]);
+  }
+});
+
 describe('reviewing book matches', () => {
   const cloud = { ...book, title: 'A Book: A Memoir' };
   const device = { ...book, asin: undefined };
@@ -333,9 +363,9 @@ describe('reviewing book matches', () => {
       const target = await controller.compareMatch(match, match.candidates[0]);
       expect(target).toMatchObject({ count: 1, added: 1 });
       expect(vault.process).not.toHaveBeenCalled();
-      expect(await controller.applyMatches([{ match, target, remember: true }])).toEqual([
-        { match, added: 1 },
-      ]);
+      expect(await controller.applyMatches([{ match, target, remember: true }])).toMatchObject(
+        [{ match, added: 1, destination: { path: records[0].path, via: 'chosen' } }]
+      );
       expect(saved()).toHaveLength(1);
       expect(JSON.stringify(saved())).not.toContain(passage.text);
       expect(records[0].text.includes('^ref-')).toBe(inline);
@@ -357,7 +387,7 @@ describe('reviewing book matches', () => {
     const controller = manager();
     const match = await pending(controller, cloud);
     const target = await controller.compareMatch(match, match.candidates[0]);
-    expect(await controller.applyMatches([{ match, target, remember: false }])).toEqual([
+    expect(await controller.applyMatches([{ match, target, remember: false }])).toMatchObject([
       { match, added: 1 },
     ]);
     expect(saved()).toEqual([]);
@@ -366,7 +396,7 @@ describe('reviewing book matches', () => {
     const noop = await controller.compareMatch(again, again.candidates[0]);
     expect(
       await controller.applyMatches([{ match: again, target: noop, remember: true }])
-    ).toEqual([{ match: again, added: 0 }]);
+    ).toMatchObject([{ match: again, added: 0 }]);
     expect(vault.process).toHaveBeenCalledTimes(1);
     expect(await sync([...match.highlights, note], cloud)).toBe(1);
     expect(await sync(match.highlights, device)).toBe(0);
@@ -400,7 +430,7 @@ describe('reviewing book matches', () => {
     await sync([passage], cloud);
     const controller = manager();
     const match = await pending(controller, device);
-    expect(await controller.applyMatches([{ match, remember: false }])).toEqual([
+    expect(await controller.applyMatches([{ match, remember: false }])).toMatchObject([
       { match, added: 2 },
     ]);
     const [retry] = await controller.applyMatches([{ match, remember: true }]);
@@ -431,7 +461,7 @@ describe('reviewing book matches', () => {
     const controller = manager();
     const match = await pending(controller, cloud);
     const target = await controller.compareMatch(match, match.candidates[1]);
-    expect(await controller.applyMatches([{ match, target, remember: true }])).toEqual([
+    expect(await controller.applyMatches([{ match, target, remember: true }])).toMatchObject([
       { match, added: 1 },
     ]);
     expect(records[0].text).not.toContain(earlier.text);
@@ -448,7 +478,7 @@ describe('reviewing book matches', () => {
     records[0].path = 'Books/Jo Reader – A Book.md';
     const controller = manager();
     const match = await pending(controller, device);
-    expect(await controller.applyMatches([{ match, remember: true }])).toEqual([
+    expect(await controller.applyMatches([{ match, remember: true }])).toMatchObject([
       { match, added: 2 },
     ]);
     expect(records[0].text).toEqual(original);
