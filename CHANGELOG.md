@@ -3,6 +3,13 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.2.0
+
+- New installations now import highlights without adding block IDs such as `^ref-123` to your passages. New highlights are appended to the end of each note.
+- Upgrading keeps your current settings and existing notes intact. To change how future books are imported, go to **Settings → Kindle Highlights → Notes → Include block IDs**. Turn it on to link to individual passages and insert new highlights in reading order.
+- For books without block IDs, a single `kindle-tracking` property points to local import history. The plugin stores highlight IDs in its `tracking` folder. If the history is missing or damaged, sync skips that book and explains how to recover it.
+- **Using multiple devices?** Update the plugin on each device before syncing. Include the plugin’s `tracking` folder in your vault backups and transfers. Older versions may duplicate highlights in books without block IDs.
+
 ## 3.1.1
 
 - Fixed the errors flagged by Obsidian’s automated community plugin review. Your existing notes, templates and sync settings stay in place.
