@@ -191,7 +191,7 @@
 .ks-nav button {
   flex: 1;
 }
-.ks-studio span:has(> svg) {
+.ks-studio .ks-icon {
   display: inline-flex;
   align-items: center;
 }
@@ -279,6 +279,15 @@
   font-size: var(--font-ui-smaller);
   overflow-wrap: anywhere;
   line-height: 1.4;
+}
+.setting-group .setting-items.ks-studio-group {
+  background: transparent;
+  box-shadow: none;
+}
+.setting-group .setting-items.ks-studio-group > .setting-item.ks-studio-host {
+  display: block;
+  background: transparent;
+  padding: 0;
 }
 .ks-studio .ks-controls :is(h3, h4),
 .ks-studio .ks-markdown :is(h1, h2) {
@@ -447,7 +456,7 @@
   box-shadow: inset 3px 0 2px #0002, 0 2px 3px #0002;
   border-radius: 2px 4px 4px 2px;
   background: linear-gradient(155deg, #18476a 36%, #ed9964 37%, #ae4731);
-  color: white;
+  color: #fff;
   font: bold 10px/1.1 Georgia, serif;
   text-shadow: 0 1px 2px #0009;
   padding: 2px 0;
@@ -505,7 +514,7 @@
 }
 /* Obsidian hides level-one headings inside the Settings window. */
 .ks-studio .ks-preview .ks-markdown h1 {
-  display: block !important;
+  display: block;
   font-size: 1.55em;
   margin: 0 0 6px;
 }
@@ -648,7 +657,7 @@ a.ks-companion {
     font-size: var(--font-ui-smaller);
     padding: 6px 2px;
   }
-  .ks-studio .ks-nav span:has(> svg) {
+  .ks-studio .ks-nav .ks-icon {
     display: none;
   }
 }

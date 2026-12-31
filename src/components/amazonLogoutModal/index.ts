@@ -28,7 +28,7 @@ export default class AmazonLogoutModal {
     });
 
     this.modal.webContents.on('did-navigate', (_event, url) => {
-      if (url.contains('signin')) {
+      if (url.includes('signin')) {
         this.modal.destroy();
         this.resolvePromise();
       }

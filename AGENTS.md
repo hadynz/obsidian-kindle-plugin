@@ -75,6 +75,6 @@ node scripts/obsidian/run.mjs out scripts/obsidian/amazon-login.mjs
 - **Merging a new version releases it to users.** Change the version only when asked for a release, with `node scripts/release.mjs bump <version>`, and write its notes in `CHANGELOG.md`
 - **Merges** use `--no-ff` (preserves PR history). Exception: Foreman, the owner's automation, squash-merges its own PRs
 - **Batch work** (3+ PRs) uses an integration branch, not direct-to-master
-- **Pre-commit hooks** run lint-staged. Never bypass with `--no-verify`
+- **Pre-commit hooks** check staged TypeScript with ESLint and staged JS, CSS and Markdown with Prettier. Never bypass with `--no-verify`
 - **`gh` CLI auth** may differ from SSH auth. Verify with `gh auth status` at session start
 - **Manual validation** required for all new user-facing features. Owner tests locally in Obsidian vault before release.

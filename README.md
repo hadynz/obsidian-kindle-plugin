@@ -69,6 +69,10 @@ Existing notes stay in place. Filename and book layout changes apply to new note
 - My Clippings reads the text file you select, which can be outside the vault. If you choose to remember the file, the plugin saves its path on this device.
 - The sync window and **About Kindle Highlights** include a static promotion for [re:read for iPhone](https://hady.geek.nz/reread/). Opening the link sends a fixed `utm_source=obsidian` referral tag to the website. The link contains no book, vault or account details.
 
+- The plugin lists Markdown files in the vault to locate existing notes in your highlights folder and its subfolders. If you select the vault root, it checks only notes at the top level.
+- **Copy log** writes the sync log to your clipboard when you click it. The plugin does not read your clipboard.
+- The template editor uses Nunjucks to compile custom templates locally. Only use templates you trust.
+
 ## Known Considerations
 
 ### Security

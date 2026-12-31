@@ -31,6 +31,11 @@ export default async function (o) {
     assert(await run("return !!document.querySelector('.ks-studio > .ks-nav:first-child')"));
     await page.click('.ks-nav [data-tab="Library"]');
     await shot('library');
+    assert(
+      await run(`const panel = document.querySelector('.ks-studio');
+      return panel.parentElement.parentElement.clientWidth <= 570 ||
+        document.querySelector('.ks-controls').offsetTop === document.querySelector('.ks-preview').offsetTop;`)
+    );
     assert(await run("return document.querySelector('.ks-markdown h1')?.offsetHeight>0"));
     assert((await text('.ks-path')).includes('Brandon Sanderson – The Way of Kings.md'));
     await fit();

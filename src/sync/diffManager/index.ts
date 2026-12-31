@@ -1,5 +1,3 @@
-import _ from 'lodash';
-
 import type FileManager from '~/fileManager';
 import type { Highlight } from '~/models';
 import type { Book, KindleFile } from '~/models';
@@ -47,7 +45,7 @@ export class DiffManager {
   }
 
   private parseRenderedHighlights(): RenderedHighlight[] {
-    const needle = _.escapeRegExp(HighlightIdBlockRefPrefix);
+    const needle = HighlightIdBlockRefPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const endsWithRegex = new RegExp(`(?:^|\\s)${needle}([\\w-]+)\\s*$`);
 
     return this.fileBuffer

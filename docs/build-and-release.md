@@ -24,7 +24,7 @@ The [npm advisory check](https://docs.npmjs.com/cli/v11/commands/npm-audit/#bulk
 
 Before releasing, open [Kindle Highlights in the developer dashboard](https://community.obsidian.md/account/plugins/obsidian-kindle-plugin), select **Review branch** and run a preview scan on the exact PR commit. Check the **Error** findings first. After publishing, use **Check for new releases** if the listing still shows the previous version. Use **Request review** to recheck a detected release. Confirm search and installation work again. [Obsidian's review instructions](https://docs.obsidian.md/community-directory/manage-entry) cover each step.
 
-Keep the pre-commit hooks enabled. They run lint-staged on the files being committed.
+Keep the pre-commit hooks enabled. They check staged TypeScript with ESLint and staged JS, CSS and Markdown with Prettier. Run `npx eslint --fix <file>` or `npx prettier --write <file>` and stage the result when needed.
 
 ## Release Process
 

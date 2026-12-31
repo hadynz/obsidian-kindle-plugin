@@ -9,7 +9,7 @@ jest.mock(
   'obsidian',
   () => ({
     normalizePath: (path: string) => path,
-    TFolder: class {},
+    TFile: class {},
   }),
   { virtual: true }
 );

@@ -44,7 +44,7 @@ export default class FileNameRenderer {
     try {
       this.nunjucks.renderString(template ?? '', {});
       return true;
-    } catch (error) {
+    } catch {
       return false;
     }
   }

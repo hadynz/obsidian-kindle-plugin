@@ -21,7 +21,7 @@
     "prettier": "prettier --write '**/*.{ts,js,css,html}'",
     "lint": "npm run lint:project && npm run check:obsidian",
     "lint:project": "tsc --noemit && svelte-check && eslint . --ext .ts",
-    "clean": "rimraf dist main.js*",
+    "clean": "node -e \"for (const file of ['dist', 'main.js', 'main.js.map']) require('node:fs').rmSync(file, { recursive: true, force: true })\"",
     "check:obsidian": "node scripts/obsidian-review/check.mjs",
     "test": "npm run check:obsidian && jest",
     "test-verbose": "npm test -- --verbose",
@@ -33,23 +33,20 @@
     "prepare": "husky install"
   },
   "dependencies": {
-    "@hadynz/kindle-clippings": "^2.0.9",
+    "@hadynz/kindle-clippings": "2.0.9",
     "cheerio": "1.0.0-rc.6",
     "fletcher": "0.0.3",
-    "gray-matter": "^4.0.3",
-    "lodash": "^4.17.21",
-    "nunjucks": "^3.2.4",
-    "nunjucks-date-filter": "^0.1.1",
-    "sanitize-filename": "^1.6.3",
-    "svelte-loading-spinners": "^0.1.7",
-    "typed-emitter": "^1.4.0"
+    "gray-matter": "4.0.3",
+    "nunjucks": "3.2.5",
+    "nunjucks-date-filter": "0.1.1",
+    "sanitize-filename": "1.6.5",
+    "svelte-loading-spinners": "0.1.7",
+    "typed-emitter": "1.4.0"
   },
   "devDependencies": {
     "@tsconfig/svelte": "^1.0.13",
     "@types/electron": "^1.6.12",
-    "@types/faker": "^5.5.9",
     "@types/jest": "^26.0.24",
-    "@types/lodash": "^4.17.21",
     "@types/node": "^20.11.0",
     "@types/nunjucks": "^3.2.6",
     "@types/webpack": "^5.28.5",
@@ -57,20 +54,15 @@
     "@typescript-eslint/parser": "^4.33.0",
     "babel-loader": "^8.4.1",
     "copy-webpack-plugin": "^10.2.4",
-    "dotenv": "^16.6.1",
     "electron": "^39.2.7",
     "eslint": "^7.32.0",
     "eslint-plugin-simple-import-sort": "^7.0.0",
-    "faker": "^5.5.3",
     "husky": "^7.0.4",
     "jest": "^30.2.0",
     "jest-text-transformer": "^1.0.4",
-    "lint-staged": "^11.2.6",
-    "moment": "^2.30.1",
     "obsidian": "^1.11.0",
     "prettier": "^2.8.8",
     "prettier-plugin-svelte": "^2.10.1",
-    "rimraf": "^3.0.2",
     "svelte": "^3.59.2",
     "svelte-check": "^1.6.0",
     "svelte-loader": "^3.2.4",
@@ -84,9 +76,5 @@
     "webpack": "^5.104.1",
     "webpack-cli": "^4.10.0",
     "webpack-node-externals": "^2.5.2"
-  },
-  "lint-staged": {
-    "*.ts": "eslint --cache --fix",
-    "*.{js,css,md}": "prettier --write"
   }
 }

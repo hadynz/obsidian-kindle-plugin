@@ -10,7 +10,7 @@ export function button(
 ): HTMLButtonElement {
   const control = new ButtonComponent(parent).setButtonText(label).onClick(clicked);
   if (icon) {
-    const span = control.buttonEl.createSpan();
+    const span = control.buttonEl.createSpan({ cls: 'ks-icon' });
     setIcon(span, icon);
     control.buttonEl.prepend(span);
   }

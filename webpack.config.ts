@@ -1,5 +1,5 @@
 import CopyPlugin from 'copy-webpack-plugin';
-import dotenv from 'dotenv';
+import { existsSync } from 'fs';
 import path from 'path';
 import sveltePreprocess from 'svelte-preprocess';
 import TerserPlugin from 'terser-webpack-plugin';
@@ -7,7 +7,7 @@ import { Configuration, DefinePlugin } from 'webpack';
 
 import pack from './package.json';
 
-dotenv.config();
+if (existsSync('.env')) process.loadEnvFile();
 
 const isProduction = process.env.NODE_ENV === 'production';
 const releaseVersion = pack.version;
