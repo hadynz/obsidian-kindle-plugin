@@ -37,6 +37,17 @@ const normalizeMetadataDate = (line: string): string => {
   return date.isValid() ? prefix + date.toISOString() : prefix;
 };
 
+// The clippings library treats German notes as unknown passages. Translate
+// only the metadata so its normal note pairing and bookmark rules apply.
+function normalizeGermanHeader(line: string): string {
+  return line
+    .replace(/\bNotiz\b/i, 'Note')
+    .replace(/\bMarkierung\b/i, 'Highlight')
+    .replace(/\bLesezeichen\b/i, 'Bookmark')
+    .replace(/\bSeite\b/i, 'page')
+    .replace(/\bPosition\b/i, 'Location');
+}
+
 // Kindle can wrap a book title onto several lines. The metadata is the first
 // dashed header line, and all lines after it belong to the clipping body.
 const parseEntry = (lines: string[]): ParsedBlock => {
@@ -53,7 +64,7 @@ const parseEntry = (lines: string[]): ParsedBlock => {
 
   // The library treats 页 as a separator before a location, even on entries
   // that only give a page. Keep the Chinese annotation type for its parser.
-  const metadata = normalizeMetadataDate(header)
+  const metadata = normalizeGermanHeader(normalizeMetadataDate(header))
     .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1-')
     .replace(
       /第\s*(\d+(?:\s*[-–]\s*\d+)?)\s*页\s*(的(?:书签|标注|笔记))(?=\s*\|)/,
@@ -70,7 +81,7 @@ const parseEntry = (lines: string[]): ParsedBlock => {
   });
   // The upstream parser guesses 'page' for authorless books, even when
   // the device explicitly labels the position as a Kindle location.
-  if (!block.location && block.page && /(?:\blocation\b|位置)/i.test(header.split('|')[0])) {
+  if (!block.location && block.page && /(?:\blocation\b|位置)/i.test(metadata.split('|')[0])) {
     block.location = block.page;
     block.page = undefined;
   }

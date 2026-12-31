@@ -3,6 +3,11 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## Unreleased
+
+- Amazon imports now keep page numbers separate from Kindle locations when both appear in the same annotation header. Kindle links still use the location.
+- German My Clippings imports now recognise personal notes and pair them with the matching highlight, even when the note appears first. Existing Markdown stays unchanged.
+
 ## 3.6.0
 
 - Browse the results of an Amazon sync or My Clippings import by outcome, or search for a book. See why a book was skipped, where its highlights went and what changed. Open the note or review a possible match directly from the book.
