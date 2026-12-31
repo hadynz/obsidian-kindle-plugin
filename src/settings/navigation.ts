@@ -10,24 +10,34 @@ export type Row = {
 type Page = {
   type: 'page';
   name: string;
+  desc: string;
   displayValue: () => string;
-  items: Group[];
+  items: Group<Row>[];
 };
-export type Group = {
+export type Group<T = Row | Page> = {
   type: 'group';
   heading?: string;
-  items: (Row | Page)[];
+  items: T[];
 };
 
-export const group = (heading: string | undefined, ...items: Group['items']): Group => ({
+export const group = <T extends (Row | Page)[]>(
+  heading: string | undefined,
+  ...items: T
+): Group<T[number]> => ({
   type: 'group',
   heading,
   items,
 });
 
-export const page = (name: string, displayValue: () => string, ...items: Group[]): Page => ({
+export const page = (
+  name: string,
+  desc: string,
+  displayValue: () => string,
+  ...items: Group<Row>[]
+): Page => ({
   type: 'page',
   name,
+  desc,
   displayValue,
   items,
 });
@@ -46,7 +56,7 @@ export function row(name: string, setup: Row['render'], visible?: Row['visible']
 // Before 1.13 the host only provides a container. Reuse the same definitions,
 // including the live values and the cleanup functions for custom renderers.
 export class LegacyPages {
-  private stack: Page[] = [];
+  private current?: Page;
   private cleanup: (() => void)[] = [];
 
   constructor(private container: HTMLElement, private home: Group[]) {}
@@ -60,14 +70,14 @@ export class LegacyPages {
     this.clear();
     this.container.empty();
     const root = this.container.createDiv({ cls: 'ks-legacy' });
-    const current = this.stack[this.stack.length - 1];
+    const current = this.current;
     let target: HTMLElement;
     if (current) {
       const back = root.createEl('button', { cls: 'ks-back', attr: { 'aria-label': 'Back' } });
       setIcon(back.createSpan(), 'chevron-left');
       back.createSpan({ text: current.name });
       back.onclick = () => {
-        this.stack.pop();
+        this.current = undefined;
         this.show(current.name);
       };
       target = back;
@@ -77,11 +87,13 @@ export class LegacyPages {
       for (const item of items) {
         if ('type' in item) {
           const link = root.createEl('button', { cls: 'ks-page' });
-          link.createSpan({ text: item.name });
+          const label = link.createSpan();
+          label.createSpan({ cls: 'setting-item-name', text: item.name });
+          label.createSpan({ cls: 'setting-item-description', text: item.desc });
           link.createSpan({ cls: 'ks-summary', text: item.displayValue() });
           setIcon(link.createSpan(), 'chevron-right');
           link.onclick = () => {
-            this.stack.push(item);
+            this.current = item;
             this.show();
           };
           if (focus === item.name) target = link;

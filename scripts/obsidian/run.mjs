@@ -212,6 +212,7 @@ async function main() {
       const connection = await connect(webSocketDebuggerUrl);
       return {
         evaluate: (code) => run(connection, code),
+        bringToFront: () => connection.send('Page.bringToFront'),
         screenshot: (name) => capture(connection, name),
         type: (text) => connection.send('Input.insertText', { text }),
         click: async (selector) => {
@@ -246,7 +247,7 @@ async function main() {
       const target =
         name === 'Back'
           ? '.ks-back,.setting-page-back-button'
-          : '.ks-page > span:first-child,.mod-navigable .setting-item-name';
+          : '.ks-page .setting-item-name,.mod-navigable .setting-item-name';
       const label = JSON.stringify(name);
       await until(
         name,

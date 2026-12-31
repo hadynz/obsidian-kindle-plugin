@@ -1,4 +1,4 @@
-import { ButtonComponent, Notice, TextAreaComponent, TextComponent } from 'obsidian';
+import { ButtonComponent, TextAreaComponent, TextComponent } from 'obsidian';
 import { get } from 'svelte/store';
 
 import { resolveTemplates } from '~/rendering';
@@ -57,11 +57,15 @@ const variables: Record<TemplateKey, string[]> = {
 // Navigating between pages keeps a draft without changing what sync will write.
 export class TemplateEditor {
   constructor(
-    private key: TemplateKey,
+    readonly key: TemplateKey,
     private drafts: Partial<Record<TemplateKey, string>>
   ) {}
   private error?: HTMLElement;
   private save?: ButtonComponent;
+
+  get changed(): boolean {
+    return this.drafts[this.key] !== undefined;
+  }
 
   preview(settings: Settings): Settings {
     const code = this.drafts[this.key];
@@ -70,44 +74,21 @@ export class TemplateEditor {
 
   validate(message: string): void {
     this.error.setText(message);
-    this.save.setDisabled(!!message);
+    this.save.setDisabled(!!message || (!this.changed && !!get(settingsStore)[this.key]));
   }
 
-  clear(): void {
-    delete this.drafts[this.key];
-  }
-
-  display(
-    parent: HTMLElement,
-    update: () => void,
-    refresh: () => void,
-    simple: () => void
-  ): void {
+  display(parent: HTMLElement, update: () => void, refresh: () => void): void {
     const selected = this.key;
     const state = get(settingsStore);
     const active = state[selected];
     const saved = state.inactiveTemplates[selected];
     const starter = resolveTemplates({ ...state, [selected]: undefined })[selected];
-    const mode = parent.createDiv({ cls: 'ks-mode' });
-    const intro = mode.createDiv();
-    intro.createEl('strong', {
-      text: active ? 'Custom template active' : 'Simple settings active',
-    });
-    intro.createEl('small', {
-      text: active
-        ? 'Switch back and keep your saved template for later.'
-        : saved
-        ? 'Your previous template is saved below.'
-        : 'Customise the example below to create your own template.',
-    });
-    if (active) button(mode, 'Use simple settings', simple).addClass('ks-simple');
+    const original = active ?? starter;
     const head = parent.createDiv({ cls: 'ks-between' });
     head.createEl('strong', { text: labels[selected] + ' template' });
     const picker = parent.createDiv({ cls: 'ks-variables' });
     picker.hidden = true;
-    const code = new TextAreaComponent(parent).setValue(
-      this.drafts[selected] ?? active ?? saved ?? starter
-    );
+    const code = new TextAreaComponent(parent).setValue(this.drafts[selected] ?? original);
     const input = code.inputEl;
     input.addClass('ks-code');
     input.spellcheck = false;
@@ -125,18 +106,23 @@ export class TemplateEditor {
     parent.createEl('small', { text: hints[selected] });
     const actions = parent.createDiv({ cls: 'ks-between' });
     const status = parent.createEl('small', { cls: 'ks-scope' });
-    const scope = () =>
-      status.setText(
-        this.drafts[selected] !== undefined
-          ? 'Previewing a draft. Save to use it for future imports.'
-          : saved && !active
-          ? 'Preview shows simple settings. Edit the code to preview your template.'
-          : 'Existing notes and highlights stay as they are.'
-      );
-    scope();
+    const scope = {
+      fileNameTemplate: 'Filenames follow your Library settings until you use a template.',
+      fileTemplate: 'New notes use the built-in layout until you use a template.',
+      highlightTemplate: 'Highlights follow your formatting choices until you use a template.',
+    };
     const edited = () => {
-      this.drafts[selected] = input.value;
-      scope();
+      if (input.value === original) delete this.drafts[selected];
+      else this.drafts[selected] = input.value;
+      discard.hidden = !this.changed;
+      if (alternative) alternative.hidden = this.changed;
+      status.setText(
+        this.changed
+          ? 'Your edits only affect the preview until you save.'
+          : active
+          ? 'Switching back keeps a copy of your template.'
+          : scope[selected]
+      );
       refresh();
     };
     code.onChange(edited);
@@ -145,7 +131,7 @@ export class TemplateEditor {
     const list = picker.createDiv();
     const toggle = button(
       head,
-      'Variable',
+      'Insert variable',
       () => {
         picker.hidden = !picker.hidden;
         toggle.setAttribute('aria-expanded', String(!picker.hidden));
@@ -175,22 +161,33 @@ export class TemplateEditor {
           (token.hidden = !token.textContent.toLowerCase().includes(text.trim().toLowerCase()))
       )
     );
-    button(actions, 'Reset code', () => {
-      code.setValue(starter);
+    let alternative: HTMLButtonElement;
+    if (active) {
+      alternative = button(actions, 'Use built-in format', () => {
+        settingsStore.actions.setTemplate(selected);
+        update();
+      });
+    } else if (saved) {
+      alternative = button(actions, 'Load saved template', () => {
+        code.setValue(saved);
+        edited();
+        input.focus();
+      });
+    }
+    const discard = button(actions, 'Discard edits', () => {
+      code.setValue(original);
       edited();
       input.focus();
-    }).addClass('ks-link');
+    });
     this.save = new ButtonComponent(actions)
-      .setButtonText(active ? 'Save changes' : 'Use custom template')
+      .setButtonText(active ? 'Save changes' : 'Use template')
       .setCta()
       .onClick(() => {
-        this.drafts[selected] = input.value;
-        refresh();
         if (this.error.textContent) return;
+        delete this.drafts[selected];
         settingsStore.actions.setTemplate(selected, input.value);
-        this.clear();
         update();
-        new Notice('Custom ' + labels[selected].toLowerCase() + ' template active.');
       });
+    edited();
   }
 }

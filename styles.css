@@ -244,7 +244,8 @@ button.ks-back:hover {
   color: #ba4b22;
 }
 
-.setting-item.ks-studio {
+.setting-item.ks-studio,
+.view-content.ks-studio {
   display: block;
   container-type: inline-size;
   --ks-soft: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
@@ -257,8 +258,46 @@ button.ks-back:hover {
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.ks-controls:not(:empty) {
-  margin-bottom: 20px;
+.ks-toolbar,
+.ks-types {
+  font-size: var(--font-ui-small);
+}
+.ks-tools {
+  display: flex;
+  gap: var(--size-4-1);
+  flex-wrap: wrap;
+}
+.ks-studio .ks-tools button {
+  font-size: var(--font-ui-smaller);
+}
+.ks-inline {
+  padding: 4px;
+  margin-top: 12px;
+}
+.ks-inline:not(.is-expanded) .ks-paper :is(.ks-markdown, pre) {
+  max-height: 24vh;
+  overflow-y: auto;
+}
+.ks-controls .ks-types {
+  padding-inline: 0;
+  margin-top: 8px;
+}
+.ks-controls .ks-types button {
+  flex: 1;
+}
+.ks-controls .mod-cta {
+  margin-inline-start: auto;
+}
+.ks-page .setting-item-description {
+  display: block;
+  white-space: normal;
+}
+button.ks-page,
+.ks-studio ~ .setting-item.mod-navigable {
+  padding-block: 8px;
+}
+.setting-item.ks-studio {
+  padding-block: 8px;
 }
 .ks-sample,
 .ks-covers,
@@ -316,7 +355,6 @@ button.ks-back:hover {
   background: transparent;
   text-decoration: underline;
 }
-.ks-mode,
 .ks-variables {
   padding: 12px;
   background: var(--background-secondary);
@@ -324,17 +362,6 @@ button.ks-back:hover {
   margin: 6px 0 12px;
   overflow-wrap: anywhere;
   font-size: var(--font-ui-small);
-}
-.ks-mode {
-  background: var(--ks-soft);
-}
-.ks-mode small {
-  margin-top: 3px;
-  display: block;
-}
-
-.ks-mode .ks-simple {
-  margin-top: 9px;
 }
 .ks-studio .ks-code,
 .ks-ignored {
@@ -454,7 +481,7 @@ button.ks-back:hover {
   font-size: var(--font-ui-medium);
 }
 /* Obsidian hides level-one headings inside the Settings window. */
-.ks-studio .ks-preview .ks-markdown h1 {
+.ks-preview .ks-markdown h1 {
   display: block;
   font-size: 1.55em;
   margin: 0 0 6px;

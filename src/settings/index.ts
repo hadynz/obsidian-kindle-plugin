@@ -1,7 +1,6 @@
 import {
   App,
   normalizePath,
-  Notice,
   PluginSettingTab,
   requireApiVersion,
   SettingDefinitionItem,
@@ -15,16 +14,16 @@ import { isVaultFolder } from '~/components/folderPicker/folders';
 import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import type { AmazonAccountRegion } from '~/models';
-import { getRenderers } from '~/rendering';
 import type { Appearance } from '~/rendering/appearance';
 import { clearSessionData } from '~/scraper';
 import { settingsStore } from '~/store';
 import type { TemplateKey } from '~/store/settingsStore';
 import { syncCancellation } from '~/sync/syncCancellation';
 
-import { labels, TemplateEditor } from './editor';
+import { labels } from './editor';
 import { Group, group, LegacyPages, page, Row, row } from './navigation';
-import { Preview, samples } from './preview';
+import { PreviewPanel } from './panel';
+import { samples } from './preview';
 import { about, companion, IgnoredModal } from './ui';
 
 const actions = settingsStore.actions;
@@ -59,6 +58,7 @@ function toggle(
 function choice<K extends 'format' | 'style' | 'personal' | 'separator'>(
   key: K,
   name: string,
+  desc: string,
   values: Appearance[K][],
   simple: () => boolean
 ): Row {
@@ -66,6 +66,7 @@ function choice<K extends 'format' | 'style' | 'personal' | 'separator'>(
     name,
     (s) => {
       s.settingEl.dataset.key = key;
+      s.setDesc(desc);
       s.addDropdown((d) => {
         d.selectEl.setAttribute('aria-label', name);
         for (const v of values) d.addOption(v, v === 'Legacy' ? 'Classic (surname-title)' : v);
@@ -81,19 +82,18 @@ function choice<K extends 'format' | 'style' | 'personal' | 'separator'>(
 export class SettingsTab extends PluginSettingTab {
   private version: string;
   private legacy?: LegacyPages;
-  private drafts: Partial<Record<TemplateKey, string>> = {};
-  private preview: Preview;
+  private preview: PreviewPanel;
 
   constructor(app: App, plugin: KindlePlugin, private fileManager: FileManager) {
     super(app, plugin);
     this.version = plugin.manifest.version;
-    this.preview = new Preview(app);
+    this.preview = new PreviewPanel(plugin);
   }
 
   hide(): void {
     this.legacy?.clear();
     this.legacy = undefined;
-    this.preview.clear();
+    this.preview.close();
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
@@ -115,81 +115,61 @@ export class SettingsTab extends PluginSettingTab {
     return [
       companion(),
       group(
-        'Settings',
+        undefined,
+        this.preview.row('Settings'),
         this.library(),
         this.sync(),
         this.notes(),
         page(
           'Templates',
+          'Edit filenames, book notes and highlights.',
           () => {
             const count = keys.filter((k) => state()[k]).length;
             return count ? String(count) + ' custom' : 'Built-in';
           },
-          group(undefined, ...keys.map((key) => this.template(key)))
+          group(undefined, this.preview.row('Custom layouts', true))
         )
       ),
       about(this.version),
     ];
   }
 
-  private template(key: TemplateKey) {
-    const name = labels[key] + ' template';
-    return page(
-      name,
-      () => (state()[key] ? 'Custom' : state().inactiveTemplates[key] ? 'Saved' : 'Built-in'),
-      group(undefined, this.previewRow(name, key))
-    );
-  }
-
-  private previewRow(name: string, key?: TemplateKey): Row {
-    return {
-      name,
-      render: ({ settingEl }) => {
-        settingEl.empty();
-        settingEl.addClass('ks-studio');
-        const form = settingEl.createDiv({ cls: 'ks-controls' });
-        const sample = settingEl.createDiv({ cls: 'ks-preview' });
-        const editor = key ? new TemplateEditor(key, this.drafts) : undefined;
-        const refresh = () => {
-          const current = state();
-          const problem = this.preview.display(
-            sample,
-            editor ? editor.preview(current) : current,
-            refresh,
-            key
-          );
-          editor?.validate(problem);
-        };
-        const render = () => {
-          form.empty();
-          if (editor) {
-            editor.display(form, render, refresh, () => {
-              editor.clear();
-              actions.setTemplate(key);
-              render();
-              new Notice('Simple settings active. Your template is saved for later.');
-            });
-          }
-          refresh();
-        };
-        render();
-        return () => this.preview.clear();
+  private custom(key: TemplateKey): Row {
+    return row(
+      labels[key] + ' template',
+      (s) => {
+        s.setDesc('Edit this format under Templates or switch back and keep a copy.');
+        s.addButton((b) =>
+          b.setButtonText('Use built-in format').onClick(() => {
+            actions.setTemplate(key);
+            this.refreshVisibility(
+              key === 'fileNameTemplate'
+                ? 'Filename'
+                : key === 'fileTemplate'
+                ? 'Include book details'
+                : 'Highlight style'
+            );
+          })
+        );
       },
-    };
+      () => !!state()[key]
+    );
   }
 
   private library() {
     const simple = () => !state().fileNameTemplate;
     return page(
       'Library',
+      'Choose a folder, name files and skip books.',
       folderName,
       group(
-        'Destination',
+        undefined,
+        this.preview.row('Destination'),
         row('Highlights folder', (s) => {
           const update = () => {
             s.setDesc(
               isVaultFolder(this.app.vault, folder())
-                ? folderName()
+                ? 'New notes go to ' + folderName() + '. Existing files stay in place.'
                 : folderName() + ' (missing)'
             );
           };
@@ -201,33 +181,19 @@ export class SettingsTab extends PluginSettingTab {
         choice(
           'format',
           'Filename',
+          'Choose how to name new book notes.',
           ['Author – Title', 'Title – Author', 'Title', 'Legacy'],
           simple
         ),
+        this.custom('fileNameTemplate'),
         toggle(
           'cleanup',
           'Remove text in parentheses',
-          'Applies to new filenames only. Original titles stay intact.',
+          'Omit parenthetical text from new filenames, including text in full-width parentheses. Book titles stay intact.',
           () => state().appearance.cleanup,
           (cleanup) => actions.setAppearance({ cleanup }),
           () => simple() || /\btitle\b/.test(state().fileNameTemplate)
-        ),
-        row('New filename', (s) => {
-          const { book, metadata } = this.preview.entry;
-          return settingsStore.subscribe((current) => {
-            try {
-              s.setDesc(
-                getRenderers(current).fileNameRenderer.render(
-                  book,
-                  current.downloadBookMetadata ? metadata : undefined
-                )
-              );
-            } catch {
-              s.setDesc('Check your filename template.');
-            }
-          });
-        }),
-        this.template('fileNameTemplate')
+        )
       ),
       group(
         'Filters',
@@ -263,25 +229,57 @@ export class SettingsTab extends PluginSettingTab {
     const ids = () => state().includeBlockIds;
     return page(
       'Notes and highlights',
+      'Style passages, comments and Kindle links.',
       () => (simple() ? state().appearance.style : 'Custom'),
       group(
-        'Formatting',
-        choice('style', 'Highlight style', ['Plain', 'Quote', 'Marked'], simple),
-        choice('separator', 'Between highlights', ['Line', 'Space', 'Dots'], simple),
-        choice('personal', 'Personal notes', ['Callout', 'Plain text', 'Italic'], simple),
+        undefined,
+        this.preview.row('Formatting'),
+        this.custom('highlightTemplate'),
+        choice(
+          'style',
+          'Highlight style',
+          'Show passages as plain text, quotes or highlighted text.',
+          ['Plain', 'Quote', 'Marked'],
+          simple
+        ),
+        choice(
+          'separator',
+          'Between highlights',
+          'Choose how to separate passages in the same note.',
+          ['Line', 'Space', 'Dots'],
+          simple
+        ),
+        choice(
+          'personal',
+          'Personal notes',
+          'Format comments you wrote alongside a highlight.',
+          ['Callout', 'Plain text', 'Italic'],
+          simple
+        ),
         toggle(
           'link',
           'Link to Kindle locations',
-          '',
+          'Add a link to open the passage in Kindle.',
           () => state().appearance.link,
           (link) => actions.setAppearance({ link }),
           simple
         ),
-        page(
-          'Preview note',
-          () => this.preview.entry.book.title.split(' (')[0],
-          group(undefined, this.previewRow('Sample book'))
-        )
+        toggle(
+          'breaks',
+          'Restore Chinese line breaks',
+          'Start a new line after sentence punctuation followed by a space.',
+          () => state().appearance.breaks,
+          (breaks) => actions.setAppearance({ breaks })
+        ),
+        toggle(
+          'legacyNote',
+          'Include book details',
+          'Add a metadata section to new notes.',
+          () => !!state().appearance.legacyNote,
+          (legacyNote) => actions.setAppearance({ legacyNote }),
+          () => !state().fileTemplate
+        ),
+        this.custom('fileTemplate')
       ),
       group(
         'Sync behavior',
@@ -291,7 +289,7 @@ export class SettingsTab extends PluginSettingTab {
             s.setDesc(
               ids()
                 ? 'New books use links to individual highlights and keep them in reading order.'
-                : 'For new books, turn on for links and reading order. When off, sync appends highlights. Back up the plugin’s tracking folder with your vault.'
+                : 'Enable links and reading order for new books. When off, sync appends highlights. Back up the plugin’s tracking folder with your vault.'
             );
           describe();
           s.addToggle((t) => {
@@ -311,33 +309,6 @@ export class SettingsTab extends PluginSettingTab {
           actions.setHideBlockIds,
           ids
         )
-      ),
-      group(
-        undefined,
-        page(
-          'More formatting',
-          () => (simple() ? '' : 'Custom highlight template'),
-          group(
-            'Formatting',
-            toggle(
-              'breaks',
-              'Restore Chinese line breaks',
-              'Start a new line after sentence punctuation followed by a space.',
-              () => state().appearance.breaks,
-              (breaks) => actions.setAppearance({ breaks })
-            ),
-            toggle(
-              'legacyNote',
-              'Include book details',
-              'Add a metadata section to new notes.',
-              () => !!state().appearance.legacyNote,
-              (legacyNote) => actions.setAppearance({ legacyNote }),
-              () => !state().fileTemplate
-            ),
-            this.template('fileTemplate'),
-            this.template('highlightTemplate')
-          )
-        )
       )
     );
   }
@@ -345,9 +316,11 @@ export class SettingsTab extends PluginSettingTab {
   private sync() {
     return page(
       'Sync',
+      'Choose an Amazon store and import options.',
       () => region().hostname,
       group(
-        'Amazon Kindle',
+        undefined,
+        this.preview.row('Amazon Kindle'),
         row(
           'Signed in to Amazon',
           (s) => {
@@ -382,7 +355,7 @@ export class SettingsTab extends PluginSettingTab {
         ),
         row('Amazon region', (s) => {
           s.settingEl.addClass('ks-region');
-          s.setDesc(region().notebookUrl);
+          s.setDesc('Select the store for your Kindle notebook. ' + region().notebookUrl);
           s.addDropdown((d) => {
             d.selectEl.setAttribute('aria-label', 'Amazon region');
             for (const k of orderedAmazonRegions()) {
@@ -394,7 +367,9 @@ export class SettingsTab extends PluginSettingTab {
                 if (!syncCancellation.isActive)
                   actions.setAmazonRegion(value as AmazonAccountRegion);
                 d.setValue(state().amazonRegion);
-                s.setDesc(region().notebookUrl);
+                s.setDesc(
+                  'Select the store for your Kindle notebook. ' + region().notebookUrl
+                );
               });
           });
         }),

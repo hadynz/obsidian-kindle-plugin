@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.4.0
+
+- Open **Preview** from any Kindle Highlights settings page, or choose **Pop out** to keep a sample note alongside your settings. See the filename, rendered note or Markdown change as you edit.
+- Find all formatting options directly in **Notes and highlights**. Library now shows the example filename only when you open the preview.
+- Switch between **Filename**, **Book** and **Highlight** on one Templates page. Try edits before saving, discard a draft or choose **Use built-in format** and keep your template for later.
+
 ## 3.3.0
 
 - Settings now open on a single page with shortcuts to Library, Sync, Notes and highlights, and Templates. See the current folder, Amazon region and formatting choices at a glance.
