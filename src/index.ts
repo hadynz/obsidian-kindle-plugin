@@ -32,7 +32,11 @@ export default class KindlePlugin extends Plugin {
   public async onload(): Promise<void> {
     console.log('Kindle Highlights plugin: loading plugin', new Date().toLocaleString());
 
-    this.fileManager = new FileManager(this.app.vault, this.app.metadataCache);
+    this.fileManager = new FileManager(
+      this.app.vault,
+      this.app.metadataCache,
+      this.manifest.dir
+    );
     const syncManager = new SyncManager(this.fileManager);
 
     await initializeStores(this, this.fileManager);

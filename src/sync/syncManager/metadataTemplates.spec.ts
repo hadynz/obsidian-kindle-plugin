@@ -84,7 +84,8 @@ describe('SyncManager metadata downloads', () => {
       book,
       undefined,
       expect.stringContaining('A highlight'),
-      1
+      1,
+      [expect.stringMatching(/^H1-/)]
     );
   });
 
@@ -97,7 +98,8 @@ describe('SyncManager metadata downloads', () => {
       book,
       metadata,
       expect.stringContaining(metadata.publisher),
-      1
+      1,
+      [expect.stringMatching(/^H1-/)]
     );
     expect(getRenderers().fileNameRenderer.render(book, metadata)).toBe(
       '2024-01-01-Example.md'

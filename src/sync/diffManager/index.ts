@@ -1,13 +1,15 @@
 import _ from 'lodash';
+import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
-import type { Highlight } from '~/models';
-import type { Book, KindleFile } from '~/models';
+import { frontMatterToBook } from '~/fileManager/mappers';
+import type { Book, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
 import { HighlightIdBlockRefPrefix } from '~/rendering/renderer';
+import { settingsStore } from '~/store';
 import { sb, StringBuffer } from '~/utils';
 
-import { diffLists, startLocation } from './helpers';
+import { diffLists, startLocation, withBlockIds } from './helpers';
 
 export type RenderedHighlight = {
   line: number;
@@ -23,7 +25,8 @@ export type DiffResult = {
 
 export class DiffManager {
   private fileBuffer: StringBuffer;
-  private renderedHighlights: RenderedHighlight[];
+  private renderedHighlights: RenderedHighlight[] = [];
+  private tracked?: Set<string>;
 
   public static async create(
     fileManager: FileManager,
@@ -39,10 +42,30 @@ export class DiffManager {
   private async load(): Promise<void> {
     const fileContents = await this.fileManager.readFile(this.kindleFile);
     this.fileBuffer = sb(fileContents);
+    const properties = this.kindleFile.frontmatter;
+    if (properties?.tracking !== undefined) {
+      const ids = await this.fileManager.tracking.read(
+        frontMatterToBook(properties),
+        properties
+      );
+      this.tracked = new Set(ids);
+      return;
+    }
     this.renderedHighlights = this.parseRenderedHighlights();
+    if (!this.renderedHighlights.length && properties?.highlightsCount !== 0) {
+      throw new Error(
+        'No block IDs or local import history found. Restore the original Kindle note from backup and retry. No highlights were added.'
+      );
+    }
   }
 
   public diff(remoteHighlights: Highlight[], byLocation = false): DiffResult[] {
+    if (this.tracked) {
+      // A partial My Clippings export is not evidence that an old passage was deleted.
+      return withBlockIds(remoteHighlights)
+        .filter((highlight) => !this.tracked.has(highlight.id))
+        .map((remoteHighlight) => ({ remoteHighlight }));
+    }
     return diffLists(remoteHighlights, this.renderedHighlights, byLocation);
   }
 
@@ -71,7 +94,11 @@ export class DiffManager {
     remoteHighlights: Highlight[],
     diffs: DiffResult[]
   ): Promise<void> {
-    const highlightRenderer = getRenderers().highlightRenderer;
+    // An existing note keeps its own mode even if the new-book preference changed.
+    const { highlightRenderer } = getRenderers({
+      ...get(settingsStore),
+      includeBlockIds: !this.tracked,
+    });
 
     const insertList = diffs
       .filter((d) => d.nextRenderedHighlight)
@@ -90,11 +117,14 @@ export class DiffManager {
       .append(appendList)
       .toString();
 
+    const ids = this.tracked && [...this.tracked, ...diffs.map((d) => d.remoteHighlight.id)];
     await this.fileManager.updateFile(
       this.kindleFile,
       remoteBook,
       modifiedFileContents,
-      Math.max(remoteHighlights.length, this.renderedHighlights.length + diffs.length)
+      ids?.length ??
+        Math.max(remoteHighlights.length, this.renderedHighlights.length + diffs.length),
+      ids
     );
   }
 }

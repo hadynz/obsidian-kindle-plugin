@@ -9,6 +9,7 @@ import { legacyKey } from '~/sync/syncManager/bookIndex';
 import { mergeFrontmatter } from '~/utils';
 
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
+import { TrackingStore } from './tracking';
 
 const SyncingStateKey = 'kindle-sync';
 const PropertyPrefix = 'kindle-';
@@ -29,6 +30,7 @@ function toKindleFile(file: TFile, data: Record<string, unknown>): KindleFile | 
   const bookId = data['kindle-bookId'] ?? nested?.bookId;
   const date = data['kindle-lastAnnotatedDate'] ?? nested?.lastAnnotatedDate;
   const frontmatter: KindleFrontmatter = {
+    tracking: 'kindle-tracking' in data ? String(data['kindle-tracking']) : undefined,
     bookId: bookId == null ? undefined : String(bookId),
     asin: flatAsin || nestedAsin || undefined,
     title: String(data['kindle-title'] ?? nested?.title ?? ''),
@@ -58,7 +60,15 @@ function parseNote(file: TFile, text: string): KindleFile | undefined {
 export default class FileManager {
   private originals = new WeakMap<KindleFile, string>();
 
-  constructor(private vault: Vault, private metadataCache: MetadataCache) {}
+  readonly tracking: TrackingStore;
+
+  constructor(
+    private vault: Vault,
+    private metadataCache: MetadataCache,
+    pluginDirectory?: string
+  ) {
+    this.tracking = new TrackingStore(vault.adapter, pluginDirectory);
+  }
 
   private async readNote(file: TFile): Promise<string> {
     for (let attempt = 1; ; attempt++) {
@@ -75,7 +85,8 @@ export default class FileManager {
 
   public async readFile(file: KindleFile): Promise<string> {
     const text = await this.readNote(file.file);
-    const current = parseNote(file.file, text)?.book;
+    const note = parseNote(file.file, text);
+    const current = note?.book;
     const expected = frontMatterToBook(file.frontmatter);
     if (
       !current ||
@@ -85,6 +96,8 @@ export default class FileManager {
     ) {
       throw new Error(`Kindle identity changed in ${file.file.path}. Sync again.`);
     }
+    // Use the revision on disk, even when Obsidian's cache still holds the previous one.
+    file.frontmatter = note.frontmatter;
     this.originals.set(file, text);
     return text;
   }
@@ -149,23 +162,32 @@ export default class FileManager {
     book: Book,
     metadata: BookMetadata,
     content: string,
-    highlightsCount: number
+    highlightsCount: number,
+    ids?: string[]
   ): Promise<void> {
     const path = normalizePath(bookFilePath(book, metadata));
     if (this.vault.getAbstractFileByPath(path)) {
       throw new Error(`A file already exists at ${path}. No note was changed.`);
     }
-    await this.vault.create(path, this.generateBookContent(book, content, highlightsCount));
+    const tracking = ids && (await this.tracking.stage(book, ids));
+    if (syncCancellation.isCancelled) return;
+    await this.vault.create(
+      path,
+      this.generateBookContent(book, content, highlightsCount, tracking)
+    );
   }
 
   public async updateFile(
     kindleFile: KindleFile,
     remoteBook: Book,
     content: string,
-    highlightsCount: number
+    highlightsCount: number,
+    ids?: string[]
   ): Promise<void> {
     const { file } = kindleFile;
-    const next = this.generateBookContent(remoteBook, content, highlightsCount);
+    const tracking = ids && (await this.tracking.stage(remoteBook, ids));
+    if (syncCancellation.isCancelled) return;
+    const next = this.generateBookContent(remoteBook, content, highlightsCount, tracking);
     const update = (current: string): string => {
       if (this.originals.get(kindleFile) !== current) {
         throw new Error(`${file.path} changed during sync. Sync again.`);
@@ -187,7 +209,12 @@ export default class FileManager {
    * (b) rendered book highlights
    * Uses flat properties format compatible with Obsidian's properties system
    */
-  private generateBookContent(book: Book, content: string, highlightsCount: number): string {
+  private generateBookContent(
+    book: Book,
+    content: string,
+    highlightsCount: number,
+    tracking?: string
+  ): string {
     const frontmatter = bookToFrontMatter(book, highlightsCount);
 
     // Use flat properties format for better Obsidian compatibility
@@ -197,6 +224,8 @@ export default class FileManager {
       [`${PropertyPrefix}author`]: frontmatter.author,
       [`${PropertyPrefix}highlightsCount`]: frontmatter.highlightsCount,
     };
+
+    if (tracking) flatProperties['kindle-tracking'] = tracking;
 
     // Only add optional fields if they exist
     if (frontmatter.asin) {

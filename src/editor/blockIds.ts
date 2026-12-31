@@ -20,7 +20,8 @@ function hiddenIds(view: EditorView, files: FileManager, plugin: Plugin): Decora
   const { state, hasFocus } = view;
   if (!state.field(editorLivePreviewField, false)) return Decoration.none;
   const file = state.field(editorInfoField, false)?.file;
-  if (!file || !files.mapToKindleFile(file)) return Decoration.none;
+  const note = file && files.mapToKindleFile(file);
+  if (!note || note.frontmatter.tracking !== undefined) return Decoration.none;
 
   // Respect Obsidian's parser. In particular, a sample ID in a code fence isn't a block.
   const blocks = plugin.app.metadataCache.getFileCache(file)?.blocks;

@@ -270,12 +270,32 @@ export class SettingsTab extends PluginSettingTab {
     }
     this.template('highlightTemplate');
     this.toggle(
-      'hideBlockIds',
-      'Hide block IDs in Live Preview',
-      'IDs stay in Markdown for links and sync. Edit a line to reveal its ID.',
-      state.hideBlockIds,
-      actions.setHideBlockIds
+      'includeBlockIds',
+      'Include block IDs',
+      'Let other notes link to individual highlights. Applies to new books only.',
+      state.includeBlockIds,
+      (include) => {
+        actions.setIncludeBlockIds(include);
+        this.display();
+        this.controls
+          .querySelector<HTMLElement>('[data-key="includeBlockIds"] .checkbox-container')
+          ?.focus({ preventScroll: true });
+      }
     );
+    if (state.includeBlockIds) {
+      this.toggle(
+        'hideBlockIds',
+        'Hide block IDs in Live Preview',
+        'Edit a line to reveal its ID. This also applies to existing block IDs.',
+        state.hideBlockIds,
+        actions.setHideBlockIds
+      );
+    } else {
+      this.controls.createEl('small', {
+        cls: 'ks-mode',
+        text: 'New highlights go at the end of each note. Back up the plugin’s local tracking folder with your vault.',
+      });
+    }
     const more = button(
       this.controls,
       'More formatting',

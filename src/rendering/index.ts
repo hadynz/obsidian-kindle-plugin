@@ -12,7 +12,8 @@ export const DefaultFileNameTemplate = filenameTemplates.Legacy;
 export const DefaultFileTemplate = bookTemplate;
 export const DefaultHighlightTemplate = defaultHighlightTemplate;
 
-type RenderSettings = Pick<Settings, TemplateKey | 'appearance'>;
+type RenderSettings = Pick<Settings, TemplateKey | 'appearance'> &
+  Partial<Pick<Settings, 'includeBlockIds'>>;
 
 // Preview, initial imports and subsequent syncs use the same active templates.
 // Inactive templates are deliberately excluded until the user restores one.
@@ -41,7 +42,8 @@ export function getRenderers(settings: RenderSettings = get(settingsStore)): {
     highlightTemplate,
     settings.highlightTemplate
       ? { ...appearance, legacyHighlight: appearance.legacyCustomHighlight }
-      : appearance
+      : appearance,
+    settings.includeBlockIds
   );
   return {
     fileNameRenderer: new FileNameRenderer(fileNameTemplate, settings.appearance),

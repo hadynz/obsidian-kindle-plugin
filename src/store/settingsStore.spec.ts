@@ -23,6 +23,7 @@ async function load(previous: Partial<Settings> | null, localPath?: string) {
 it('gives a new vault simple defaults and preserves the output of an existing vault', async () => {
   await load(null);
   expect(get(settingsStore).appearance).toEqual(defaultAppearance);
+  expect(get(settingsStore).includeBlockIds).toBe(false);
   const previous = {
     highlightsFolder: 'Reading',
     fileTemplate: '{{ highlights }}',
@@ -30,12 +31,23 @@ it('gives a new vault simple defaults and preserves the output of an existing va
   };
   await load(previous);
   expect(get(settingsStore)).toMatchObject({ ...previous, appearance: legacyAppearance });
+  expect(get(settingsStore).includeBlockIds).toBe(true);
   actions.setAppearance({ cleanup: false });
   expect(get(settingsStore).appearance).toEqual({
     ...legacyAppearance,
     legacyTitle: false,
     cleanup: false,
   });
+});
+
+it('preserves the Live Preview preference independently of the new book default', async () => {
+  await load({ appearance: defaultAppearance, hideBlockIds: false });
+  expect(get(settingsStore)).toMatchObject({ includeBlockIds: true, hideBlockIds: false });
+  actions.setIncludeBlockIds(false);
+  await load(get(settingsStore));
+  expect(get(settingsStore)).toMatchObject({ includeBlockIds: false, hideBlockIds: false });
+  actions.setIncludeBlockIds(true);
+  expect(get(settingsStore)).toMatchObject({ includeBlockIds: true, hideBlockIds: false });
 });
 
 it('stores inactive templates across restarts and restores each independently', async () => {

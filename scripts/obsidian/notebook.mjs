@@ -31,6 +31,7 @@ export async function prepare(plugin) {
 let mode = 'initial';
 let requests = 0;
 let addFirstHighlight = false;
+let addSecondHighlight = false;
 let revision = 0;
 const book = (id) =>
   `<div class="kp-notebook-library-each-book" id="${id}"><h2 class="kp-notebook-searchable">Shared title</h2><p class="kp-notebook-searchable">By: Person ${id}</p><input id="kp-notebook-annotated-date" value="Monday November ${
@@ -88,6 +89,7 @@ function serve(req, res) {
   const more = id !== 'EMPTY' && mode !== 'initial' && !isSecond;
   res.end(
     row(id, isSecond ? 2 : 1) +
+      (id === 'EMPTY' && addSecondHighlight ? row(id, 2) : '') +
       (id === 'ONE' && isSecond && revision
         ? row('ONE', 3).replace('Text for ONE 3', 'Text for ONE 1') +
           note(4) +
@@ -188,13 +190,44 @@ export default async (o) => {
     assert.equal(requests, beforeRepeat);
     console.log('unchanged after a date-only update: zero highlight requests');
 
+    // Opt out after upgrading. The next new book should be clean while ONE
+    // and TWO continue using their original references.
+    await o.closeModals();
+    await o.openSettings();
+    const settings = await o.window((w) => w.title.startsWith('Settings'));
+    try {
+      await settings.click('.ks-nav [data-tab="Notes"]');
+      await settings.click('[data-key="includeBlockIds"] .checkbox-container');
+    } finally {
+      settings.close();
+      await o.closeSettings();
+    }
+    await o.command('kindle-sync');
     addFirstHighlight = true;
     await run();
     const withNewBook = await notes();
     assert.equal(requests - beforeRepeat, 1);
     assert.equal(withNewBook.length, 3);
-    assert(withNewBook.some((note) => note.content.includes('Text for EMPTY 1')));
-    console.log('previously empty notebook: exactly one new request and one new note');
+    const clean = withNewBook.find((note) => note.content.includes('Text for EMPTY 1'));
+    assert(clean.content.includes('kindle-tracking: local-'));
+    assert(!clean.content.includes('^ref-'));
+    const resync = () =>
+      o.evaluate(
+        setup +
+          `
+      const f=app.vault.getFileByPath(${JSON.stringify(clean.path)});
+      await a.resync(p.fileManager.mapToKindleFile(f))`
+      );
+    addSecondHighlight = true;
+    await resync();
+    const updated = (await notes()).find((n) => n.path === clean.path);
+    assert(updated.content.includes('Text for EMPTY 2'));
+    assert(!updated.content.includes('^ref-'));
+    await resync();
+    const repeated = (await notes()).find((n) => n.path === clean.path);
+    assert.equal(repeated.content, updated.content);
+    assert.equal(requests - beforeRepeat, 3);
+    console.log('new clean book and byte-identical single-book resync alongside linked books');
 
     // Simulate a note created by the older plugin. Preserve the user's block links.
     await o.evaluate(String.raw`

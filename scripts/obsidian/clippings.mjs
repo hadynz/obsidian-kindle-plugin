@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Exercise location-based insertion in a vault that uses block references.
+export function prepare(plugin) {
+  fs.writeFileSync(
+    path.join(plugin, 'data.json'),
+    JSON.stringify({ includeBlockIds: true, appearance: {} })
+  );
+}
+
 const entry = (location, text, type = 'Highlight') =>
   [
     'Reading Notes (Ada Example)',

@@ -1,5 +1,12 @@
 // Run with node scripts/obsidian/run.mjs out scripts/obsidian/block-ids.mjs.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// An existing installation that hid IDs must still be opted in on upgrade.
+export function prepare(plugin) {
+  fs.writeFileSync(path.join(plugin, 'data.json'), JSON.stringify({ hideBlockIds: true }));
+}
 
 export default async function (o) {
   const legacy = '^ref-1252';
