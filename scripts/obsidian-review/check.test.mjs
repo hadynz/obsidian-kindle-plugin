@@ -63,12 +63,17 @@ test('warning increases fail independently of line numbers and unrelated fixes',
 
 test('preview flags API calls above the manifest minimum and recommends replacing deprecated APIs', async () => {
   const findings = await scanExample(`
-    import { Vault } from 'obsidian';
-    export function find(vault: Vault, names: string[]) {
-      return names.contains('kindle') && vault.getAbstractFileByPath('kindle');
+    import { App, ButtonComponent } from 'obsidian';
+    export function example(app: App, button: ButtonComponent, names: string[]) {
+      app.loadLocalStorage('key');
+      button.setDestructive();
+      return names.contains('kindle');
     }
   `);
-  const api = findings.find((r) => r.ruleId === 'obsidianmd/no-unsupported-api');
+  const unsupported = findings.filter((r) => r.ruleId === 'obsidianmd/no-unsupported-api');
+  assert.equal(unsupported.length, 1);
+  const [api] = unsupported;
+  assert.match(api.message, /ButtonComponent\.setDestructive/);
   assert(api && !isBlocking(api));
   assert.equal(levelOf(api), 'warning');
   const deprecated = findings.find((r) => r.ruleId === '@typescript-eslint/no-deprecated');

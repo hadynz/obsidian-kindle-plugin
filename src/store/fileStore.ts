@@ -1,4 +1,3 @@
-import _ from 'lodash';
 import { readable } from 'svelte/store';
 
 import { ee } from '~/eventEmitter';
@@ -48,9 +47,9 @@ const createFileStore = () => {
           }));
         set({
           fileCount: files.length,
-          highlightCount: _.sumBy(
-            files,
-            (file) => Number(file.frontmatter?.highlightsCount) || 0
+          highlightCount: files.reduce(
+            (total, file) => total + (Number(file.frontmatter?.highlightsCount) || 0),
+            0
           ),
           books,
         });

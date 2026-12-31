@@ -22,10 +22,10 @@ Working conventions and decisions for AI-assisted development on this repo.
 
 ## Set Up and Check a Fresh Copy
 
-No tools are needed beyond git and Node. There is no lockfile, on purpose (`.npmrc`), so use `npm install`, not `npm ci`.
+No tools are needed beyond git and Node. Use `npm ci` for a reproducible install. Commit `package-lock.json` alongside dependency changes.
 
 ```bash
-npm install     # about 2 minutes; also installs the pre-commit hook
+npm ci          # installs locked dependencies and the pre-commit hook
 npm run lint    # tsc, svelte-check, eslint, directory review
 npm run test    # jest; specs sit beside the code as src/**/*.spec.ts
 npm run build   # directory checks, webpack and release files
@@ -75,6 +75,6 @@ node scripts/obsidian/run.mjs out scripts/obsidian/amazon-login.mjs
 - **Merging a new version releases it to users.** Change the version only when asked for a release, with `node scripts/release.mjs bump <version>`, and write its notes in `CHANGELOG.md`
 - **Merges** use `--no-ff` (preserves PR history). Exception: Foreman, the owner's automation, squash-merges its own PRs
 - **Batch work** (3+ PRs) uses an integration branch, not direct-to-master
-- **Pre-commit hooks** run lint-staged. Never bypass with `--no-verify`
+- **Pre-commit hooks** check staged TypeScript with ESLint and staged JS, CSS and Markdown with Prettier. Never bypass with `--no-verify`
 - **`gh` CLI auth** may differ from SSH auth. Verify with `gh auth status` at session start
 - **Manual validation** required for all new user-facing features. Owner tests locally in Obsidian vault before release.

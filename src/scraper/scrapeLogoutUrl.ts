@@ -26,7 +26,7 @@ const scrapeLogoutUrl = async (): Promise<LogoutUrl> => {
   const { dom, didNavigateUrl } = await loadRemoteDom(kindleReaderUrl);
 
   let logoutUrl: string = null;
-  const isStillLoggedIn = !didNavigateUrl.contains('signin');
+  const isStillLoggedIn = !didNavigateUrl.includes('signin');
 
   if (isStillLoggedIn) {
     const signoutHrefUrl = parseSignoutLink(dom);

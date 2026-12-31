@@ -1,5 +1,3 @@
-import faker from 'faker';
-
 import type { Book, Highlight } from '~/models';
 
 import HighlightRenderer from './highlightRenderer';
@@ -24,9 +22,9 @@ describe('HighlightRenderer', () => {
 
   describe('render', () => {
     const book: Book = {
-      id: faker.datatype.uuid(),
+      id: 'ref-123',
       title: 'Book title',
-      author: faker.name.findName(),
+      author: 'Taylor Smith',
     };
 
     it('anchors standalone notes when a template only renders the note', () => {
@@ -71,8 +69,8 @@ describe('HighlightRenderer', () => {
         'createdDate template variable is set when highlight creation date is set',
         (createdDate: Date, template: string, expected: string) => {
           const highlight: Highlight = {
-            id: faker.datatype.uuid(),
-            text: faker.lorem.sentence(),
+            id: 'ref-123',
+            text: 'A sample passage.',
             createdDate,
           };
 
@@ -85,7 +83,7 @@ describe('HighlightRenderer', () => {
     it('appLink template variable is set when a book has an ASIN value', () => {
       const myBook: Book = { ...book, asin: 'A1234' };
       const highlight: Highlight = {
-        id: faker.datatype.uuid(),
+        id: 'ref-123',
         text: 'highlighted text',
       };
 
@@ -97,7 +95,7 @@ describe('HighlightRenderer', () => {
 
     it('appLink template variable is undefined when a book is missing an ASIN value', () => {
       const highlight: Highlight = {
-        id: faker.datatype.uuid(),
+        id: 'ref-123',
         text: 'highlighted text',
       };
 
@@ -133,7 +131,7 @@ describe('HighlightRenderer', () => {
     it('Only leading and trailing lines in a template are always trimmed', () => {
       const templateWithTrailingLines = '\n\n{{text}}\n\n{{location}}\n\n';
       const highlight: Highlight = {
-        id: faker.datatype.uuid(),
+        id: 'ref-123',
         text: 'highlighted text',
         location: '110',
       };
@@ -150,7 +148,7 @@ describe('HighlightRenderer', () => {
 {{ text }}`;
 
       const highlight: Highlight = {
-        id: faker.datatype.uuid(),
+        id: 'ref-123',
         text: 'highlighted text',
       };
 

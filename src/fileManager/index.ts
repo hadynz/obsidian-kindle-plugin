@@ -78,7 +78,7 @@ export default class FileManager {
         if (attempt === 3 || syncCancellation.isCancelled) {
           throw new Error(`Could not read ${file.path}. Check that it is available locally.`);
         }
-        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+        await new Promise((resolve) => window.setTimeout(resolve, 100 * attempt));
       }
     }
   }
@@ -105,9 +105,23 @@ export default class FileManager {
   private markdownFiles(): TFile[] {
     const folder = normalizePath(get(settingsStore).highlightsFolder);
     const root = folder === '/' || folder === '';
-    return this.vault
-      .getMarkdownFiles()
-      .filter(({ path }) => (root ? !path.includes('/') : path.startsWith(folder + '/')));
+    const start = root ? this.vault.getRoot() : this.vault.getAbstractFileByPath(folder);
+    if (!start) return [];
+    if (!(start instanceof TFolder))
+      throw new Error('The highlights destination is not a folder.');
+
+    // Only inspect the selected subtree. For vault-root imports, the plugin
+    // has always excluded subfolders to avoid matching unrelated notes.
+    const files: TFile[] = [];
+    const pending = [start];
+    while (pending.length) {
+      for (const entry of pending.pop().children) {
+        if (entry instanceof TFile && entry.extension.toLowerCase() === 'md')
+          files.push(entry);
+        else if (!root && entry instanceof TFolder) pending.push(entry);
+      }
+    }
+    return files;
   }
 
   private async inspectNote(file: TFile): Promise<KindleFile | undefined> {
@@ -137,12 +151,9 @@ export default class FileManager {
   }
 
   public mapToKindleFile(file: TAbstractFile): KindleFile | undefined {
-    if (file instanceof TFolder) return;
+    if (!(file instanceof TFile)) return;
     try {
-      return toKindleFile(
-        file as TFile,
-        this.metadataCache.getFileCache(file as TFile)?.frontmatter
-      );
+      return toKindleFile(file, this.metadataCache.getFileCache(file)?.frontmatter);
     } catch {
       return;
     }
@@ -218,7 +229,7 @@ export default class FileManager {
     const frontmatter = bookToFrontMatter(book, highlightsCount);
 
     // Use flat properties format for better Obsidian compatibility
-    const flatProperties: Record<string, any> = {
+    const flatProperties: Record<string, unknown> = {
       [`${PropertyPrefix}bookId`]: frontmatter.bookId,
       [`${PropertyPrefix}title`]: frontmatter.title,
       [`${PropertyPrefix}author`]: frontmatter.author,
@@ -275,7 +286,7 @@ export default class FileManager {
           delete newData[SyncingStateKey];
 
           // Add flat properties
-          const flatProperties: Record<string, any> = {
+          const flatProperties: Record<string, unknown> = {
             [`${PropertyPrefix}bookId`]: oldFrontmatter.bookId,
             [`${PropertyPrefix}title`]: oldFrontmatter.title,
             [`${PropertyPrefix}author`]: oldFrontmatter.author,
@@ -304,7 +315,7 @@ export default class FileManager {
           await this.vault.modify(kindleFile.file, updatedContent);
 
           // Give Obsidian time to process
-          await new Promise((resolve) => setTimeout(resolve, 50));
+          await new Promise((resolve) => window.setTimeout(resolve, 50));
 
           migrated++;
         } else if (fileCache?.frontmatter?.[`${PropertyPrefix}bookId`]) {

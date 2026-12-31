@@ -16,12 +16,13 @@ jest.mock('~/eventEmitter', () => {
   };
 });
 
+const { ee } = jest.requireMock<{ ee: { emit: jest.Mock } }>('~/eventEmitter');
+
 describe('SyncCancellation', () => {
   let cancellation: SyncCancellation;
 
   beforeEach(() => {
     cancellation = new SyncCancellation();
-    const { ee } = jest.requireMock('~/eventEmitter');
     ee.emit.mockClear();
   });
 
@@ -48,14 +49,12 @@ describe('SyncCancellation', () => {
   });
 
   it('emits syncCancelRequested on cancel()', () => {
-    const { ee } = jest.requireMock('~/eventEmitter');
     cancellation.start('amazon');
     cancellation.cancel();
     expect(ee.emit).toHaveBeenCalledWith('syncCancelRequested');
   });
 
   it('emits syncCancelled with summary on complete() after cancel', () => {
-    const { ee } = jest.requireMock('~/eventEmitter');
     cancellation.start('amazon');
     cancellation.setTotalCount(5);
     cancellation.incrementSynced();
@@ -70,7 +69,6 @@ describe('SyncCancellation', () => {
   });
 
   it('does not emit syncCancelled on complete() without cancel', () => {
-    const { ee } = jest.requireMock('~/eventEmitter');
     cancellation.start('amazon');
     cancellation.setTotalCount(3);
     cancellation.incrementSynced();

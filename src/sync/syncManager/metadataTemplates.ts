@@ -17,15 +17,18 @@ const fileNameFields: (keyof BookMetadata)[] = ['publicationDate', 'isbn'];
 function referencesMetadata(value: unknown, fields: string[]): boolean {
   if (Array.isArray(value)) return value.some((child) => referencesMetadata(child, fields));
   if (!(value instanceof nodes.Node)) return false;
-  if (value instanceof nodes.Symbol && fields.includes(value.value)) return true;
+  const kind: unknown = value.typename;
+  if (typeof kind !== 'string') return false;
+  if (
+    kind === 'Symbol' &&
+    'value' in value &&
+    typeof value.value === 'string' &&
+    fields.includes(value.value)
+  )
+    return true;
 
   // Included and inherited templates can receive the current context.
-  if (
-    value instanceof nodes.Include ||
-    value instanceof nodes.Extends ||
-    value instanceof nodes.Import ||
-    value instanceof nodes.FromImport
-  ) {
+  if (['Include', 'Extends', 'Import', 'FromImport'].includes(kind)) {
     return true;
   }
 

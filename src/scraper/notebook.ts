@@ -1,5 +1,5 @@
 import cheerio, { Root } from 'cheerio';
-import { remote, Session } from 'electron';
+import { remote } from 'electron';
 
 import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
@@ -41,8 +41,7 @@ export function cursor($: Root, field: string): string {
 }
 
 async function request(url: string): Promise<Root> {
-  const electron = remote as { session: { fromPartition(name: string): Session } };
-  const session = electron.session.fromPartition('persist:kindle-highlights');
+  const session = remote.session.fromPartition('persist:kindle-highlights');
   if (!session.fetch)
     throw new NotebookError('Update the Obsidian desktop installer to sync with Amazon.');
   const response = await session.fetch(url, {
@@ -72,7 +71,7 @@ async function request(url: string): Promise<Root> {
 // Use the login window's cookie partition without opening a window per page.
 // The renderer can't pass an AbortSignal across Electron's remote bridge.
 export async function notebookPage(query = ''): Promise<Root> {
-  let deadline: ReturnType<typeof setTimeout>;
+  let deadline: number;
   let cancel: () => void;
   try {
     const dom = await Promise.race([
@@ -80,7 +79,7 @@ export async function notebookPage(query = ''): Promise<Root> {
       new Promise<never>((_, reject) => {
         cancel = () => reject(new NotebookError('Sync cancelled.'));
         ee.on('syncCancelRequested', cancel);
-        deadline = setTimeout(
+        deadline = window.setTimeout(
           () =>
             reject(new NotebookError('Amazon took too long to respond. Try syncing again.')),
           30000
@@ -95,7 +94,7 @@ export async function notebookPage(query = ''): Promise<Root> {
       'Could not reach the Kindle notebook. Check your connection and try again.'
     );
   } finally {
-    clearTimeout(deadline);
+    window.clearTimeout(deadline);
     ee.off('syncCancelRequested', cancel);
   }
 }

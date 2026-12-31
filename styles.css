@@ -191,7 +191,7 @@
 .ks-nav button {
   flex: 1;
 }
-.ks-studio span:has(> svg) {
+.ks-studio .ks-icon {
   display: inline-flex;
   align-items: center;
 }
@@ -253,7 +253,7 @@
   display: flex;
 }
 .ks-studio .ks-controls .setting-item:first-of-type,
-.ks-studio :is(h4, small, .ks-styles) + .setting-item {
+.ks-studio :is(.ks-section-heading, small, .ks-styles) + .setting-item {
   border-top: 0;
 }
 .ks-studio .setting-item-info {
@@ -280,18 +280,31 @@
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
-.ks-studio .ks-controls :is(h3, h4),
+.setting-group .setting-items.ks-studio-group {
+  background: transparent;
+  box-shadow: none;
+}
+.setting-group .setting-items.ks-studio-group > .setting-item.ks-studio-host {
+  display: block;
+  background: transparent;
+  padding: 0;
+}
+.ks-studio .ks-controls .setting-item-heading {
+  padding: 0;
+  border: 0;
+}
 .ks-studio .ks-markdown :is(h1, h2) {
   padding-inline: 0;
 }
-.ks-controls h3 {
+.ks-studio .ks-panel-heading .setting-item-name {
   margin: 0 0 8px;
   font-size: var(--font-ui-large);
   letter-spacing: -0.02em;
+  font-weight: var(--font-semibold);
 }
-.ks-controls h4 {
+.ks-studio .ks-section-heading .setting-item-name {
   margin: 16px 0 7px;
-  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
 }
 .ks-studio .ks-link {
   color: var(--text-accent);
@@ -447,7 +460,7 @@
   box-shadow: inset 3px 0 2px #0002, 0 2px 3px #0002;
   border-radius: 2px 4px 4px 2px;
   background: linear-gradient(155deg, #18476a 36%, #ed9964 37%, #ae4731);
-  color: white;
+  color: #fff;
   font: bold 10px/1.1 Georgia, serif;
   text-shadow: 0 1px 2px #0009;
   padding: 2px 0;
@@ -505,7 +518,7 @@
 }
 /* Obsidian hides level-one headings inside the Settings window. */
 .ks-studio .ks-preview .ks-markdown h1 {
-  display: block !important;
+  display: block;
   font-size: 1.55em;
   margin: 0 0 6px;
 }
@@ -648,7 +661,7 @@ a.ks-companion {
     font-size: var(--font-ui-smaller);
     padding: 6px 2px;
   }
-  .ks-studio .ks-nav span:has(> svg) {
+  .ks-studio .ks-nav .ks-icon {
     display: none;
   }
 }

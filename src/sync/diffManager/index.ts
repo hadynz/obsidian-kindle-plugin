@@ -1,4 +1,3 @@
-import _ from 'lodash';
 import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
@@ -70,7 +69,7 @@ export class DiffManager {
   }
 
   private parseRenderedHighlights(): RenderedHighlight[] {
-    const needle = _.escapeRegExp(HighlightIdBlockRefPrefix);
+    const needle = HighlightIdBlockRefPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const endsWithRegex = new RegExp(`(?:^|\\s)${needle}([\\w-]+)\\s*$`);
 
     return this.fileBuffer

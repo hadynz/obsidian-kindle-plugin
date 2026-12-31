@@ -1,4 +1,4 @@
-import type { MetadataCache, Vault } from 'obsidian';
+import { type MetadataCache, TFile, TFolder, type Vault } from 'obsidian';
 
 import type { Book, Highlight } from '~/models';
 import { settingsStore } from '~/store';
@@ -10,6 +10,7 @@ jest.mock(
   'obsidian',
   () => ({
     normalizePath: (path: string) => path,
+    TFile: class {},
     TFolder: class {},
   }),
   { virtual: true }
@@ -33,13 +34,14 @@ function setup() {
       return Promise.resolve();
     }),
   };
+  const folder = Object.assign(new TFolder(), { children: records });
   const vault = {
     adapter,
-    getMarkdownFiles: () => records,
-    getAbstractFileByPath: (path: string) => records.find((file) => file.path === path),
+    getAbstractFileByPath: (path: string) =>
+      path === 'Books' ? folder : records.find((file) => file.path === path),
     read: (file: { text: string }) => Promise.resolve(file.text),
     create: jest.fn((path: string, text: string) => {
-      records.push({ path, text });
+      records.push(Object.assign(new TFile(), { path, text, extension: 'md' }));
       return Promise.resolve();
     }),
     process: jest.fn((file: { text: string }, update: (text: string) => string) => {

@@ -56,7 +56,8 @@ export default class SyncAmazon {
       }
       if (syncCancellation.isCancelled) return;
       if (failed) ee.emit('syncSessionPartial');
-      else if (targets && planned.length > books.length) ee.emit('syncSessionSuccess', 'retry');
+      else if (targets && planned.length > books.length)
+        ee.emit('syncSessionSuccess', 'retry');
       else ee.emit('syncSessionSuccess');
     } catch (error) {
       if (!syncCancellation.isCancelled) ee.emit('syncSessionFailure', String(error));
@@ -146,7 +147,7 @@ export default class SyncAmazon {
         ee.emit('syncBookSuccess', book, highlights, added);
 
         if (index < books.length - 1) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
         }
       } catch (error) {
         if (syncCancellation.isCancelled) break;

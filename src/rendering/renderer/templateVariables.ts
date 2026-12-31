@@ -1,5 +1,3 @@
-import moment from 'moment';
-
 import type { Book, BookHighlight, BookMetadata, Highlight } from '~/models';
 import { parseAuthors, shortenTitle } from '~/utils';
 
@@ -79,7 +77,7 @@ export const commonTemplateVariables = (book: Partial<Book>): FileNameTemplateVa
     title: shortenTitle(book.title),
     shortTitle: shortenTitle(book.title),
     longTitle: book.title,
-    lastAnnotatedDate: moment(book.lastAnnotatedDate).format('YYYY-MM-DD').toString(),
+    lastAnnotatedDate: window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD').toString(),
     ...authorsTemplateVariables(book.author),
   };
 };
@@ -119,7 +117,7 @@ export const fileTemplateVariables = (
     url: book.url,
     imageUrl: book.imageUrl,
     lastAnnotatedDate: book.lastAnnotatedDate
-      ? moment(book.lastAnnotatedDate).format('YYYY-MM-DD').toString()
+      ? window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD').toString()
       : undefined,
     appLink: generateAppLink(book.asin),
     isbn: metadata?.isbn,
