@@ -33,6 +33,8 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 - **Clear sync progress + cancellation** — During sync, the plugin shows a ribbon + status bar indicator, rich step-by-step progress messages, and a detailed activity log you can copy for debugging. You can also cancel an in-progress sync (it will stop after the current step/book completes).
 
+- **Kindle export limits** — If Amazon hides or cuts off a highlight, sync skips that book and continues with the rest of your library. Your existing note stays unchanged. The summary shows the book and location when available. If the full highlight becomes available, choose **Retry failed books**.
+
 - **Sync non-Amazon books** — Sync your highlights by uploading your `My Clippings.txt` file from your Kindle device
 
 - **Enriched metadata** — Download extra book details from your regional Amazon store when your templates use them. Turn this off under **Sync**.

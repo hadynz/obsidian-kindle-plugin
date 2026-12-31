@@ -4,7 +4,7 @@ import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, KindleFile } from '~/models';
 import { scrapeBooks, scrapeHighlightsForBook } from '~/scraper';
-import { NotebookError } from '~/scraper/notebook';
+import { BookExportLimitError, NotebookError } from '~/scraper/notebook';
 import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
@@ -157,9 +157,14 @@ export default class SyncAmazon {
         }
       } catch (error) {
         if (syncCancellation.isCancelled) break;
-        if (error instanceof NotebookError) throw stoppedAt(book, error);
+        if (error instanceof NotebookError && !(error instanceof BookExportLimitError))
+          throw stoppedAt(book, error);
         failed++;
-        ee.emit('syncBookFailure', book, String(error));
+        ee.emit(
+          'syncBookFailure',
+          book,
+          error instanceof BookExportLimitError ? error.reason : String(error)
+        );
       }
     }
     return failed;

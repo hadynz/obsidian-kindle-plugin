@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.4.1
+
+- When Amazon hides or shortens a highlight because of an export limit, sync now skips that book and continues with the rest of your library. Your existing note stays unchanged.
+- The summary names the affected book and shows the Kindle location when available. Choose **Retry failed books** if the complete highlights become available.
+- Thanks to [@kenchan](https://github.com/kenchan) for identifying the problem and adding book and location details in [#371](https://github.com/hadynz/obsidian-kindle-plugin/pull/371).
+
 ## 3.4.0
 
 - Open **Preview** from any Kindle Highlights settings page, or choose **Pop out** to keep a sample note alongside your settings. See the filename, rendered note or Markdown change as you edit.

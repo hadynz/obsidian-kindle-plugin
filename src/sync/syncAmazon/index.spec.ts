@@ -3,7 +3,7 @@ import { get } from 'svelte/store';
 import { store } from '~/components/syncModal/store';
 import { ee } from '~/eventEmitter';
 import type { KindleFile } from '~/models';
-import { NotebookError } from '~/scraper/notebook';
+import { BookExportLimitError, NotebookError } from '~/scraper/notebook';
 import { settingsStore } from '~/store';
 import type SyncManager from '~/sync/syncManager';
 
@@ -71,8 +71,12 @@ it('keeps vault failures in the completion summary without advancing the last su
 });
 
 it('stops on an unexpected notebook page without saving a book', async () => {
+  const books = [book, { ...book, asin: 'NEXT' }];
+  mockBooks.mockResolvedValueOnce(books);
+  manager.planAmazonSync.mockResolvedValueOnce({ books, files: {} });
   mockRows.mockRejectedValueOnce(new NotebookError('unexpected page'));
   await amazon.startSync();
+  expect(mockRows).toHaveBeenCalledTimes(1);
   expect(get(store).syncError).toContain('unexpected page');
   expect(manager.syncBook).not.toHaveBeenCalled();
 });
@@ -84,14 +88,15 @@ it('names the book and place where a sync or resync stops', async () => {
   manager.planAmazonSync.mockResolvedValueOnce({ books: [titled], files: {} });
   mockRows
     .mockRejectedValueOnce(new NotebookError('Sign in again.'))
-    .mockRejectedValueOnce(new NotebookError('too long.', ' (Location 12)'));
+    .mockRejectedValueOnce(new BookExportLimitError('12'));
   await amazon.startSync();
   expect(get(store).syncError).toBe('Error: Sync stopped at "Example (2)": Sign in again.');
   await amazon.resync({ book } as KindleFile);
   ee.off('resyncFailure', onFailure);
+  expect(manager.resyncBook).not.toHaveBeenCalled();
   expect(onFailure).toHaveBeenCalledWith(
     { book },
-    'Error: Sync stopped at "Example" (Location 12): too long.'
+    `Error: Sync stopped at "Example" (Location 12): a highlight exceeds Amazon's export limit.`
   );
 });
 
@@ -172,6 +177,40 @@ describe('Amazon check history', () => {
     expect(readChecks().TEST.empty).toBe(true);
     expect(readChecks().TWO).toBeNull();
     expect(get(store).syncError).toContain('Expired');
+  });
+
+  it('continues past an export limit and retries only that book without recording a full success', async () => {
+    const limited = { ...dated, asin: 'LIMITED' };
+    const later = { ...dated, asin: 'LAST' };
+    const books = [dated, limited, later];
+    mockBooks.mockResolvedValue(books);
+    manager.planAmazonSync.mockResolvedValue({ books, files });
+    const lastSuccess = get(settingsStore).lastSyncDate;
+    mockRows.mockResolvedValueOnce([]).mockRejectedValueOnce(new BookExportLimitError('456'));
+    await amazon.startSync();
+
+    expect(manager.syncBook).toHaveBeenCalledTimes(2);
+    expect(manager.syncBook).toHaveBeenNthCalledWith(1, dated, [], files);
+    expect(manager.syncBook).toHaveBeenNthCalledWith(2, later, [], files);
+    expect(get(store).status).toBe('sync:complete');
+    expect(get(store).erroredJobs).toEqual([
+      {
+        book: limited,
+        reason:
+          "Amazon's export limit affected a highlight (Location 456). This book was left unchanged.",
+      },
+    ]);
+    expect(get(settingsStore).lastSyncDate).toBe(lastSuccess);
+    expect(readChecks().TEST.empty).toBe(true);
+    expect(readChecks().LIMITED).toBeNull();
+    expect(readChecks().LAST.empty).toBe(true);
+
+    mockRows.mockClear();
+    await amazon.startSync([limited.asin]);
+    expect(mockRows).toHaveBeenCalledTimes(1);
+    expect(mockRows).toHaveBeenCalledWith(limited, expect.any(Function), expect.any(Function));
+    expect(readChecks().LIMITED.empty).toBe(true);
+    expect(get(store).erroredJobs).toEqual([]);
   });
 
   it('does not reuse old results after failed or cancelled writes', async () => {

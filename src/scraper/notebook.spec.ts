@@ -1,6 +1,6 @@
 import { ee } from '~/eventEmitter';
 
-import { checkNextPage } from './notebook';
+import { BookExportLimitError, checkNextPage } from './notebook';
 import scrapeHighlights from './scrapeBookHighlights';
 import scrapeBooks from './scrapeBooks';
 
@@ -189,6 +189,26 @@ it.each([
     await expect(scrapeHighlights(book)).rejects.toThrow(message);
   }
 );
+
+it.each(['hidden', 'truncated'])(
+  'rejects the whole book for a %s highlight on a later page',
+  async (kind) => {
+    respond(page('Page: 1', 'more'));
+    respond(
+      page('Page: 2').replace(
+        'id="highlight"',
+        `id="highlight" class="kp-notebook-highlight-${kind}"`
+      )
+    );
+    await expect(scrapeHighlights(book)).rejects.toBeInstanceOf(BookExportLimitError);
+  }
+);
+
+it('keeps a repeated cursor fatal even if a highlight is restricted', async () => {
+  respond(page('Page: 1', 'repeat'));
+  respond(page('Page: 2', 'repeat') + '<div class="kp-notebook-highlight-hidden"></div>');
+  await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+});
 
 it('locates a highlight past the export limit only when the marker is in its row', async () => {
   const marker = '<div class="kp-notebook-highlight-truncated"></div>';

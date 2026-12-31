@@ -4,7 +4,13 @@ import { ee } from '~/eventEmitter';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
 
-import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
+import {
+  BookExportLimitError,
+  checkNextPage,
+  cursor,
+  notebookPage,
+  requireNotebook,
+} from './notebook';
 
 export const mapTextToColor = (highlightClasses: string): Highlight['color'] => {
   const matches = /\bkp-notebook-highlight-(yellow|pink|orange|blue)\b/.exec(highlightClasses);
@@ -22,12 +28,10 @@ const parseHighlights = ($: Root): Highlight[] => {
     requireNotebook($(field).closest(rowSelector).length > 0);
   }
   const limited = $('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated').first();
-  const location = limited.closest(rowSelector).find('#kp-annotation-location').val();
-  requireNotebook(
-    !limited.length,
-    "a highlight exceeds Amazon's export limit.",
-    location ? ` (Location ${location})` : ''
-  );
+  if (limited.length) {
+    const location = limited.closest(rowSelector).find('#kp-annotation-location').val();
+    throw new BookExportLimitError(location);
+  }
 
   return highlightsEl.map((highlightEl): Highlight => {
     const header = $('#annotationNoteHeader', highlightEl)
@@ -73,9 +77,9 @@ const scrapeBookHighlights = async (
     );
     token = cursor(dom, 'annotations-next-page-start');
     state = cursor(dom, 'content-limit-state');
+    checkNextPage(token, seen);
     const highlights = parseHighlights(dom);
     requireNotebook(highlights.length > 0 || (!token && seen.size === 0));
-    checkNextPage(token, seen);
     for (const highlight of highlights) {
       if (highlight.text || highlight.note) results.push(highlight);
       else skipped++;

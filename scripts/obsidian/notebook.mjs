@@ -33,9 +33,12 @@ let requests = 0;
 let addFirstHighlight = false;
 let addSecondHighlight = false;
 let revision = 0;
+let restrictExport = false;
 const book = (id) =>
   `<div class="kp-notebook-library-each-book" id="${id}"><h2 class="kp-notebook-searchable">Shared title</h2><p class="kp-notebook-searchable">By: Person ${id}</p><input id="kp-notebook-annotated-date" value="Monday November ${
-    id === 'ONE' && revision
+    mode === 'limited' && id !== 'EMPTY'
+      ? 24
+      : id === 'ONE' && revision
       ? 18 + revision
       : id === 'EMPTY'
       ? addFirstHighlight
@@ -89,6 +92,10 @@ function serve(req, res) {
   const more = id !== 'EMPTY' && mode !== 'initial' && !isSecond;
   res.end(
     row(id, isSecond ? 2 : 1) +
+      (mode === 'limited' && !isSecond && id !== 'EMPTY' ? row(id, 6) : '') +
+      (restrictExport && id === 'ONE' && isSecond
+        ? row(id, 7).replace('kp-notebook-highlight-yellow', 'kp-notebook-highlight-truncated')
+        : '') +
       (id === 'EMPTY' && addSecondHighlight ? row(id, 2) : '') +
       (id === 'ONE' && isSecond && revision
         ? row('ONE', 3).replace('Text for ONE 3', 'Text for ONE 1') +
@@ -274,6 +281,35 @@ export default async (o) => {
     await o.expect('0 added');
     await o.expect('1 book checked');
     console.log('retried the failed book from the completion screen');
+
+    // A new passage on page one must not be written if page two is restricted.
+    mode = 'limited';
+    restrictExport = true;
+    const original = await one();
+    await run();
+    await o.expect('Sync finished with errors');
+    await o.expect('Retry failed books');
+    await o.expect('Location 1237');
+    assert.equal(await one(), original);
+    const two = async () => (await notes()).find((n) => n.path.startsWith('TWO-')).content;
+    const later = await two();
+    assert(later.includes('Text for TWO 6'));
+    await o.until(
+      'earlier resync notices to clear',
+      () => o.evaluate("return !document.querySelector('.notice')"),
+      12
+    );
+    await o.screenshot('export-limit');
+    const beforeRetry = requests;
+    restrictExport = false;
+    await o.evaluate("document.querySelector('.kp-shelf-modal .actions .mod-cta').click()");
+    await o.expect('Sync complete');
+    assert.equal(requests - beforeRetry, 2);
+    assert((await one()).includes('Text for ONE 6'));
+    assert.equal(await two(), later);
+    console.log(
+      'export limit preserved the first note, updated the next and retried only the restricted book'
+    );
   } finally {
     server.close();
     login.close();
