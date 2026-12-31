@@ -4,13 +4,17 @@ import { remote } from 'electron';
 import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 
-export class NotebookError extends Error {}
+export class NotebookError extends Error {
+  constructor(message: string, readonly place = '') {
+    super(message);
+  }
+}
 
 const signIn = 'Amazon sign-in required. Sign in again and retry the sync.';
 const unexpected = 'Amazon returned an unexpected Kindle notebook page. Sync stopped.';
 
-export function requireNotebook(condition: boolean): void {
-  if (!condition) throw new NotebookError(unexpected);
+export function requireNotebook(condition: boolean, reason = unexpected, place = ''): void {
+  if (!condition) throw new NotebookError(reason, place);
 }
 
 const maxNotebookPages = 1000;
