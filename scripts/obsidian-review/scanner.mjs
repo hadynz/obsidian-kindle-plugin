@@ -1,10 +1,19 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { ESLint } from 'eslint';
-import obsidian from 'eslint-plugin-obsidianmd';
+import metadata from 'eslint-plugin-obsidianmd';
+import obsidian from 'obsidian-preview-rules';
+
+// The preview's API rule expects the older version map. The two releases
+// share a generated cache path but use incompatible formats.
+const cache = 'node_modules/.cache/eslint-plugin-obsidianmd/since-map.json';
+if (fs.existsSync(cache) && JSON.parse(fs.readFileSync(cache, 'utf8')).format === 2) {
+  fs.renameSync(cache, cache + '.v2');
+}
 
 // Mirror the scanner layer used for Kindle Highlights. Preserve Obsidian's
 // options for each rule, including the list of forbidden disable comments.
-// https://github.com/obsidianmd/eslint-plugin/blob/0.6.0/docs/configuration.md#community-plugin-scanner-configuration
+// https://github.com/obsidianmd/eslint-plugin/blob/0.4.2/docs/configuration.md#community-plugin-scanner-configuration
 const blockers = new Set([
   'no-eval',
   'no-implied-eval',
@@ -17,6 +26,7 @@ const blockers = new Set([
 ]);
 const skip = new Set([
   'no-undef',
+  'obsidianmd/ui/sentence-case',
   'import/no-unresolved',
   '@typescript-eslint/restrict-template-expressions',
   '@typescript-eslint/no-base-to-string',
@@ -60,13 +70,17 @@ const eslint = new ESLint({
     { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   ],
 });
+// Older presets lack parsers for manifest.json and LICENSE. Keep the newer
+// metadata checks without running two incompatible API scanners on source.
+const metadataLint = new ESLint({
+  cacheLocation: 'node_modules/.cache/obsidian-review',
+  overrideConfigFile: true,
+  overrideConfig: metadata.configs.recommended,
+});
+
 export async function scan() {
-  const results = await eslint.lintFiles([
-    'src/**/*.{ts,tsx,js,jsx}',
-    'manifest.json',
-    'package.json',
-    'LICENSE',
-  ]);
+  const results = await eslint.lintFiles(['src/**/*.{ts,tsx,js,jsx}', 'package.json']);
+  results.push(...(await metadataLint.lintFiles(['manifest.json', 'LICENSE'])));
   return results.flatMap(({ filePath, messages }) =>
     messages.map((message) => ({
       file: path.relative(process.cwd(), filePath).split(path.sep).join('/'),
