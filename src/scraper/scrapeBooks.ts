@@ -62,7 +62,6 @@ const scrapeBooks = async (
     const page = parseBooks(dom, region);
     const number = seen.size + 1;
     token = cursor(dom, 'library-next-page-start');
-    requireNotebook(page.length > 0 || (!token && seen.size === 0));
     checkNextPage(token, seen);
     for (const book of page) {
       if (books.has(book.asin)) continue;
