@@ -1,0 +1,107 @@
+# Kindle Highlights user guide
+
+[Installation and first import](../README.md#get-started) · [Settings](#settings) · [Import history](#how-kindle-highlights-remembers-imports) · [Troubleshooting](#troubleshooting) · [Privacy](#network-and-file-access)
+
+## Import highlights
+
+Open **Kindle Highlights: Sync highlights** from the command palette. Choose **Save to** to browse your vault or create a folder with **New folder**. Select **Use this folder** to confirm. Changing the destination leaves existing notes where they are.
+
+The plugin looks for existing notes in the selected folder and its subfolders. If you choose **Vault root**, it only checks top-level notes. Keep using the same destination when you switch sources so the plugin can find matching books.
+
+### Amazon Kindle
+
+Choose your store under **Settings → Kindle Highlights → Sync → Amazon region**. The setting shows the notebook URL for that region. Supported stores include the US, Canada, the UK, Germany, France, Italy, Spain, the Netherlands, India and Japan.
+
+Select **Amazon Kindle** and sign in when prompted. The plugin reads the books and annotations available in Kindle Notebook. A book in your Kindle library may have no entry in the notebook. For personal documents, try one of the file imports below.
+
+Enable **Sync on startup** to check Amazon when Obsidian opens. To stop an import, choose **Cancel sync**. Notes already saved stay in your vault.
+
+### My Clippings.txt
+
+Connect your Kindle by USB and select `My Clippings.txt` from its documents folder. This file can include notes from books you added to the device yourself. Highlights you made in another Kindle app may be missing.
+
+Turn on **Sync → Remember the last file** to reuse the file on this device. If the file is missing or unreadable, you’ll be asked to select it again. Choose **Forget file** to clear the saved path.
+
+### Kindle HTML export
+
+Save the HTML notebook exports from your Kindle app on your computer. Choose **Kindle HTML export → Choose HTML files** and select one or more `.html` or `.htm` files. This option is available from version 3.7.0.
+
+- Each file should contain one book with English **Highlight** and **Note** headings. Titles, passages and personal notes can be in any language.
+- The plugin combines overlapping exports with the same title and author in a single import. It keeps page numbers separate from Kindle locations and preserves standalone notes.
+- An unreadable file is skipped in full. The other files still import. Check **Sync details** for the filename and reason.
+- To add new passages, export again and select the updated files. The plugin does not watch the files for changes.
+
+## Check a sync result
+
+Select a group such as **Updated** or **Unchanged**, or search by title, author, ASIN or note path. Select a book to see how the plugin chose its note, how many highlights it found and how many it added. **Open note** takes you to the Markdown file.
+
+For Amazon, **First seen** identifies the notebook page where the book appeared. If the annotation date hasn’t changed, the plugin can skip the download. In that case you’ll see the reason instead of highlight counts. A retry shows only the books you retried.
+
+For My Clippings, **First entry** gives the first line where the plugin recognised that book. If entries were skipped, the summary lists their starting lines.
+
+**View last sync results** reopens the latest run until the next sync or plugin restart. Signing out or changing Amazon region clears Amazon results.
+
+## Review possible book matches
+
+If a book could match more than one note, the plugin continues with the rest of the import. Choose **Review matches** to compare the title, author and shared highlights. If you see several candidates, choose a path to check the counts for that note.
+
+- **Use existing note** adds missing highlights and keeps your edits.
+- **Keep separate** creates a new note, adding a number if the filename is taken.
+- **Skip for now** leaves this book untouched. **Review later** lets you return during the same session. After a restart, sync again to rebuild the list.
+
+Choose **Review choices**, check the summary, then select **Apply choices**. Clear **Remember this choice for future syncs** for a one-time decision. To forget a saved choice for the current folder, open **Settings → Kindle Highlights → Library → Book matches → Manage**. Forgetting a choice leaves both notes intact.
+
+## Settings
+
+Open **Settings → Kindle Highlights**. Settings search is available in Obsidian 1.13.0 and later.
+
+- **Library** controls the folder and filename. You can remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching ignores case and includes partial titles. You can also right-click a synced book to ignore it.
+- **Sync** controls the Amazon region, startup sync and remembered clippings file. **Download book details** fetches the ISBN, publisher and page count from Amazon product pages when a template needs them.
+- **Notes and highlights** controls the style and spacing of passages, personal notes, Kindle links, book details, Chinese line breaks and block IDs. For a blank line between passages, set **Between highlights** to **Space**.
+- **Templates** lets you customise filenames, book notes and individual highlights with [Nunjucks](https://mozilla.github.io/nunjucks/). Choose **Use template** to activate your draft. **Use built-in format** switches back to the standard controls. **Load saved template** reopens your custom draft.
+
+Choose **Preview** to experiment with a sample book. Switch between **Live Preview** and **Markdown**, or choose **Pop out** to keep the preview visible as you change sections. Closing settings also closes the preview.
+
+Filename and book layout changes apply to new notes. Highlight formatting applies to newly imported passages. Existing notes stay in place.
+
+## How Kindle Highlights remembers imports
+
+**Include block IDs** is off by default for new installations. Changing it in **Notes and highlights** affects books you import for the first time. Existing books keep their tracking method.
+
+- **Off** keeps generated IDs out of the text. Later imports append new highlights at the end, even if they appear earlier in the book. Editing or deleting a passage locally keeps it from being imported again.
+- **On** adds an Obsidian block ID to each passage. You can link to the passage from another note. These IDs also let the plugin insert new highlights in reading order when it has suitable positions. **Hide block IDs in Live Preview** reveals an ID when you edit its line. Source mode always shows the IDs.
+
+### Back up your import history
+
+For books without block IDs, the `kindle-tracking` property in each note points to a list of imported IDs in the plugin’s `tracking` folder. Those lists contain no passages or personal notes. You can rename the note without losing its history.
+
+Keep `.obsidian/plugins/obsidian-kindle-plugin/tracking/` with your vault backups. Include it when moving the vault or syncing between devices and keep a copy before uninstalling. Update the plugin on each device because older versions may duplicate highlights. If the history is missing or damaged, the plugin leaves that book untouched. Restore the folder from a backup or the device that last imported the book and retry.
+
+### Remove block IDs from existing notes
+
+Open **Settings → Kindle Highlights → Notes and highlights → Review notes** or run **Remove or restore Kindle block IDs** from the command palette. This local check looks for links in Markdown, Canvas and Bases files across the vault.
+
+1. Expand **Preview** to inspect a sample. The plugin skips a note if it finds a link to one of its block IDs or cannot verify the IDs. Check any links from outside the vault yourself.
+2. Deselect books you want to keep as they are. Choose **Convert** to back up the selected notes and move their IDs into local tracking. New highlights will be appended. Your preference for new books stays the same.
+3. To undo a conversion, open **Review backups → Restore**. Automatic restore requires an unchanged converted note at its original path. If you edited, moved or synced the note, recover the original text manually from the backup.
+
+**Migration backups contain the full text of your original notes, including personal writing.** Each JSON file in the plugin’s `migration-backups` folder records the `path` and `original` text. The files stay there until you remove them or uninstall the plugin. Keep the separate `tracking` folder for future imports.
+
+## Troubleshooting
+
+| What happened                                    | What to check                                                                                                                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A book is missing                                | Check the selected Amazon region and notebook, the file you imported, ignored titles and pending matches. A personal document may only be available through a file import.                    |
+| Amazon could not display a highlight             | Check the original in Kindle for images or tables. The plugin keeps readable notes and continues with the book.                                                                               |
+| Amazon reports an export limit                   | A hidden or truncated highlight causes the plugin to skip that book and leave its note unchanged. Other books continue. If the full passage becomes available, choose **Retry failed books**. |
+| A Kindle link only works once                    | Some desktop readers ignore a second location in an open book. Close the Kindle app and try the next link. See [#330](https://github.com/hadynz/obsidian-kindle-plugin/issues/330).           |
+| A template change hasn’t updated past highlights | The plugin preserves existing Markdown. Check **Preview** to see how new passages will look.                                                                                                  |
+
+If you [report an issue](https://github.com/hadynz/obsidian-kindle-plugin/issues/new/choose), include the source, operating system, plugin version, Obsidian version and steps to reproduce it. Review logs and samples for private text, paths, account details and cookies before sharing them.
+
+## Network and file access
+
+- **Amazon.** The plugin signs in to the selected regional store and reads Kindle Notebook. It can also load book covers and optional details from Amazon. Other plugins, including plugins in other vaults, may be able to access the Amazon session until it expires. Select **Settings → Kindle Highlights → Sync → Sign out** after importing, or use a file import. Read [Obsidian’s guidance on plugin security](https://obsidian.md/help/plugin-security).
+- **Local files.** File imports read the files you choose, which can be outside your vault. Only My Clippings offers to remember a path, and it stays on that device. The plugin searches your selected destination for existing notes.
+- **Logs and templates.** **Copy log** writes to your clipboard only when you choose it. The plugin does not read the clipboard. Templates compile locally. Only use templates you trust.
+- **re:read.** The sync window and settings link to the iPhone app’s website with `utm_source=obsidian`. The link contains no book, vault or account details.

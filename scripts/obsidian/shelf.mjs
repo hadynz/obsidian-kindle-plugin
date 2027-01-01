@@ -18,6 +18,23 @@ export default async function (o) {
   await o.evaluate("await app.vault.createFolder('Reading/Kindle')");
   await o.command('kindle-sync');
   await o.expect('Import highlights');
+  // Inset focus rings follow each row's corners inside the group's border.
+  for (const [selector, top] of [
+    ['select', true],
+    ['.destination', false],
+  ]) {
+    const [radius, corners] = await o.evaluate(`
+      const group = document.querySelector('.kp-shelf-modal .choices');
+      const field = group.querySelector('${selector}');
+      field.focus();
+      const outer = getComputedStyle(group);
+      const row = getComputedStyle(field.closest('.row'));
+      return [parseFloat(outer.borderTopLeftRadius) - parseFloat(outer.borderTopWidth),
+        [row.borderTopLeftRadius, row.borderTopRightRadius, row.borderBottomLeftRadius, row.borderBottomRightRadius].map(parseFloat)];
+    `);
+    assert(radius > 0);
+    assert.deepEqual(corners, top ? [radius, radius, 0, 0] : [0, 0, radius, radius]);
+  }
   await selectFolder('Reading/Kindle');
   await o.evaluate(
     "const source=document.querySelector('.modal select'); source.value='my-clippings'; source.dispatchEvent(new Event('change'))"

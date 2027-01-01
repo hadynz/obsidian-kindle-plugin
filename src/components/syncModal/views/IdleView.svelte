@@ -89,7 +89,8 @@
 <style>
   .choices {
     border: 1px solid var(--background-modifier-border);
-    border-radius: 12px;
+    --row-radius: 11px;
+    border-radius: calc(var(--row-radius) + 1px);
     overflow: hidden;
   }
   .row,
@@ -119,6 +120,12 @@
     font-size: var(--font-ui-medium);
     font-size: min(var(--font-ui-medium), max(14px, 5cqi));
     white-space: nowrap;
+  }
+  .row:first-child {
+    border-radius: var(--row-radius) var(--row-radius) 0 0;
+  }
+  .row:last-child {
+    border-radius: 0 0 var(--row-radius) var(--row-radius);
   }
   .row:hover,
   .promo button:hover {
@@ -157,6 +164,7 @@
   }
   .row select {
     appearance: none;
+    border-radius: inherit;
     position: absolute;
     inset: 0;
     width: 100%;
