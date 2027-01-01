@@ -66,7 +66,7 @@ export default async function (o) {
   await o.closeModals();
   await o.evaluate(`
    await app.vault.create('books/Quiet.md','---\\nkindle-title: "Quiet Places: Field Notes"\\nkindle-author: Ada Example\\nkindle-asin: SAMPLE\\nkindle-bookId: 12\\n---\\nMy edits ^ref-12\\n');
-   await app.vault.create('books/The Last Lecture.md','Private journal');
+   await app.vault.create('books/Books/The Last Lecture.md','Private journal');
  `);
   await sync(books.map((_, i) => clip(i)).join('') + clip(0, 2) + clip(1, 2) + clip(0, 3));
   await o.expect('9 books');
@@ -88,7 +88,7 @@ export default async function (o) {
   await click('.results-list .entry');
   await o.expect('Line 1');
   await o.expect('Book details');
-  assert((await visible()).includes('books/The Way of Kings.md'));
+  assert((await visible()).includes('books/Books/The Way of Kings.md'));
   assert((await visible()).includes('Already tracked'));
   await o.screenshot('detail');
   await click('.back');
@@ -136,13 +136,13 @@ export default async function (o) {
     'right note opened',
     () =>
       o.evaluate(
-        "return !document.querySelector('.kp-shelf-modal')&&app.workspace.getActiveFile()?.path==='books/The Way of Kings.md'"
+        "return !document.querySelector('.kp-shelf-modal')&&app.workspace.getActiveFile()?.path==='books/Books/The Way of Kings.md'"
       ),
     5
   );
   assert.equal(
     await o.evaluate(
-      "return app.vault.read(app.vault.getFileByPath('books/The Last Lecture.md'))"
+      "return app.vault.read(app.vault.getFileByPath('books/Books/The Last Lecture.md'))"
     ),
     'Private journal'
   );

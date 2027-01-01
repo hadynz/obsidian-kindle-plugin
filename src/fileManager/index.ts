@@ -10,7 +10,7 @@ import { syncCancellation } from '~/sync/syncCancellation';
 import { mergeFrontmatter, readFrontmatter } from '~/utils';
 import { legacyKey } from '~/utils/bookIdentity';
 
-import { validateLinkPath, writeHighlights } from './individual';
+import { ensureFolder, validateLinkPath, writeHighlights } from './individual';
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
 import { migrateProperties, parseNote, toKindleFile } from './properties';
 import { recoverHeader } from './recovery';
@@ -77,8 +77,8 @@ export default class FileManager {
     if (!(start instanceof TFolder))
       throw new Error('The highlights destination is not a folder.');
 
-    // Only inspect the selected subtree. For vault-root imports, the plugin
-    // has always excluded subfolders to avoid matching unrelated notes.
+    // Root imports include old top-level books and the new Books folder.
+    // Never descend into unrelated folders or subfolders of Books at root.
     const files: TFile[] = [];
     const pending = [start];
     let next: TFolder | undefined;
@@ -86,7 +86,11 @@ export default class FileManager {
       for (const entry of next.children) {
         if (entry instanceof TFile && entry.extension.toLowerCase() === 'md')
           files.push(entry);
-        else if (!root && entry instanceof TFolder) pending.push(entry);
+        else if (
+          entry instanceof TFolder &&
+          (!root || (next === start && entry.path === 'Books'))
+        )
+          pending.push(entry);
       }
     }
     return files;
@@ -170,7 +174,7 @@ export default class FileManager {
         );
       validateLinkPath(path);
       const folder = path.slice(path.lastIndexOf('/') + 1, -3);
-      layout = { folder, filename: settings.highlightFilename };
+      layout = { folder, filename: settings.highlightFilename, inBooks: true };
       const embed = baseEmbed(settings.highlightsFolder);
       body = getRenderers(settings).fileRenderer.renderWithHighlights(
         { book, highlights: content, metadata },
@@ -184,6 +188,8 @@ export default class FileManager {
     const tracking = ids && (await this.tracking.stage(book, ids));
     if (cancelled()) return;
     const next = this.generateBookContent(book, body, highlightsCount, tracking, layout);
+    await ensureFolder(this.vault, path.slice(0, path.lastIndexOf('/')));
+    if (cancelled()) return;
     if (layout && typeof content !== 'string') {
       await writeHighlights(this.vault, path, layout, book, content, settings, cancelled);
       if (cancelled()) return;
@@ -265,7 +271,7 @@ export default class FileManager {
     if (tracking) flatProperties['kindle-tracking'] = tracking;
     if (layout) {
       flatProperties['kindle-highlightLayout'] = layout.filename;
-      flatProperties['kindle-highlightFolder'] = layout.folder;
+      flatProperties['kindle-highlightFolder'] = 'Highlights/' + layout.folder;
     }
 
     // Only add optional fields if they exist

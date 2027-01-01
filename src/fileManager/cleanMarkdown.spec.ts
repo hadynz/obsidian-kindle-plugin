@@ -550,14 +550,14 @@ describe('reviewing book matches', () => {
     const { sync, records, manager } = setup();
     await sync([passage], cloud);
     const original = records[0].text;
-    records[0].path = 'Books/Jo Reader – A Book.md';
+    records[0].path = 'Books/Books/Jo Reader – A Book.md';
     const controller = manager();
     const match = await pending(controller, device);
     expect(await controller.applyMatches([{ match, remember: true }])).toMatchObject([
       { match, added: 2 },
     ]);
     expect(records[0].text).toEqual(original);
-    expect(records[1].path).toBe('Books/Jo Reader – A Book (2).md');
+    expect(records[1].path).toBe('Books/Books/Jo Reader – A Book (2).md');
     expect(await sync(match.highlights, device)).toBe(0);
     expect(records).toHaveLength(2);
   });

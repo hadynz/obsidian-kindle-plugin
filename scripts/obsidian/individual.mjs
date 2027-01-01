@@ -78,12 +78,31 @@ export default async function (o) {
     ) +
     entry('Field Notes', 135, 'A trail is a memory made visible.') +
     entry('Morning Pages', 31, 'A new page invites a different answer.');
-  const title = 'books/Ada Vale – Field Notes.md';
+  const title = 'books/Books/Ada Vale – Field Notes.md';
   const child = 'books/Highlights/Ada Vale – Field Notes/Field Notes 48.md';
   await toggle(true);
+  await o.openSettings();
+  const settings = await o.settingsWindow();
+  try {
+    await o.settingsPage(settings, 'Templates');
+    await settings.click('.ks-types button:last-child');
+    const code = await settings.evaluate("return document.querySelector('.ks-code').value");
+    assert.match(code, /## My thoughts/);
+    await settings.evaluate(
+      "const el=document.querySelector('.ks-code');el.value=el.value.replace('## My thoughts','## Questions');el.dispatchEvent(new Event('input',{bubbles:true}));"
+    );
+    await settings.click('.ks-controls .mod-cta');
+    await o.sleep(400);
+    await settings.screenshot('template');
+  } finally {
+    settings.close();
+    await o.closeSettings();
+  }
   await sync(first);
+  assert.match(read(child), /## Questions/);
+  assert.doesNotMatch(read(child), /## My thoughts/);
   assert.match(read(title), /!\[\[books\/Book highlights.base\]\]/);
-  assert.match(read(child), /\[\[books\/Ada Vale – Field Notes\]\]/);
+  assert.match(read(child), /\[\[books\/Books\/Ada Vale – Field Notes\]\]/);
   await o.evaluate("app.vault.setConfig('propertiesInDocument','hidden')");
   await open(title);
   console.log(await base());
@@ -101,15 +120,18 @@ export default async function (o) {
   await sync(next);
   await sync(next);
   assert.equal(read(child), edited);
-  assert.match(read('books/Ada Vale – Letters.md'), /A single book note/);
+  assert.match(read('books/Books/Ada Vale – Letters.md'), /A single book note/);
   await open(title);
   assert.match(await base(), /3 results[\s\S]+birds[\s\S]+landmark[\s\S]+trail/);
   await o.screenshot('book');
   await open(child);
   await o.expect('A personal thought.');
   await o.screenshot('highlight');
-  await open('books/Ada Vale – Morning Pages.md');
+  await open('books/Books/Ada Vale – Morning Pages.md');
   assert.match(await base(), /1 result[\s\S]+different answer/);
+  await o.openNote('books/Book highlights.base');
+  await o.expect('4 results');
+  await o.screenshot('all-highlights');
   await o.openNote('books/Kindle Library.base');
   await o.expect('3 results');
   await o.screenshot('library');

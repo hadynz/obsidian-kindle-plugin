@@ -25,6 +25,7 @@ export class MemoryVault {
   };
   readonly vault = {
     adapter: this.adapter,
+    createFolder: jest.fn(() => Promise.resolve(this.folder([]))),
     read: jest.fn((file: { text: string }) => Promise.resolve(file.text)),
     getAbstractFileByPath: jest.fn((path: string) =>
       path === 'Books' ? this.books : this.files.find((file) => file.path === path)

@@ -10,9 +10,12 @@ const SyncingStateKey = 'kindle-sync';
 
 function highlightLayout(data: Record<string, unknown>): HighlightLayout | undefined {
   const filename = data['kindle-highlightLayout'];
-  const folder = data['kindle-highlightFolder'];
-  if (filename === undefined && folder === undefined) return;
-  // The stored folder is one component, never an arbitrary vault path.
+  const stored = data['kindle-highlightFolder'];
+  if (filename === undefined && stored === undefined) return;
+  // Legacy books sit beside Highlights. New books live in Books and record
+  // the fixed Highlights/ prefix. Only accept a single folder name after it.
+  const inBooks = typeof stored === 'string' && stored.startsWith('Highlights/');
+  const folder = inBooks ? stored.slice('Highlights/'.length) : stored;
   if (
     (filename !== 'book' && filename !== 'location') ||
     typeof folder !== 'string' ||
@@ -22,7 +25,7 @@ function highlightLayout(data: Record<string, unknown>): HighlightLayout | undef
     !data['kindle-tracking']
   )
     throw new Error('Invalid individual highlight properties.');
-  return { filename, folder };
+  return { filename, folder, inBooks };
 }
 
 // Older plugin versions left a nested block alongside newer flat properties.

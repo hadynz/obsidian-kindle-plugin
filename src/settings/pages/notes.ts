@@ -29,7 +29,7 @@ export function notesPage(
           const enabled = basesEnabled(app);
           s.setDesc(
             enabled
-              ? 'Create a linked note for each passage and a table in the book note. Existing books keep their layout.'
+              ? 'Create a linked note per passage and a table in the book note. Edit the layout under Templates → Highlight note. Existing books keep their layout.'
               : 'Enable the Bases core plugin in Obsidian 1.9.10 or later to use individual notes.'
           );
           s.addToggle((t) => {

@@ -11,6 +11,7 @@ import { readFrontmatter } from '~/utils';
 import { MemoryVault } from '../../tests/memoryVault';
 
 import FileManager from './index';
+import { upgradeHighlightsBase } from './individual';
 
 jest.mock(
   'obsidian',
@@ -28,7 +29,7 @@ const book: Book = { title: 'Field Notes', author: 'Ada', id: '1' };
 const middle: Highlight = { text: 'A trail', note: 'Attached', location: '40-42', id: '2' };
 const tied: Highlight = { text: 'More', location: '40', id: '3' };
 const first: Highlight = { text: 'Opening', location: '1', id: '4' };
-const path = 'Books/Ada – Field Notes.md';
+const path = 'Books/Books/Ada – Field Notes.md';
 const folder = 'Books/Highlights/Ada – Field Notes/';
 const base = 'Books/Book highlights.base';
 
@@ -73,6 +74,7 @@ beforeEach(() => {
   settingsStore.actions.setDownloadBookMetadata(false);
   settingsStore.actions.setFileTemplate(undefined);
   settingsStore.actions.setHighlightTemplate(undefined);
+  settingsStore.actions.setTemplate('individualTemplate');
 });
 
 it('embeds one shared Base and keeps child notes out of book matching', async () => {
@@ -85,10 +87,15 @@ it('embeds one shared Base and keeps child notes out of book matching', async ()
   ]);
   expect(file(path).text).toContain('![[Books/Book highlights.base]]');
   expect(file(path).text).not.toContain(middle.text);
-  expect(file(base).text).toContain('note.book == this.file.asLink()');
+  expect(file(base).text).toContain(
+    'this.file.ext == "base" || note.book == this.file.asLink()'
+  );
+  expect(readFrontmatter(file(path).text).data['kindle-highlightFolder']).toBe(
+    'Highlights/Ada – Field Notes'
+  );
   const child = readFrontmatter(children()[0].text);
   expect(child.data).toMatchObject({
-    book: '[[Books/Ada – Field Notes]]',
+    book: '[[Books/Books/Ada – Field Notes]]',
     author: 'Ada',
     passage: 'A trail',
     location: 40,
@@ -105,6 +112,55 @@ it('embeds one shared Base and keeps child notes out of book matching', async ()
   await sync([middle], { ...book, id: '7', title: 'Another' });
   expect(files.filter((f) => f.path.endsWith('.base'))).toHaveLength(1);
   expect(file(base).text).toContain('Keep my custom views');
+});
+
+it('upgrades only untouched shared Bases and respects concurrent edits', async () => {
+  const { sync, file, vault } = setup();
+  await sync([first]);
+  const shared = file(base);
+  const updated = shared.text;
+  const original = updated.replace('this.file.ext == "base" || ', '');
+  expect(original).not.toBe(updated);
+  const api = { ...vault, getFileByPath: file, cachedRead: vault.read } as unknown as Vault;
+  await upgradeHighlightsBase(api, 'Missing');
+  shared.text = original + '\n# Custom';
+  await upgradeHighlightsBase(api, 'Books');
+  expect(vault.process).not.toHaveBeenCalled();
+  shared.text = original;
+  vault.process.mockImplementationOnce((target, change) => {
+    target.text = change(target.text + '\n# Personal');
+    return Promise.resolve(target.text);
+  });
+  await upgradeHighlightsBase(api, 'Books');
+  expect(shared.text).toBe(original + '\n# Personal');
+  shared.text = original.replace(/\n/g, '\r\n');
+  await upgradeHighlightsBase(api, 'Books');
+  await upgradeHighlightsBase(api, 'Books');
+  expect(shared.text).toBe(updated);
+  expect(vault.process).toHaveBeenCalledTimes(2);
+});
+
+it('leaves an occupied Books path untouched before writing highlights or the Base', async () => {
+  const { sync, files, vault } = setup();
+  const occupied = await vault.create('Books/Books', 'Private file');
+  await expect(sync([first])).rejects.toThrow('Expected a folder');
+  expect(files).toEqual([occupied]);
+  expect(occupied.text).toBe('Private file');
+});
+
+it('continues a legacy book directly inside a destination named Books', async () => {
+  const { sync, file, children } = setup();
+  await sync([middle]);
+  const parent = file(path);
+  parent.path = 'Books/Ada – Field Notes.md';
+  parent.text = parent.text.replace(
+    'kindle-highlightFolder: Highlights/',
+    'kindle-highlightFolder: '
+  );
+  expect(await sync([middle, first])).toBe(1);
+  expect(children()).toHaveLength(2);
+  expect(readFrontmatter(children()[1].text).data.book).toBe('[[Books/Ada – Field Notes]]');
+  expect(file('Book highlights.base')).toBeUndefined();
 });
 
 it('respects the layout chosen for each book across preference and source changes', async () => {
@@ -130,7 +186,7 @@ it('respects the layout chosen for each book across preference and source change
   await sync([middle], other);
   settingsStore.actions.setIndividualHighlights(true);
   await sync([first, middle], other);
-  expect(file('Books/Ada – Different.md').text).toContain(first.text);
+  expect(file('Books/Books/Ada – Different.md').text).toContain(first.text);
   expect(children()).toHaveLength(2);
 });
 
@@ -146,6 +202,34 @@ it('uses the captured settings, including templates, for a whole import', async 
   expect(children()[0].text).toContain('> A trail Attached by Ada');
   expect(file(path).text).toContain('## Journal');
   expect(get(settingsStore).individualHighlights).toBe(false);
+});
+
+it('lets the note template replace the backlink and heading without changing existing notes', async () => {
+  const { sync, children } = setup();
+  settingsStore.actions.setTemplate(
+    'individualTemplate',
+    '# {{ title }}\n{{ text }}\n{{ note }}'
+  );
+  await sync([middle]);
+  const saved = children()[0].text;
+  expect(readFrontmatter(saved).content).toBe('# Field Notes\nA trail\nAttached');
+  expect(readFrontmatter(saved).data.book).toContain('Ada – Field Notes');
+  settingsStore.actions.setTemplate(
+    'individualTemplate',
+    '{{ bookLink }}\n## Reflections\n{{ highlight }}'
+  );
+  const snapshot = captureImportSettings();
+  settingsStore.actions.setTemplate('individualTemplate');
+  expect(snapshot.individualTemplate).toContain('Reflections');
+  settingsStore.actions.setTemplate('individualTemplate', snapshot.individualTemplate);
+  await sync([middle, first]);
+  expect(children()[0].text).toBe(saved);
+  expect(readFrontmatter(children()[1].text).content).toMatch(
+    /Field Notes\]\]\n## Reflections\nOpening/
+  );
+  settingsStore.actions.setTemplate('individualTemplate');
+  await sync([middle, first, tied]);
+  expect(children()[2].text).toContain('## My thoughts');
 });
 
 it('keeps standalone notes, page numbers, and unlocated passages distinct', async () => {

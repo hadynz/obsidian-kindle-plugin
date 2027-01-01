@@ -35,6 +35,19 @@ export default class HighlightRenderer {
     }
   }
 
+  public renderNote(
+    template: string,
+    bookLink: string,
+    highlight: Highlight,
+    book: Book
+  ): string {
+    return this.nunjucks.renderString(template, {
+      ...highlightTemplateVariables(highlight, book),
+      bookLink,
+      highlight: this.render(highlight, book).trim(),
+    });
+  }
+
   public render(highlight: Highlight, book: Book): string {
     const templateVariables = highlightTemplateVariables(highlight, book);
 
