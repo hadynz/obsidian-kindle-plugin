@@ -16,7 +16,7 @@ When you add a highlight from an earlier chapter, notes without block IDs can no
 ### Sync fixes
 
 - Amazon sync now continues through empty library pages, so books that appear later in the Kindle notebook are included. This fixes a sync failure reported on Amazon Japan.
-- Sync now recognises an older note format where several Kindle properties ran together. If prompted, back up your Kindle folder, run **Kindle Highlights: Migrate properties to new format** from the command palette, then sync again. This command converts legacy properties throughout the folder and leaves your note text intact.
+- Sync checks that generated properties are readable before saving a note. If validation fails, the note stays unchanged.
 
 ## 3.9.0
 

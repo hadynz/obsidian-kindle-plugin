@@ -144,8 +144,7 @@ See the [roadmap](roadmap.md) for known gaps and validation before release.
 ## Properties Format (v2.0.0)
 
 - Files use Obsidian's native properties/frontmatter format (introduced in PR #328)
-- Run **Kindle Highlights → Migrate properties to new format** from the command palette to convert legacy notes in the selected folder. Back up the folder first.
-- When Obsidian indexes a YAML section without readable properties, check for the specific joined legacy fields reported in #407. Reserve the ASIN during sync so a renamed note cannot produce a duplicate. Only the migration command can repair this format. It requires all seven fields, a matching title checksum and no extra lines, and preserves the body.
+- Migration is a **manual command**: `Kindle: Migrate properties to new format`
 - Backward compatible — plugin reads both old and new format
 - No automatic migration prompt on startup (potential future enhancement)
 

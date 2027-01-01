@@ -1,9 +1,8 @@
 import type { TFile } from 'obsidian';
 
 import type { HighlightLayout, KindleFile, KindleFrontmatter } from '~/models';
-import { readFrontmatter, splitFrontmatter, writeFrontmatter } from '~/utils/frontmatter';
+import { readFrontmatter, writeFrontmatter } from '~/utils/frontmatter';
 
-import { recoverLegacyProperties } from './legacyProperties';
 import { frontMatterToBook } from './mappers';
 
 const SyncingStateKey = 'kindle-sync';
@@ -62,15 +61,10 @@ export function toKindleFile(
 }
 
 export function parseNote(file: TFile, text: string): KindleFile | undefined {
-  if (!splitFrontmatter(text)?.yaml.includes('kindle-')) return;
+  if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || !text.includes('kindle-')) return;
   try {
     return toKindleFile(file, readFrontmatter(text).data);
   } catch {
-    if (recoverLegacyProperties(text)) {
-      throw new Error(
-        `Damaged Kindle properties in ${file.path}. Back up your notes, run “Migrate properties to new format” from the command palette, then sync again.`
-      );
-    }
     throw new Error(`Could not read Kindle properties in ${file.path}`);
   }
 }
@@ -88,11 +82,8 @@ const legacyFields = new Set([
 ]);
 
 export function migrateProperties(file: TFile, text: string): string | undefined {
-  if (!splitFrontmatter(text)?.yaml.includes(SyncingStateKey)) return;
-  const recovered = recoverLegacyProperties(text);
-  const { data, content }: ReturnType<typeof readFrontmatter> = recovered
-    ? { data: { [SyncingStateKey]: recovered.properties }, content: recovered.content }
-    : readFrontmatter(text);
+  if (!text.includes(SyncingStateKey)) return;
+  const { data, content } = readFrontmatter(text);
   const nested = data[SyncingStateKey];
   if (nested === undefined) return;
   if (!nested || typeof nested !== 'object' || Array.isArray(nested))
