@@ -54,7 +54,7 @@ export function diffLists(
   }
 
   const additions: DiffResult[] = [];
-  let next: RenderedHighlight;
+  let next: RenderedHighlight | undefined;
   for (let i = remotes.length - 1; i >= 0; i--) {
     if (matches[i]) next = matches[i];
     else additions.push({ remoteHighlight: identified[i], nextRenderedHighlight: next });

@@ -1,7 +1,7 @@
 import { nodes, parser } from 'nunjucks';
 
 import { DefaultFileNameTemplate, DefaultFileTemplate } from '~/rendering';
-import { fileNameFields,noteFields } from '~/rendering/fields';
+import { fileNameFields, noteFields } from '~/rendering/fields';
 import { TrimAllEmptyLinesExtension } from '~/rendering/nunjucks.extensions';
 
 function referencesMetadata(value: unknown, fields: string[]): boolean {

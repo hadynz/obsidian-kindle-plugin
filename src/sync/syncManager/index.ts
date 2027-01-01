@@ -77,9 +77,10 @@ export default class SyncManager {
       for (const row of run.results.values()) {
         if (row.status === 'ignored' || planned.has(row.book)) continue;
         row.status = 'unchanged';
-        row.reason = amazonChecks?.[row.book.asin]?.empty
-          ? 'The last check found no highlights. The annotation date has not changed, so the plugin skipped the download.'
-          : 'The annotation date has not changed. The plugin skipped the highlight download.';
+        row.reason =
+          row.book.asin && amazonChecks?.[row.book.asin]?.empty
+            ? 'The last check found no highlights. The annotation date has not changed, so the plugin skipped the download.'
+            : 'The annotation date has not changed. The plugin skipped the highlight download.';
       }
     }
     return { books, files };
@@ -182,6 +183,7 @@ export default class SyncManager {
     const options = captureImportSettings();
     return applyChoices(this.fileManager, choices, async (match) => {
       const file = await this.createBook(match.book, match.highlights, options, match.folder);
+      if (!file) throw new Error('Sync cancelled.');
       return file.path;
     });
   }
@@ -216,8 +218,11 @@ export default class SyncManager {
     );
   }
 
-  private async syncMetadata(book: Book, settings: ImportSettings): Promise<BookMetadata> {
-    let metadata: BookMetadata;
+  private async syncMetadata(
+    book: Book,
+    settings: ImportSettings
+  ): Promise<BookMetadata | undefined> {
+    let metadata: BookMetadata | undefined;
 
     try {
       if (!settings.downloadBookMetadata || !book.asin) return;

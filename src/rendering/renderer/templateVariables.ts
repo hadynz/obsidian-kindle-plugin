@@ -5,9 +5,9 @@ import { generateAppLink } from './utils';
 
 export type AuthorsTemplateVariables = {
   author: string;
-  authorsLastNames: string;
+  authorsLastNames?: string;
   firstAuthorFirstName?: string;
-  firstAuthorLastName: string;
+  firstAuthorLastName?: string;
   secondAuthorFirstName?: string;
   secondAuthorLastName?: string;
 };

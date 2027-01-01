@@ -43,7 +43,7 @@ export default class KindlePlugin extends Plugin {
     if (syncCancellation.isClosed) return;
 
     // Earlier Obsidian versions do not expose Live Preview or CodeMirror 6.
-    if (editorLivePreviewField && this.registerEditorExtension) {
+    if (editorLivePreviewField && typeof this.registerEditorExtension === 'function') {
       try {
         // Bundle this module into main.js but only load it if the editor supports it.
         const { registerBlockIds } = await import(

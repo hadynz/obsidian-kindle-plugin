@@ -71,7 +71,7 @@ export class LegacyPages {
     this.container.empty();
     const root = this.container.createDiv({ cls: 'ks-legacy' });
     const current = this.current;
-    let target: HTMLElement;
+    let target: HTMLElement | null | undefined;
     if (current) {
       const back = root.createEl('button', { cls: 'ks-back', attr: { 'aria-label': 'Back' } });
       setIcon(back.createSpan(), 'chevron-left');

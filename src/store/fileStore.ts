@@ -7,7 +7,7 @@ import { settingsStore } from './settingsStore';
 
 type BookCoverInfo = {
   title: string;
-  imageUrl: string;
+  imageUrl?: string;
 };
 
 type FileStoreState = {

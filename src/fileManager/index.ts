@@ -71,8 +71,9 @@ export default class FileManager {
     // has always excluded subfolders to avoid matching unrelated notes.
     const files: TFile[] = [];
     const pending = [start];
-    while (pending.length) {
-      for (const entry of pending.pop().children) {
+    let next: TFolder | undefined;
+    while ((next = pending.pop())) {
+      for (const entry of next.children) {
         if (entry instanceof TFile && entry.extension.toLowerCase() === 'md')
           files.push(entry);
         else if (!root && entry instanceof TFolder) pending.push(entry);
@@ -120,7 +121,7 @@ export default class FileManager {
     try {
       return this.markdownFiles()
         .map((file) => this.mapToKindleFile(file))
-        .filter(Boolean);
+        .filter((file): file is KindleFile => file !== undefined);
     } catch {
       return []; // Settings or vault not ready during startup.
     }
@@ -128,13 +129,13 @@ export default class FileManager {
 
   public async createFile(
     book: Book,
-    metadata: BookMetadata,
+    metadata: BookMetadata | undefined,
     content: string,
     highlightsCount: number,
     ids?: string[],
     separate = false,
     settings = captureImportSettings()
-  ): Promise<TFile> {
+  ): Promise<TFile | undefined> {
     const original = normalizePath(bookFilePath(book, metadata, settings));
     let path = original;
     // Only an explicit Keep separate may choose an unused alternative.

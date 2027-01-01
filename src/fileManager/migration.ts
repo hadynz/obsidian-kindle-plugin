@@ -139,7 +139,7 @@ export class Migration {
           backup,
           digest: migrated,
           reason:
-            file && digest(current) === migrated
+            current != null && digest(current) === migrated
               ? undefined
               : 'Edited, synced or moved since conversion. The original is in the backup folder.',
         });
@@ -193,7 +193,7 @@ export class Migration {
             output = record.original;
           } else {
             const result = convert(file, input, metadataCache.getFileCache(file));
-            if (!result) throw new Error(changed);
+            if (!result || !links) throw new Error(changed);
             if (result.blocks.some((id) => links.has(id)))
               throw new Error('A vault link uses one of these block IDs.');
             output = result.text;

@@ -36,7 +36,8 @@ export class TrimAllEmptyLinesExtension implements nunjucks.Extension {
 function firstValue(node: nunjucks.NodeType): string | undefined {
   const child = 'children' in node ? node.children?.[0] : undefined;
   if (!child) return undefined;
-  if ('args' in child && child.args) return firstValue(child.args);
+  if ('args' in child && child.args instanceof nunjucks.nodes.NodeList)
+    return firstValue(child.args);
   return 'value' in child && typeof child.value === 'string' ? child.value : undefined;
 }
 

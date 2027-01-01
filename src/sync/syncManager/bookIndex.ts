@@ -1,5 +1,5 @@
 import type { Book } from '~/models';
-import { authorKey, legacyKey, sourceKey,titleKey } from '~/utils/bookIdentity';
+import { authorKey, legacyKey, sourceKey, titleKey } from '~/utils/bookIdentity';
 // These looser comparisons can only nominate a note for review. A prefix
 // alone (Dune / Dune Messiah) is not a subtitle.
 const words = (value: string) => value.replace(/[\p{P}\s]+/gu, ' ').trim();
@@ -102,7 +102,7 @@ export class BookIndex<T> {
     const cross = items.filter(
       (item) => !this.promoted.has(item) && !!this.bookOf(item).asin !== !!book.asin
     );
-    const multiple = this.incoming.get(key)?.size > 1;
+    const multiple = (this.incoming.get(key)?.size ?? 0) > 1;
     if (cross.length) {
       if (items.length > 1 || multiple || this.bookOf(cross[0]).id == null) {
         return { kind: 'review', reason: 'ambiguous', candidates: book.asin ? cross : items };

@@ -91,7 +91,7 @@ const createSettingsStore = () => {
   const store = writable({ ...DEFAULT_SETTINGS });
   let saving = Promise.resolve();
 
-  let _plugin!: KindlePlugin;
+  let _plugin: KindlePlugin | undefined;
 
   // Load settings data from disk into store
   const initialize = async (plugin: KindlePlugin): Promise<void> => {
