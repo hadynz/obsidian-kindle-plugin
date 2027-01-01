@@ -3,10 +3,24 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
-## Unreleased
+## 3.7.0
 
-- The focus outline now follows the rounded corners of **Source** and **Save to** in the sync window.
-- Choose **Kindle HTML export** in the Source menu to import multiple Kindle notebooks at once. Overlapping exports of the same book are combined. If a file cannot be read, you can still import the others. Thanks to @ceselder for the original importer proposal.
+### Import Kindle notebooks from HTML
+
+You can now import highlights and personal notes from the Kindle app, including personal documents missing from your online Kindle Notebook. No Amazon sign-in is needed for file imports.
+
+Choose **Kindle HTML export** under **Source**, then **Choose HTML files**. Select one or more `.html` or `.htm` files. Each file should contain one book with English **Highlight** and **Note** headings. The passages themselves can be in any language.
+
+- Overlapping exports with the same title and author are combined in one import. Import again to add new passages and keep your edits.
+- If a file cannot be read, the other files still import. Open **Sync details** for the filename and reason.
+- When a highlight has a page number but no Kindle location, the built-in format can now show the page.
+
+Thanks to @ceselder for the original importer proposal in #230.
+
+### Other improvements
+
+- The focus outline now follows the rounded corners of **Source** and **Save to**.
+- The [updated user guide](https://github.com/hadynz/obsidian-kindle-plugin/blob/3.7.0/docs/guide.md) covers all three import methods, book matching and backups.
 
 ## 3.6.1
 
