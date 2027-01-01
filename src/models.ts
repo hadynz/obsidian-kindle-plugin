@@ -55,6 +55,7 @@ export type KindleFrontmatter = {
 };
 
 export type KindleFile = {
+  damaged?: boolean;
   file: TFile;
   frontmatter: KindleFrontmatter;
   book: Book;

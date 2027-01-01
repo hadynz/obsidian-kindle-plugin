@@ -1,5 +1,6 @@
 import type FileManager from '~/fileManager';
 import { frontMatterToBook } from '~/fileManager/mappers';
+import { damagedProperties } from '~/fileManager/recovery';
 import type { Book, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
 import { captureImportSettings } from '~/sync/importSettings';
@@ -51,6 +52,11 @@ export class DiffManager {
       return;
     }
     this.renderedHighlights = this.parseRenderedHighlights();
+    if (
+      this.kindleFile.damaged &&
+      this.renderedHighlights.length !== properties.highlightsCount
+    )
+      throw damagedProperties(this.kindleFile.file);
     if (!this.renderedHighlights.length && properties?.highlightsCount !== 0) {
       throw new Error(
         'No block IDs or local import history found. Restore the original Kindle note from backup and retry. No highlights were added.'
@@ -82,7 +88,13 @@ export class DiffManager {
         .filter((highlight) => !tracked.has(highlight.id))
         .map((remoteHighlight) => ({ remoteHighlight }));
     }
-    return diffLists(remoteHighlights, this.renderedHighlights, byLocation);
+    const additions = diffLists(remoteHighlights, this.renderedHighlights, byLocation);
+    if (
+      this.kindleFile.damaged &&
+      remoteHighlights.length - additions.length !== this.renderedHighlights.length
+    )
+      throw damagedProperties(this.kindleFile.file);
+    return additions;
   }
 
   private parseRenderedHighlights(): RenderedHighlight[] {

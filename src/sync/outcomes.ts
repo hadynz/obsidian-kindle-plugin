@@ -26,6 +26,7 @@ export type BookOutcome = {
   found?: number;
   unavailable?: number;
   added?: number;
+  repaired?: boolean;
   destination?: Destination;
   reason?: string;
 };
@@ -121,10 +122,12 @@ export class SyncRun {
     this.totals.syncedCount++;
     this.totals.highlightsAdded += added;
     this.totals.highlightsSynced += found;
-    row.status = added ? 'updated' : 'unchanged';
+    row.status = added || row.repaired ? 'updated' : 'unchanged';
     row.found = found;
     row.added = added;
-    row.reason = undefined;
+    row.reason = row.repaired
+      ? 'Repaired the Kindle properties in the existing note.'
+      : undefined;
     if (target) row.destination = target;
   }
 

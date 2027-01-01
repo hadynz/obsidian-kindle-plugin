@@ -144,6 +144,7 @@ See the [roadmap](roadmap.md) for known gaps and validation before release.
 ## Properties Format (v2.0.0)
 
 - Files use Obsidian's native properties/frontmatter format (introduced in PR #328)
+- For unreadable Kindle YAML, discovery reserves a single surviving ASIN so the note can be matched even after a rename. Amazon sync can recover the specific collapsed seven-field legacy header from #407 only when the identity, count and all saved block references agree with the download. The normal guarded vault write commits the new properties and any additions together. Other malformed headers get recovery instructions. An ambiguous or missing ASIN stops discovery to prevent duplicate imports.
 - Migration is a **manual command**: `Kindle: Migrate properties to new format`
 - Backward compatible — plugin reads both old and new format
 - No automatic migration prompt on startup (potential future enhancement)
