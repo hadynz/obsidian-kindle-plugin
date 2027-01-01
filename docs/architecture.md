@@ -27,7 +27,7 @@ The settings tab assembles Library, Sync, Notes and highlights, and Templates fr
 
 `src/editor/blockIds.ts` uses CodeMirror decorations in Live Preview. It checks the file and Obsidian's block metadata before hiding a Kindle ID and reveals it on the active line. No IDs are removed from Markdown.
 
-Remembering a My Clippings file is opt-in. Its absolute path stays in vault-local storage on the device and is excluded from plugin data. Missing, unreadable or unsuitable paths reopen the picker. Disabling the setting forgets the local path.
+Remembering a My Clippings file is opt-in. One-time imports use a file input. With remembering enabled, a read-only file handle is saved in IndexedDB after parsing. Only its random lookup key is kept in vault-local storage. Neither the handle nor the file contents go into synced plugin settings. Disabling the setting or choosing Forget file clears the selection. Earlier versions saved an absolute path, so the first import after upgrading requires a fresh selection. A missing file or inaccessible handle reopens the picker. Hosts without file handles use one-time imports.
 
 After building, run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/studio.mjs` for the Settings window and repeat with `scripts/obsidian/block-ids.mjs` for the editor.
 
@@ -105,7 +105,7 @@ The settings action and command both open `MigrationModal`. Only this tool scans
 
 ### Kindle HTML imports
 
-The Source menu opens a multiple-file picker. The plugin reads the selected files locally with `File.text()`, without changing the remembered My Clippings path. Each document must have a single book title and complete heading and text pairs. `src/sync/syncHtml/parseNotebook.ts` extracts text from detached documents, recognises English annotation labels and keeps page and location separate. An adjacent note with a matching location or page attaches to the passage. Other notes stay independent.
+The Source menu opens a multiple-file picker. The plugin reads the selected files locally with `File.text()`, without changing the remembered My Clippings file. Each document must have a single book title and complete heading and text pairs. `src/sync/syncHtml/parseNotebook.ts` extracts text from detached documents, recognises English annotation labels and keeps page and location separate. An adjacent note with a matching location or page attaches to the passage. Other notes stay independent.
 
 Within a selection, group by the existing `sourceKey` and merge overlapping snapshots using `withBlockIds`. Repeat occurrences within one export keep distinct identities. An unreadable export skips that file and marks the batch partial. My Clippings and HTML share `src/sync/importFiles.ts` for ignoring books, matching, cancellation, writes and results. Run `node scripts/obsidian/run.mjs out scripts/obsidian/html.mjs` to test a mixed selection and repeat import.
 
@@ -128,6 +128,8 @@ Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/session
 Run `npm run build` and then `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/notebook.mjs` on a machine with Obsidian and Xvfb. The test points only the disposable vault's plugin copy at a local notebook and turns off product metadata. It exercises cancellation and retry, both levels of pagination, repeat request counts, a date change with identical highlights, the first highlight in an empty notebook, expired authentication, an export limit on the second page and a targeted retry, image-only highlights with and without a note, unavailable metadata, duplicate notes and preservation of personal text and properties. Live Amazon behavior needs a separate check.
 
 Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/clippings.mjs` to verify folder selection, partial imports, insertion order, user edits and repeat imports. The test intercepts repeated clicks in Obsidian before they reach an external app. Verify actual navigation separately in Kindle for Windows.
+
+Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/remember-clippings.mjs` to test a real file handle across plugin reload, a missing file, cancellation and forgetting the selection. This check supplies the file in browser storage and replaces the operating system picker.
 
 See the [roadmap](roadmap.md) for known gaps and validation before release.
 

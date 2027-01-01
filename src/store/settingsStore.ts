@@ -7,9 +7,9 @@ import { Appearance, defaultAppearance, legacyAppearance } from '~/rendering/app
 import type { BookChecks } from '~/sync/syncManager/diffBooks';
 import type { SavedMatch } from '~/sync/syncManager/matches';
 
-export type TemplateKey = 'fileNameTemplate' | 'fileTemplate' | 'highlightTemplate';
+import { ClippingsHandle, LocalClippingsFile } from './clippingsFile';
 
-const pathKey = 'obsidian-kindle-plugin:clippingsPath';
+export type TemplateKey = 'fileNameTemplate' | 'fileTemplate' | 'highlightTemplate';
 
 export type Settings = {
   appearance: Appearance;
@@ -17,7 +17,7 @@ export type Settings = {
   includeBlockIds: boolean;
   hideBlockIds: boolean;
   rememberClippings: boolean;
-  clippingsPath?: string;
+  clippingsFile?: ClippingsHandle;
   amazonChecks: BookChecks;
   bookMatches: SavedMatch[];
   amazonRegion: AmazonAccountRegion;
@@ -91,6 +91,7 @@ const createSettingsStore = () => {
   const store = writable({ ...DEFAULT_SETTINGS });
   let saving = Promise.resolve();
 
+  let localFile: LocalClippingsFile | undefined;
   let _plugin: KindlePlugin | undefined;
 
   // Load settings data from disk into store
@@ -102,15 +103,15 @@ const createSettingsStore = () => {
       previous && !previous.appearance
         ? legacyAppearance
         : { ...defaultAppearance, ...previous?.appearance };
-    const localPath: unknown =
-      data.rememberClippings && plugin.app?.loadLocalStorage?.(pathKey);
+    localFile = new LocalClippingsFile(plugin.app);
+    const clippingsFile = await localFile.load(data.rememberClippings);
 
     const settings: Settings = {
       ...data,
       // Before 3.2 every vault used inline IDs, even when Live Preview hid them.
       includeBlockIds: previous?.includeBlockIds ?? previous != null,
       appearance,
-      clippingsPath: typeof localPath === 'string' ? localPath : undefined,
+      clippingsFile,
       amazonChecks: data.amazonChecks ?? {},
       bookMatches: Array.isArray(data.bookMatches)
         ? data.bookMatches.filter(
@@ -165,10 +166,10 @@ const createSettingsStore = () => {
   store.subscribe((settings) => {
     if (_plugin) {
       // Transform settings fields for serialization
-      // Absolute paths are local to this device. Never write them into synced data.json.
+      // File handles are local to this device. Never sync them in data.json.
       const data = {
         ...settings,
-        clippingsPath: undefined,
+        clippingsFile: undefined,
         lastSyncDate: settings.lastSyncDate ? settings.lastSyncDate.toJSON() : undefined,
       };
 
@@ -245,16 +246,14 @@ const createSettingsStore = () => {
     });
   }
 
-  function setClippingsPath(value?: string): void {
-    store.update((state) => {
-      const clippingsPath = state.rememberClippings ? value : undefined;
-      _plugin?.app?.saveLocalStorage?.(pathKey, clippingsPath ?? null);
-      return { ...state, clippingsPath };
-    });
+  function setClippingsFile(file?: ClippingsHandle): Promise<void> {
+    const clippingsFile = get(store).rememberClippings ? file : undefined;
+    store.update((state) => ({ ...state, clippingsFile }));
+    return localFile?.save(clippingsFile) ?? Promise.resolve();
   }
 
   function setRememberClippings(rememberClippings: boolean): void {
-    if (!rememberClippings) setClippingsPath(undefined);
+    if (!rememberClippings) void setClippingsFile();
     store.update((state) => ({ ...state, rememberClippings }));
   }
 
@@ -301,7 +300,7 @@ const createSettingsStore = () => {
       logout,
       setTemplate,
       setAppearance,
-      setClippingsPath,
+      setClippingsFile,
       setRememberClippings,
       setIncludeBlockIds: (includeBlockIds: boolean) =>
         store.update((state) => ({ ...state, includeBlockIds })),

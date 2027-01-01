@@ -5,6 +5,7 @@ import { ee } from '~/eventEmitter';
 import { defaultAppearance, legacyAppearance } from '~/rendering/appearance';
 import { SyncRun } from '~/sync/outcomes';
 
+import { LocalClippingsFile } from './clippingsFile';
 import { Settings, settingsStore } from './settingsStore';
 
 const { actions } = settingsStore;
@@ -14,7 +15,9 @@ async function load(previous: Partial<Settings> | null, localPath?: string) {
     loadData: jest.fn().mockResolvedValue(previous),
     saveData: jest.fn<Promise<void>, [Settings]>().mockResolvedValue(undefined),
     app: {
-      loadLocalStorage: jest.fn().mockReturnValue(localPath),
+      loadLocalStorage: jest.fn((key: string) =>
+        key.endsWith(':clippingsPath') ? localPath : undefined
+      ),
       saveLocalStorage: jest.fn(),
     },
   };
@@ -77,22 +80,37 @@ it('stores inactive templates across restarts and restores each independently', 
   expect(get(settingsStore).appearance.legacyCustomHighlight).toBe(false);
 });
 
-it('only remembers a clippings path locally with consent and forgets it when disabled', async () => {
-  const clippingsPath = '/private/My Clippings.txt';
-  const plugin = await load(null, clippingsPath);
-  expect(plugin.app.loadLocalStorage).not.toHaveBeenCalled();
-  expect(get(settingsStore).clippingsPath).toBeUndefined();
-  actions.setRememberClippings(true);
-  actions.setClippingsPath(clippingsPath);
-  expect(plugin.app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), clippingsPath);
-  await new Promise((resolve) => setImmediate(resolve));
-  expect(JSON.stringify(plugin.saveData.mock.calls)).not.toContain(clippingsPath);
-
-  const other = await load({ rememberClippings: true }, clippingsPath);
-  expect(get(settingsStore).clippingsPath).toBe(clippingsPath);
-  actions.setRememberClippings(false);
-  expect(other.app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), null);
-  expect(get(settingsStore).clippingsPath).toBeUndefined();
+it('discards the legacy path and never syncs local file access', async () => {
+  const path = '/private/My Clippings.txt';
+  const plugin = await load(null, path);
+  expect(plugin.app.saveLocalStorage).toHaveBeenCalledWith(
+    'obsidian-kindle-plugin:clippingsPath',
+    null
+  );
+  expect(get(settingsStore).clippingsFile).toBeUndefined();
+  const file = {
+    name: 'Private.txt',
+    kind: 'file' as const,
+    getFile: jest.fn(),
+    queryPermission: jest.fn(),
+    requestPermission: jest.fn(),
+  };
+  const save = jest.spyOn(LocalClippingsFile.prototype, 'save').mockResolvedValue(undefined);
+  try {
+    actions.setRememberClippings(true);
+    await actions.setClippingsFile(file);
+    expect(save).toHaveBeenCalledWith(file);
+    expect(get(settingsStore).clippingsFile).toBe(file);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(JSON.stringify(plugin.saveData.mock.calls)).not.toMatch(
+      /Private.txt|clippingsFile|clippingsPath/
+    );
+    actions.setRememberClippings(false);
+    expect(save).toHaveBeenLastCalledWith(undefined);
+    expect(get(settingsStore).clippingsFile).toBeUndefined();
+  } finally {
+    save.mockRestore();
+  }
 });
 
 describe('source history', () => {

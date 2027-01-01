@@ -293,7 +293,10 @@ async function main() {
     importClippings: (file = path.join(here, 'clippings.txt')) =>
       evaluate(
         `await app.plugins.plugins[${JSON.stringify(PLUGIN)}]
-          .syncClippings.startSync(${JSON.stringify(path.resolve(file))})`
+          .syncClippings.startSync(new File(
+            [${JSON.stringify(fs.readFileSync(file, 'utf8'))}],
+            ${JSON.stringify(path.basename(file))}, {type: 'text/plain'}
+          ))`
       ),
     openNote: (note) =>
       evaluate(`await app.workspace.getLeaf()
