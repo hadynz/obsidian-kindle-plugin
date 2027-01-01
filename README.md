@@ -33,6 +33,7 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 - **Clear sync progress + cancellation** — During sync, the plugin shows a ribbon + status bar indicator, rich step-by-step progress messages, and a detailed activity log you can copy for debugging. You can also cancel an in-progress sync (it will stop after the current step/book completes).
 
+- **Images and tables** — Kindle Notebook sometimes omits the highlighted content. Sync counts unavailable highlights in the results, keeps any readable notes and continues with the book. Open the original in Kindle to view the image or table.
 - **Kindle export limits** — If Amazon hides or cuts off a highlight, sync skips that book and continues with the rest of your library. Your existing note stays unchanged. The summary shows the book and location when available. If the full highlight becomes available, choose **Retry failed books**.
 
 - **Sync non-Amazon books** — Sync your highlights by uploading your `My Clippings.txt` file from your Kindle device

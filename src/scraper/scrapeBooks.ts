@@ -1,4 +1,3 @@
-import type { Root } from 'cheerio';
 import { get } from 'svelte/store';
 
 import { currentAmazonRegion } from '~/amazonRegion';
@@ -35,22 +34,26 @@ export const parseImageUrl = (scrapedImageUrl: string): string => {
   return scrapedImageUrl?.replace(/\._SY\d+\./, '._SX1024.')?.trim();
 };
 
-export const parseBooks = ($: Root): Book[] => {
+export const parseBooks = (dom: Document): Book[] => {
   const region = currentAmazonRegion();
   const domainURL = `https://${region.hostname}`;
-  const booksEl = $('.kp-notebook-library-each-book').toArray();
+  const booksEl = dom.querySelectorAll('.kp-notebook-library-each-book');
 
-  return booksEl.map((bookEl): Book => {
-    const asin = $(bookEl).attr('id');
+  return Array.from(booksEl, (bookEl): Book => {
+    const asin = bookEl.id;
     requireNotebook(!!asin && /^[A-Za-z0-9_-]{1,64}$/.test(asin));
-    const title = $('h2.kp-notebook-searchable', bookEl).text()?.trim() || asin;
+    const title =
+      bookEl.querySelector('h2.kp-notebook-searchable')?.textContent?.trim() || asin;
 
-    const scrapedLastAnnotatedDate = $('[id^="kp-notebook-annotated-date"]', bookEl).val();
+    const scrapedLastAnnotatedDate = bookEl
+      .querySelector('[id^="kp-notebook-annotated-date"]')
+      ?.getAttribute('value');
     const date = scrapedLastAnnotatedDate
       ? parseToDateString(scrapedLastAnnotatedDate, get(settingsStore).amazonRegion)
       : undefined;
-    const scrapedAuthor = $('p.kp-notebook-searchable', bookEl).text();
-    const scrapedImageUrl = $('.kp-notebook-cover-image', bookEl).attr('src');
+    const scrapedAuthor = bookEl.querySelector('p.kp-notebook-searchable')?.textContent ?? '';
+    const scrapedImageUrl =
+      bookEl.querySelector('.kp-notebook-cover-image')?.getAttribute('src') ?? undefined;
 
     return {
       id: hash(title),

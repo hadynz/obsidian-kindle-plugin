@@ -1,3 +1,4 @@
+/** @jest-environment jsdom */
 import { ee } from '~/eventEmitter';
 import HighlightRenderer from '~/rendering/renderer/highlightRenderer';
 
@@ -64,6 +65,27 @@ it('reads a 980-book notebook including overlapping pages without waiting for sc
     'https://read.amazon.com/notebook?library=list&token=page%2B0%3D',
     expect.anything()
   );
+});
+
+it('scopes book details to each library row and keeps the cover source', async () => {
+  respond(
+    marker +
+      list(['A', 'B']).replace(
+        'Example</h2>',
+        `A &amp; B</h2>
+    <p class="kp-notebook-searchable">By: Example Writer</p>
+    <img class="kp-notebook-cover-image" src="/cover._SY80.jpg">
+    <input id="kp-notebook-annotated-date" value="November 15, 2021">`
+      )
+  );
+  const [first, second] = await scrapeBooks();
+  expect(first).toMatchObject({
+    title: 'A & B',
+    author: 'Example Writer',
+    imageUrl: '/cover._SX1024.jpg',
+    lastAnnotatedDate: new Date(2021, 10, 15),
+  });
+  expect(second).toMatchObject({ title: 'Example', author: '', imageUrl: undefined });
 });
 
 it('accepts an explicitly empty library', async () => {
@@ -209,6 +231,39 @@ it('reports skipped image-only highlights and keeps their notes', async () => {
 const annotationFields = (token = '') =>
   `<input class="kp-notebook-annotations-next-page-start" value="${token}">
    <input class="kp-notebook-content-limit-state" value="">`;
+
+it('keeps notes and adjacent highlights when Amazon omits the highlighted content', async () => {
+  const row = (location: number, content: string) =>
+    `<div class="a-row a-spacing-base"><input id="kp-annotation-location" value="${location}">${content}</div>`;
+  const missing = '<span class="kp-notebook-highlight-empty-text"></span>';
+  const unavailable = jest.fn();
+  respond(
+    row(1, missing + '<span id="note">A &amp; B<br>Second line</span>') +
+      row(2, '<span id="highlight"><img src="/image"></span><span id="note"><br></span>') +
+      annotationFields('next')
+  );
+  respond(
+    row(3, '<span id="note">Standalone</span>') +
+      row(
+        4,
+        '<span id="highlight" class="kp-notebook-highlight kp-notebook-highlight-blue">A &amp; B</span>'
+      ) +
+      annotationFields()
+  );
+  const results = await scrapeHighlights(book, undefined, unavailable);
+  expect(unavailable).toHaveBeenCalledTimes(1);
+  expect(unavailable).toHaveBeenCalledWith(2);
+  expect(results).toMatchObject([
+    { location: '1', text: '', note: 'A &amp; B\nSecond line' },
+    { location: '3', text: '', note: 'Standalone' },
+    { location: '4', text: 'A & B', color: 'blue' },
+  ]);
+});
+
+it('does not mistake a malformed annotation for an image', async () => {
+  respond(page('Page 1').replace('>Sample<', '><'));
+  await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+});
 
 it('accepts an explicitly empty book', async () => {
   respond(annotationFields());

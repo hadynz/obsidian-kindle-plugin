@@ -36,7 +36,8 @@
   >
   <p>{explain(row, run)}</p>
   {#if row.unavailable}<p>
-      Amazon could not display {count(row.unavailable, 'highlight')}.
+      Amazon could not display {count(row.unavailable, 'highlight')}. Check the original in
+      Kindle for missing images or tables.
     </p>{/if}
 </div>
 {#if row.found !== undefined}

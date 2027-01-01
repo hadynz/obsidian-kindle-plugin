@@ -1,5 +1,3 @@
-import type { Root } from 'cheerio';
-
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
@@ -34,36 +32,39 @@ function annotationPage(header: string, location: string): string | null {
   return label || null;
 }
 
-const parseHighlights = ($: Root): Highlight[] => {
+function parseHighlights(dom: Document) {
   const rowSelector = '.a-row.a-spacing-base';
-  const highlightsEl = $(rowSelector).toArray();
+  const rows = dom.querySelectorAll(rowSelector);
   // A changed row wrapper must not silently drop one annotation from an otherwise valid page.
-  const fields = $(
+  const fields = dom.querySelectorAll(
     '#highlight, #note, #annotationNoteHeader, #kp-annotation-location, .kp-notebook-highlight-empty-text'
   );
-  for (const field of fields.toArray()) {
-    requireNotebook($(field).closest(rowSelector).length > 0);
-  }
-  const limited = $('.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated').first();
-  if (limited.length) {
-    const location = limited.closest(rowSelector).find('#kp-annotation-location').val();
+  fields.forEach((field) => requireNotebook(!!field.closest(rowSelector)));
+  const limited = dom.querySelector(
+    '.kp-notebook-highlight-hidden, .kp-notebook-highlight-truncated'
+  );
+  if (limited) {
+    const location = limited
+      .closest(rowSelector)
+      ?.querySelector('#kp-annotation-location')
+      ?.getAttribute('value');
     throw new BookExportLimitError(location);
   }
 
-  return highlightsEl.map((highlightEl): Highlight => {
-    const header = $('#annotationNoteHeader', highlightEl)
-      .text()
-      .replace(/\u00a0/g, ' ');
-    const location = $('#kp-annotation-location', highlightEl).val();
-
-    const highlightClasses = $('.kp-notebook-highlight', highlightEl).attr('class');
-    const color = mapTextToColor(highlightClasses);
-
-    const text = $('#highlight', highlightEl).text()?.trim();
-    const note = br2ln($('#note', highlightEl).html());
-    const unavailable = $('.kp-notebook-highlight-empty-text', highlightEl).length > 0;
-    requireNotebook(!!text || !!note || unavailable);
-    return {
+  // Amazon repeats the same field IDs in every row. Scope every lookup to its row.
+  return Array.from(rows, (row) => {
+    const header =
+      row.querySelector('#annotationNoteHeader')?.textContent?.replace(/\u00a0/g, ' ') ?? '';
+    const location =
+      row.querySelector('#kp-annotation-location')?.getAttribute('value') ?? undefined;
+    const color = mapTextToColor(row.querySelector('.kp-notebook-highlight')?.className);
+    const text = row.querySelector('#highlight')?.textContent?.trim() ?? '';
+    // Keep the existing encoding and line breaks used to identify standalone notes.
+    const note = br2ln(row.querySelector('#note')?.innerHTML ?? null);
+    const unavailable =
+      !text && !!row.querySelector('.kp-notebook-highlight-empty-text, #highlight img');
+    requireNotebook(!!text || !!note?.trim() || unavailable);
+    const highlight: Highlight = {
       id: hash(text),
       text,
       color,
@@ -71,8 +72,9 @@ const parseHighlights = ($: Root): Highlight[] => {
       page: annotationPage(header, location),
       note,
     };
+    return { highlight, unavailable };
   });
-};
+}
 
 const scrapeBookHighlights = async (
   book: Book,
@@ -95,9 +97,9 @@ const scrapeBookHighlights = async (
     checkNextPage(token, seen);
     const highlights = parseHighlights(dom);
     requireNotebook(highlights.length > 0 || (!token && seen.size === 0));
-    for (const highlight of highlights) {
-      if (highlight.text || highlight.note) results.push(highlight);
-      else skipped++;
+    for (const { highlight, unavailable } of highlights) {
+      if (unavailable) skipped++;
+      if (highlight.text || highlight.note?.trim()) results.push(highlight);
     }
   } while (token);
 
