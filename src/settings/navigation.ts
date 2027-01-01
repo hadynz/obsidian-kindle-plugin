@@ -7,7 +7,7 @@ export type Row = {
   visible?: () => boolean;
   searchable?: boolean;
 };
-type Page = {
+export type Page = {
   type: 'page';
   name: string;
   desc: string;
