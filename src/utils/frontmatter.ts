@@ -1,4 +1,4 @@
-import matter from 'gray-matter';
+import { parseYaml, stringifyYaml } from 'obsidian';
 
 type Frontmatter = Record<string, unknown>;
 
@@ -11,25 +11,24 @@ function sanitize(properties: Frontmatter): Frontmatter {
   return JSON.parse(json) as Frontmatter;
 }
 
-// Only an opening YAML delimiter introduces Obsidian properties. Passing
-// options also disables gray-matter's cache of complete notes.
+// Only parse the opening YAML block. Keep the rest of the note byte for byte,
+// even when the body begins with another Markdown rule.
 export function readFrontmatter(text: string): { data: Frontmatter; content: string } {
-  if (!/^\uFEFF?---[ \t]*\r?\n/.test(text)) return { data: {}, content: text };
+  const start = /^\uFEFF?---[ \t]*\r?\n/.exec(text);
+  if (!start) return { data: {}, content: text };
   const end = /\n---[ \t]*(?:\r?\n|$)/.exec(text);
   if (!end) return { data: {}, content: text };
-  const { data } = matter(text.slice(0, end.index + 4), {});
+  const yaml = text.slice(start[0].length, end.index + 1);
+  const data: unknown = parseYaml(yaml) ?? {};
   // A template can start with a horizontal rule followed by ordinary prose.
-  if (!data || typeof data !== 'object' || Array.isArray(data))
-    return { data: {}, content: text };
-  return { data, content: text.slice(end.index + end[0].length) };
+  if (typeof data !== 'object' || Array.isArray(data)) return { data: {}, content: text };
+  return { data: data as Frontmatter, content: text.slice(end.index + end[0].length) };
 }
 
 export function writeFrontmatter(content: string, data: Frontmatter): string {
-  // The string overload parses the body a second time. A leading Markdown
-  // rule would turn the reader's next paragraph into properties.
-  const result = matter.stringify({ content }, data, {});
-  // gray-matter always adds a final newline, even to an empty body.
-  return content.endsWith('\n') ? result : result.slice(0, -1);
+  // stringifyYaml includes the final newline. Trimming it would also strip
+  // significant line breaks from a final block scalar with the |+ indicator.
+  return `---\n${stringifyYaml(data)}---\n${content}`;
 }
 
 export const mergeFrontmatter = (

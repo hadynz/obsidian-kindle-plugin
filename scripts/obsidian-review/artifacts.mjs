@@ -17,3 +17,12 @@ assert.deepEqual(
   'Obsidian only installs one JavaScript file. Bundle all chunks into main.js.'
 );
 console.log('Obsidian release files verified.');
+
+// Check shipped code too. A dependency can introduce these calls without
+// triggering a source lint rule. Nunjucks currently needs two constructors.
+const bundle = fs.readFileSync('dist/main.js', 'utf8');
+assert.doesNotMatch(bundle, /\beval\s*\(/, 'Unexpected eval in the plugin bundle');
+assert(
+  (bundle.match(/\bFunction\s*\(/g) ?? []).length <= 2,
+  'Unexpected Function constructor in the plugin bundle'
+);

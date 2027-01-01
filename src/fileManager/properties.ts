@@ -43,7 +43,6 @@ export function toKindleFile(
 }
 
 export function parseNote(file: TFile, text: string): KindleFile | undefined {
-  // Only parse YAML, never gray-matter's executable language extensions.
   if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || !text.includes('kindle-')) return;
   try {
     return toKindleFile(file, readFrontmatter(text).data);

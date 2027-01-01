@@ -5,6 +5,7 @@ module.exports = {
     '^.+\\.njk?$': 'jest-text-transformer',
   },
   moduleNameMapper: {
+    '^obsidian$': '<rootDir>/tests/obsidian.cjs',
     '^~/(.*)': '<rootDir>/src/$1',
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],

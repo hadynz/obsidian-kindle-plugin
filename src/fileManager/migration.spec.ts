@@ -7,7 +7,6 @@ import { convert } from './conversion';
 import FileManager from './index';
 import { Migration, Review } from './migration';
 
-jest.mock('obsidian', () => ({}), { virtual: true });
 jest.mock('~/scraper', () => ({}));
 
 const passage = {
