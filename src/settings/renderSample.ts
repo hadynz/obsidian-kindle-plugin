@@ -17,7 +17,8 @@ export function renderSample(
     const details = settings.downloadBookMetadata ? metadata : undefined;
     const filename = fileNameRenderer.render(book, details);
     const md = fileRenderer.render({ ...entry, metadata: details });
-    if (editing && settings[editing] !== undefined && !settings[editing].trim())
+    const draft = editing && settings[editing];
+    if (draft !== undefined && !draft.trim())
       throw Error('Enter a template or discard your edits.');
     if (editing === 'fileNameTemplate' && !filename.replace(/\.md$/i, '').trim())
       throw Error('The filename is empty. Try {{ title }}.');

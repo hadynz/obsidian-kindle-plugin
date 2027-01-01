@@ -65,7 +65,7 @@ export const diffBooks = (
   const newBooks: Book[] = [];
   const changed: Book[] = [];
   const recent: Book[] = [];
-  const due: Book[] = [];
+  const due: { book: Book; checked: string }[] = [];
   const today = window.moment.utc(now).format(DAY);
   const cutoff = window.moment.utc(now).subtract(RECHECK_DAYS, 'days').format(DAY);
   // Upgrades have no trustworthy source for the old shared timestamp.
@@ -77,12 +77,17 @@ export const diffBooks = (
     const day = annotationDay(book.lastAnnotatedDate);
     if (book.asin && Object.prototype.hasOwnProperty.call(checks, book.asin)) {
       const check = checks[book.asin];
-      if (existing === null || !matchesCheck(check, day, existing) || check.checked > today) {
+      if (
+        existing === null ||
+        !check ||
+        !matchesCheck(check, day, existing) ||
+        check.checked > today
+      ) {
         (existing ? changed : newBooks).push(book);
       } else if (isRecent(day, check.checked)) {
         recent.push(book);
       } else if (check.checked <= cutoff) {
-        due.push(book);
+        due.push({ book, checked: check.checked });
       }
       continue;
     }
@@ -97,8 +102,8 @@ export const diffBooks = (
       changed.push(book);
     else if (day && isRecent(day, lastSync)) recent.push(book);
   }
-  const routine = uniqueBooks(due).sort((a, b) =>
-    checks[a.asin].checked.localeCompare(checks[b.asin].checked)
+  const routine = uniqueBooks(
+    due.sort((a, b) => a.checked.localeCompare(b.checked)).map((entry) => entry.book)
   );
   return uniqueBooks([
     ...newBooks,

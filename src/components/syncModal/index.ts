@@ -53,7 +53,10 @@ export default class SyncModal extends Modal {
           const { syncMode, erroredJobs } = get(store);
           if (syncMode === 'kindle-html') this.chooseHtml();
           else if (syncMode === 'my-clippings') this.props.onMyClippingsSync();
-          else this.props.onOnlineSync(erroredJobs.map(({ book }) => book.asin));
+          else
+            this.props.onOnlineSync(
+              erroredJobs.flatMap(({ book }) => (book.asin ? [book.asin] : []))
+            );
         },
         onDone: store.dismiss,
         openNote: (path: string) => {

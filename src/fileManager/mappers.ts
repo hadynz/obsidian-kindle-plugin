@@ -10,7 +10,7 @@ import type { ImportSettings } from '~/sync/importSettings';
  */
 export const bookFilePath = (
   book: Book,
-  metadata: BookMetadata,
+  metadata: BookMetadata | undefined,
   settings: ImportSettings
 ): string => {
   const fileName = getRenderers(settings).fileNameRenderer.render(book, metadata);

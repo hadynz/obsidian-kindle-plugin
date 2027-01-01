@@ -27,6 +27,7 @@ function upgrade(line: string, id: string): string {
   )?.[1];
   if (
     !match ||
+    !location ||
     (linkLocation && startLocation(linkLocation) !== startLocation(location)) ||
     !/^\d+(?:[-–—]\d+)?$/.test(location) ||
     hash(match[1]) !== id ||
@@ -40,7 +41,7 @@ function upgrade(line: string, id: string): string {
 export function convert(
   file: TFile,
   input: string,
-  cache: CachedMetadata
+  cache: CachedMetadata | null
 ): Conversion | undefined {
   const note = parseNote(file, input);
   if (!note || note.frontmatter.tracking !== undefined) return;
@@ -50,7 +51,7 @@ export function convert(
 
   const ids: string[] = [];
   const blocks: string[] = [];
-  let example: string;
+  let example: string | undefined;
   for (let i = end + 1; i < lines.length; i++) {
     const line = lines[i];
     const match = kindleId.exec(line);
@@ -70,6 +71,7 @@ export function convert(
     lines[i] = prefix + line.slice(match.index + match[0].length);
   }
   if (
+    example === undefined ||
     !ids.length ||
     ids.length !== note.frontmatter.highlightsCount ||
     new Set(ids).size !== ids.length ||

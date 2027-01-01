@@ -1,6 +1,6 @@
 type Author = {
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
 };
 
 export const parseAuthors = (author: string | undefined): Author[] => {

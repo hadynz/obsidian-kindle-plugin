@@ -4,7 +4,7 @@ type LineEntry = {
 };
 
 type LineEntryMatch = LineEntry & {
-  match: RegExpMatchArray;
+  match: RegExpMatchArray | null;
 };
 
 export class StringBuffer {

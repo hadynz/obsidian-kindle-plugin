@@ -14,6 +14,8 @@ Run `npm ci` from the repository root using Node 24. The private npm workspace a
 
 ## Test coverage
 
+The project lint command checks all TypeScript, then runs strict null checks on production TypeScript with `tsc -p tsconfig.production.json`. Test fixtures and Svelte templates still use the existing project settings.
+
 `npm run test:coverage` runs the directory check and Jest with coverage. Open `coverage/index.html` for the file breakdown. Both workflows run this through `npm run verify` and include the totals in the GitHub Actions job summary. An empty report fails verification. Jest also enforces 90% line and 85% branch coverage in each of the sync and file manager directories, and 95% line and 90% branch coverage in rendering. Desktop scenarios cover the actual host, settings layout and editor behavior separately.
 
 Coverage includes production TypeScript under `src/`, even files the tests never import. It excludes declarations, tests, Svelte templates and the separate desktop scenarios. Use the Obsidian checks below for host behaviour.

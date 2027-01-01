@@ -49,15 +49,15 @@ export default class FileNameRenderer {
     }
   }
 
-  public render(book: Partial<Book>, metadata: Partial<BookMetadata>): string {
+  public render(book: Partial<Book>, metadata: Partial<BookMetadata> = {}): string {
     const templateVariables = fileNameTemplateVariables(book, metadata);
 
     if (this.appearance) {
       // Preserve the old {{title}} shortening rules for upgraded vaults.
       // {{longTitle}} always exposes the original, even when cleanup is on.
-      if (!this.appearance.cleanup) templateVariables.title = book.title;
+      if (!this.appearance.cleanup) templateVariables.title = book.title ?? '';
       else if (!this.appearance.legacyTitle) {
-        templateVariables.title = withoutParentheses(book.title);
+        templateVariables.title = withoutParentheses(book.title ?? '');
       }
     }
 

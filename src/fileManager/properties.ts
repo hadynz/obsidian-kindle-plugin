@@ -11,7 +11,7 @@ const SyncingStateKey = 'kindle-sync';
 // Prefer the flat values, retaining the legacy ASIN if it is the only one.
 export function toKindleFile(
   file: TFile,
-  data: Record<string, unknown>
+  data: Record<string, unknown> | undefined
 ): KindleFile | undefined {
   if (!data) return;
   const nested = data[SyncingStateKey] as KindleFrontmatter | undefined;

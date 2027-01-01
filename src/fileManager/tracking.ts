@@ -16,14 +16,15 @@ export function revision(book: Book, ids: string[]): string {
 export class TrackingStore {
   private directory: string;
 
-  constructor(private adapter: DataAdapter, pluginDirectory: string) {
+  constructor(private adapter: DataAdapter, pluginDirectory = '') {
     this.directory = pluginDirectory && pluginDirectory + '/tracking';
   }
 
   async read(book: Book, properties: KindleFrontmatter): Promise<string[]> {
     const { tracking, highlightsCount } = properties;
     try {
-      if (!this.directory || !/^local-[a-f0-9]{32}$/.test(tracking)) throw Error();
+      if (!this.directory || !tracking || !/^local-[a-f0-9]{32}$/.test(tracking))
+        throw Error();
       const raw = await this.adapter.read(this.directory + '/' + tracking + '.json');
       const ids: unknown = JSON.parse(raw);
       if (

@@ -33,8 +33,8 @@ export class TemplateEditor {
   }
 
   validate(message: string): void {
-    this.error.setText(message);
-    this.save.setDisabled(!!message || (!this.changed && !!get(settingsStore)[this.key]));
+    this.error?.setText(message);
+    this.save?.setDisabled(!!message || (!this.changed && !!get(settingsStore)[this.key]));
   }
 
   display(parent: HTMLElement, update: () => void, refresh: () => void): void {
@@ -118,7 +118,9 @@ export class TemplateEditor {
     search.onChange((text) =>
       tokens.forEach(
         (token) =>
-          (token.hidden = !token.textContent.toLowerCase().includes(text.trim().toLowerCase()))
+          (token.hidden = !token.textContent
+            ?.toLowerCase()
+            .includes(text.trim().toLowerCase()))
       )
     );
     let alternative: HTMLButtonElement;
@@ -143,7 +145,7 @@ export class TemplateEditor {
       .setButtonText(active ? 'Save changes' : 'Use template')
       .setCta()
       .onClick(() => {
-        if (this.error.textContent) return;
+        if (!this.error || this.error.textContent) return;
         delete this.drafts[selected];
         settingsStore.actions.setTemplate(selected, input.value);
         update();

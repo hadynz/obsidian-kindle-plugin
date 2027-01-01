@@ -20,7 +20,7 @@
   "scripts": {
     "prettier": "prettier --write '**/*.{ts,js,css,html}'",
     "lint": "npm run lint:project && npm run check:obsidian",
-    "lint:project": "tsc --noemit && svelte-check && eslint . --ext .ts",
+    "lint:project": "tsc --noemit && tsc -p tsconfig.production.json && svelte-check && eslint . --ext .ts",
     "clean": "node -e \"for (const file of ['dist', 'main.js', 'main.js.map']) require('node:fs').rmSync(file, { recursive: true, force: true })\"",
     "check:obsidian": "node scripts/obsidian-review/check.mjs",
     "test": "npm run check:obsidian && jest",

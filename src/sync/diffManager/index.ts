@@ -74,10 +74,11 @@ export class DiffManager {
   }
 
   public diff(remoteHighlights: Highlight[], byLocation = false): DiffResult[] {
-    if (this.tracked) {
+    const tracked = this.tracked;
+    if (tracked) {
       // A partial My Clippings export is not evidence that an old passage was deleted.
       return withBlockIds(remoteHighlights)
-        .filter((highlight) => !this.tracked.has(highlight.id))
+        .filter((highlight) => !tracked.has(highlight.id))
         .map((remoteHighlight) => ({ remoteHighlight }));
     }
     return diffLists(remoteHighlights, this.renderedHighlights, byLocation);
@@ -86,7 +87,7 @@ export class DiffManager {
   private parseRenderedHighlights(): RenderedHighlight[] {
     return this.fileBuffer
       .match(renderedReference)
-      .filter((lem) => lem.match != null)
+      .filter((lem): lem is typeof lem & { match: RegExpMatchArray } => lem.match !== null)
       .map((lem) => {
         const location = /[?&]location=(\d+)|location:\s*\[?([\d–—-]+)/i.exec(lem.content);
         return {
@@ -113,9 +114,12 @@ export class DiffManager {
     });
 
     const insertList = diffs
-      .filter((d) => d.nextRenderedHighlight)
+      .filter(
+        (d): d is DiffResult & { nextRenderedHighlight: RenderedHighlight } =>
+          d.nextRenderedHighlight !== undefined
+      )
       .map((d) => ({
-        line: d.nextRenderedHighlight?.line,
+        line: d.nextRenderedHighlight.line,
         content: highlightRenderer.render(d.remoteHighlight, this.kindleFile.book),
       }))
       .sort((a, b) => a.line - b.line);

@@ -11,7 +11,7 @@ export class MigrationModal extends Modal {
   private migration: Migration;
   private closed = false;
 
-  constructor(app: App, files: FileManager, directory: string) {
+  constructor(app: App, files: FileManager, directory = '') {
     super(app);
     this.migration = new Migration(app, files, directory);
     this.modalEl.addClass('ks-migration');
@@ -149,7 +149,7 @@ export class MigrationModal extends Modal {
     details.open = rows.length <= 3;
     details.createEl('summary', { text: notes(rows.length) + ' skipped' });
     const list = details.createDiv({ cls: 'ks-migration-list' });
-    for (const row of rows) new Setting(list).setName(row.path).setDesc(row.reason);
+    for (const row of rows) new Setting(list).setName(row.path).setDesc(row.reason ?? '');
   }
 
   private async run(rows: Review[], undo: boolean) {

@@ -75,7 +75,7 @@ export class Preview {
         ? 'Previewing an unsaved draft.'
         : 'Sample passages only. Your vault is untouched.',
     });
-    if (sample.error) {
+    if (sample.error || sample.md === undefined || sample.filename === undefined) {
       paper.createDiv({ cls: 'ks-problem', text: sample.error });
       return;
     }
