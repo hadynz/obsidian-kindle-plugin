@@ -143,8 +143,10 @@ export default class FileManager {
     if (this.vault.getAbstractFileByPath(path)) {
       throw new Error(`A file already exists at ${path}. No note was changed.`);
     }
+    const cancelled = syncCancellation.capture();
+    if (cancelled()) return;
     const tracking = ids && (await this.tracking.stage(book, ids));
-    if (syncCancellation.isCancelled) return;
+    if (cancelled()) return;
     return this.vault.create(
       path,
       this.generateBookContent(book, content, highlightsCount, tracking)
@@ -163,10 +165,13 @@ export default class FileManager {
     ids?: string[]
   ): Promise<void> {
     const { file } = kindleFile;
+    const cancelled = syncCancellation.capture();
+    if (cancelled()) return;
     const tracking = ids && (await this.tracking.stage(remoteBook, ids));
-    if (syncCancellation.isCancelled) return;
+    if (cancelled()) return;
     const next = this.generateBookContent(remoteBook, content, highlightsCount, tracking);
     const update = (current: string): string => {
+      if (cancelled()) throw new Error('Sync cancelled.');
       if (this.originals.get(kindleFile) !== current) {
         throw new Error(`${file.path} changed during sync. Sync again.`);
       }

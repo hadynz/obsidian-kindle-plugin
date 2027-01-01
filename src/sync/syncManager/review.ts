@@ -95,7 +95,7 @@ export async function applyChoices(
 ): Promise<Outcome[]> {
   if (!choices.length) return [];
   if (syncCancellation.isActive) throw new Error('Wait for the current sync to finish.');
-  syncCancellation.start(
+  const task = syncCancellation.start(
     choices[0].match.mode ?? (choices[0].match.book.asin ? 'amazon' : 'my-clippings')
   );
   const results: Outcome[] = [];
@@ -103,6 +103,7 @@ export async function applyChoices(
     const notes = await files.scanForSync();
     const used = new Set<string>();
     for (const { match, target, remember } of choices) {
+      if (task.cancelled()) break;
       const { folder, book, highlights } = match;
       try {
         checkFolder(match);
@@ -135,6 +136,7 @@ export async function applyChoices(
           path = await create(match);
           identity = sourceKey(book);
         }
+        if (task.cancelled()) break;
         if (remember) {
           const rule: SavedMatch = {
             folder,
@@ -159,6 +161,6 @@ export async function applyChoices(
     }
     return results;
   } finally {
-    syncCancellation.reset();
+    task.finish();
   }
 }

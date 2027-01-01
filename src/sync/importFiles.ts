@@ -18,22 +18,19 @@ export async function importFiles(
   mode: Exclude<SyncMode, 'amazon'>,
   read: (run: SyncRun) => Batch | Promise<Batch>
 ): Promise<void> {
-  if (syncCancellation.isActive) {
+  if (syncCancellation.isActive || syncCancellation.isClosed) {
     console.warn('Kindle: Sync already in progress, ignoring request');
     return;
   }
 
-  syncCancellation.start(mode);
+  const task = syncCancellation.start(mode);
 
   try {
     const run = new SyncRun(mode, get(settingsStore).highlightsFolder);
     ee.emit('syncSessionStart', mode, run);
 
     const { bookHighlights, warning } = await read(run);
-    if (syncCancellation.isCancelled) {
-      syncCancellation.complete();
-      return;
-    }
+    if (task.cancelled()) return;
     let failed = false;
     const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
     const ignoredLower = ignoredBooks
@@ -53,18 +50,18 @@ export async function importFiles(
       included.length ? bookHighlights.map(({ book }) => book) : []
     );
     for (const [index, { book, highlights }] of included.entries()) {
-      if (syncCancellation.isCancelled) {
+      if (task.cancelled()) {
         break;
       }
 
       ee.emit('syncBook', book, index);
       try {
         const added = await manager.syncBook(book, highlights, files, run.record(book));
-        if (syncCancellation.isCancelled) break;
+        if (task.cancelled()) break;
         syncCancellation.incrementSynced();
         ee.emit('syncBookSuccess', book, highlights, added);
       } catch (error) {
-        if (syncCancellation.isCancelled) break;
+        if (task.cancelled()) break;
         failed = true;
         if (error instanceof BookMatchError) {
           ee.emit('syncBookReview', {
@@ -79,23 +76,18 @@ export async function importFiles(
       }
     }
 
-    if (syncCancellation.isCancelled) {
-      syncCancellation.complete();
-    } else {
-      syncCancellation.reset();
+    if (!task.cancelled()) {
       if (warning || failed) ee.emit('syncSessionPartial', warning);
       else ee.emit('syncSessionSuccess', run);
     }
   } catch (error) {
-    if (syncCancellation.isCancelled) {
-      syncCancellation.complete();
-      return;
-    }
-    syncCancellation.reset();
+    if (task.cancelled()) return;
     const message = `Unable to import ${
       mode === 'kindle-html' ? 'Kindle HTML' : 'My Clippings'
     }. ${String(error)}`;
     ee.emit('syncSessionFailure', message);
     console.error(message);
+  } finally {
+    task.finish();
   }
 }

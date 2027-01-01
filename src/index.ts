@@ -40,6 +40,7 @@ export default class KindlePlugin extends Plugin {
     this.syncManager = new SyncManager(this.fileManager);
 
     await initializeStores(this, this.fileManager);
+    if (syncCancellation.isClosed) return;
 
     // Earlier Obsidian versions do not expose Live Preview or CodeMirror 6.
     if (editorLivePreviewField && this.registerEditorExtension) {
@@ -48,6 +49,7 @@ export default class KindlePlugin extends Plugin {
         const { registerBlockIds } = await import(
           /* webpackMode: "eager" */ './editor/blockIds'
         );
+        if (syncCancellation.isClosed) return;
         registerBlockIds(this, this.fileManager);
       } catch (error) {
         console.warn('Kindle: Live Preview block ID hiding unavailable', error);
@@ -77,7 +79,7 @@ export default class KindlePlugin extends Plugin {
       } else if (statusMessage) {
         this.statusBarEl.setText(statusMessage);
       } else {
-        this.statusBarEl.setText('');
+        this.statusBarEl?.setText('');
       }
 
       this.ribbonIconEl.toggleClass('kindle-ribbon-syncing', isSyncing);
@@ -110,21 +112,9 @@ export default class KindlePlugin extends Plugin {
     registerNotifications();
     this.registerEvents();
 
-    // Check for sync on boot asynchronously to prevent blocking
-    // Use setTimeout to defer this check until after initialization completes
-    window.setTimeout(() => {
-      try {
-        if (get(settingsStore).syncOnBoot) {
-          // Don't await - let it run in background
-          this.startAmazonSync().catch((error) => {
-            console.error('Error during sync on boot:', error);
-          });
-        }
-      } catch (error) {
-        // Silently fail if settings store isn't ready yet
-        console.warn('Settings store not ready for sync on boot check:', error);
-      }
-    }, 100);
+    syncCancellation.scheduleStartup(async () => {
+      if (get(settingsStore).syncOnBoot) await this.startAmazonSync();
+    });
   }
 
   public reviewBlockIds(): void {
@@ -244,9 +234,9 @@ export default class KindlePlugin extends Plugin {
 
   public onunload(): void {
     this.storeUnsubscribe?.();
-    syncCancellation.reset();
-    this.ribbonIconEl.removeClass('kindle-ribbon-syncing');
-    this.statusBarEl.setText('');
+    syncCancellation.shutdown();
+    this.ribbonIconEl?.removeClass('kindle-ribbon-syncing');
+    this.statusBarEl?.setText('');
     ee.removeAllListeners();
   }
 }
