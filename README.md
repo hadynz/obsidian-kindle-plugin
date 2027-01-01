@@ -1,4 +1,4 @@
-# Kindle Highlights for Obsidian
+# Kindle Highlights
 
 [![Latest release](https://img.shields.io/github/v/release/hadynz/obsidian-kindle-plugin)](https://github.com/hadynz/obsidian-kindle-plugin/releases/latest)
 [![CI](https://github.com/hadynz/obsidian-kindle-plugin/actions/workflows/main.yml/badge.svg)](https://github.com/hadynz/obsidian-kindle-plugin/actions/workflows/main.yml)
