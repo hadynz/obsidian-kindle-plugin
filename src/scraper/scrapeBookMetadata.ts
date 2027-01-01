@@ -1,5 +1,3 @@
-import type { Root } from 'cheerio';
-
 import { currentAmazonRegion } from '~/amazonRegion';
 import type { Book, BookMetadata } from '~/models';
 
@@ -9,26 +7,19 @@ type AmazonDetailsList = {
   [key: string]: string;
 };
 
-type PopoverData = {
-  inlineContent: string;
-};
-
-const parseDetailsList = ($: Root): Omit<BookMetadata, 'authorUrl'> => {
-  const detailsListEl = $(
+const parseDetailsList = (dom: Document): Omit<BookMetadata, 'authorUrl'> => {
+  const items = dom.querySelectorAll(
     '#detailBullets_feature_div .detail-bullet-list:first-child li span.a-list-item'
-  ).toArray();
-
-  const result: AmazonDetailsList = detailsListEl.reduce((accumulator, currentEl) => {
-    const key = $('span:first-child', currentEl)
-      .text()
-      .replace(/[\n\r]+/g, '')
-      .replace(':', '')
-      .replace(/[^\w\s]/gi, ''); // Strip all chars except alpha numeric and spaces
-
-    const value = $('span:nth-child(2)', currentEl).text();
-
-    return { ...accumulator, [key]: value };
-  }, {});
+  );
+  const result: AmazonDetailsList = {};
+  items.forEach((item) => {
+    const key = item
+      .querySelector('span:first-child')
+      ?.textContent?.replace(/[\n\r]+/g, '')
+      .replace(/[^\w\s]/g, '')
+      .trim();
+    if (key) result[key] = item.querySelector('span:nth-child(2)')?.textContent ?? '';
+  });
 
   return {
     isbn: result['Page numbers source ISBN'],
@@ -38,40 +29,44 @@ const parseDetailsList = ($: Root): Omit<BookMetadata, 'authorUrl'> => {
   };
 };
 
-const parseIsbn = ($: Root): string | null => {
-  // Attempt 1 - Try and fetch isbn from product information popover
-  const popoverData = $(
-    '#rich_product_information ol.a-carousel span[data-action=a-popover]'
-  ).data('a-popover') as PopoverData;
-
-  const isbnMatches = popoverData?.inlineContent.match(/(?<=\bISBN\s)(\w+)/g);
-
-  if (isbnMatches) {
-    return isbnMatches[0];
+const parseIsbn = (dom: Document): string | null => {
+  const popover = dom
+    .querySelector('#rich_product_information ol.a-carousel span[data-action=a-popover]')
+    ?.getAttribute('data-a-popover');
+  if (popover) {
+    try {
+      const data = JSON.parse(popover) as { inlineContent?: unknown };
+      if (typeof data?.inlineContent === 'string') {
+        const isbn = /\bISBN\s+(\w+)/.exec(data.inlineContent);
+        if (isbn) return isbn[1];
+      }
+    } catch {
+      // Malformed optional metadata. Try the print edition instead.
+    }
   }
-
-  // Attempt 2 - Look for ISBN feature on page
-  const isbnFeature = $('#printEditionIsbn_feature_div .a-row:first-child span:nth-child(2)')
-    ?.text()
-    .trim();
-
-  return isbnFeature;
+  return (
+    dom
+      .querySelector('#printEditionIsbn_feature_div .a-row:first-child span:nth-child(2)')
+      ?.textContent?.trim() ?? ''
+  );
 };
 
-const parseAuthorUrl = ($: Root): string | null => {
+const parseAuthorUrl = (dom: Document): string | null => {
   const region = currentAmazonRegion();
   const domainURL = `https://${region.hostname}`;
-  const href = $('a.a-size-base.a-link-normal.a-text-normal').attr('href');
+  const href = dom
+    .querySelector('a.a-size-base.a-link-normal.a-text-normal')
+    ?.getAttribute('href');
   return href ? `${domainURL}/${href}` : domainURL;
 };
 
-export const parseBookMetadata = ($: Root): BookMetadata => {
-  const metadata = parseDetailsList($);
+export const parseBookMetadata = (dom: Document): BookMetadata => {
+  const metadata = parseDetailsList(dom);
 
   return {
     ...metadata,
-    ...(metadata.isbn === undefined ? { isbn: parseIsbn($) } : {}),
-    authorUrl: parseAuthorUrl($),
+    ...(metadata.isbn === undefined ? { isbn: parseIsbn(dom) } : {}),
+    authorUrl: parseAuthorUrl(dom),
   };
 };
 

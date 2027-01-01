@@ -248,13 +248,26 @@ describe('Amazon check history', () => {
 
   it('does not mistake inaccessible highlights for an empty notebook', async () => {
     mockRows.mockImplementationOnce(
-      (_book: unknown, _cancel: unknown, skipped: () => void) => {
-        skipped();
+      (_book: unknown, _cancel: unknown, skipped: (count: number) => void) => {
+        skipped(1);
         return [];
       }
     );
     await amazon.startSync();
     expect(readChecks().TEST).toBeNull();
+  });
+
+  it('retries missing content even when its attached note was imported', async () => {
+    mockRows.mockImplementationOnce(
+      (_book: unknown, _cancel: unknown, skipped: (count: number) => void) => {
+        skipped(1);
+        return [{ text: '', note: 'Memo' }];
+      }
+    );
+    manager.syncBook.mockResolvedValueOnce(1);
+    await amazon.startSync();
+    expect(readChecks().TEST).toBeNull();
+    expect(get(store).run.results.get(dated)).toMatchObject({ found: 1, unavailable: 1 });
   });
 
   it('invalidates old and in-flight checks on folder, region or account changes', async () => {

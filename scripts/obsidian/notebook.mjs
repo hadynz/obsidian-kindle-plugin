@@ -30,6 +30,7 @@ export async function prepare(plugin) {
 
 let mode = 'initial';
 let requests = 0;
+let resourceRequests = 0;
 let addFirstHighlight = false;
 let addSecondHighlight = false;
 let revision = 0;
@@ -55,19 +56,38 @@ const row = (id, num) =>
 const note = (num) =>
   row('ONE', num).replace(
     /<span id="highlight">[^<]+<\/span>/,
-    '<span class="kp-notebook-highlight-empty-text"></span><span id="note">Memo ' +
-      num +
-      '</span>'
+    `<span id="note">Memo ${num}</span>`
   );
 const marker = '<input id="kp-notebook-check-validity">';
 function serve(req, res) {
   const u = new URL(req.url, root);
   const id = u.searchParams.get('asin');
   res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+  if (u.pathname === '/resource') resourceRequests++;
   if (u.pathname !== '/notebook') return res.end('');
   if (holdLogin) {
     res.writeHead(302, { Location: 'http://127.0.0.1:' + login.address().port + '/login' });
     return res.end();
+  }
+  if (mode === 'images') {
+    if (!id) {
+      return res.end(
+        marker +
+          book('IMAGES').replace('Shared title', 'Illustrated guide') +
+          '<input class="kp-notebook-library-next-page-start">'
+      );
+    }
+    requests++;
+    return res.end(
+      row(id, 1).replace('Text for IMAGES 1', `<img src="${root}/resource">`) +
+        row(id, 2).replace(
+          '<span id="highlight">Text for IMAGES 2</span>',
+          '<span class="kp-notebook-highlight-empty-text"></span><span id="note">Diagram memo</span>'
+        ) +
+        row(id, 3) +
+        `<script src="${root}/resource"></script>` +
+        '<input class="kp-notebook-annotations-next-page-start"><input class="kp-notebook-content-limit-state">'
+    );
   }
   if (!id) {
     if (!u.search)
@@ -245,6 +265,17 @@ export default async (o) => {
       const f=app.vault.getFileByPath(${JSON.stringify(clean.path)});
       await a.resync(p.fileManager.mapToKindleFile(f))`
       );
+    await o.until(
+      'new note indexed',
+      () =>
+        o.evaluate(
+          setup +
+            `return !!p.fileManager.mapToKindleFile(app.vault.getFileByPath(${JSON.stringify(
+              clean.path
+            )}))`
+        ),
+      5
+    );
     addSecondHighlight = true;
     await resync();
     const updated = (await notes()).find((n) => n.path === clean.path);
@@ -353,6 +384,33 @@ export default async (o) => {
     assert.equal(await two(), later);
     console.log(
       'export limit preserved the first note, updated the next and retried only the restricted book'
+    );
+
+    mode = 'images';
+    await o.closeModals();
+    await o.command('kindle-sync');
+    const beforeImages = requests;
+    await run();
+    await o.expect('Amazon could not display 2 highlights');
+    const illustrated = async () =>
+      (await notes()).find((n) => n.content.includes('Text for IMAGES 3')).content;
+    const saved = await illustrated();
+    assert(saved.includes('Diagram memo'));
+    assert(!saved.includes('/resource'));
+    await o.screenshot('missing-highlights');
+    await o.evaluate("document.querySelector('[data-outcome=updated]').click()");
+    await o.evaluate("document.querySelector('.results-list .entry').click()");
+    await o.expect('missing images or tables');
+    await o.screenshot('missing-detail');
+    await o.closeModals();
+    await o.command('kindle-sync');
+    await run();
+    await o.expect('Amazon could not display 2 highlights');
+    assert.equal(requests - beforeImages, 2);
+    assert.equal(await illustrated(), saved);
+    assert.equal(resourceRequests, 0);
+    console.log(
+      'kept attached note and later text, retried without duplicates or resource loads'
     );
   } finally {
     server.close();

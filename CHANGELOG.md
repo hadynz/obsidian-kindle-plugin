@@ -5,6 +5,7 @@ Older versions are on the [releases page](https://github.com/hadynz/obsidian-kin
 
 ## Unreleased
 
+- Amazon sync now counts unavailable highlights even when an attached note can be saved. Image-only highlights no longer interrupt the rest of the book.
 - Amazon imports now keep page numbers separate from Kindle locations when both appear in the same annotation header. Kindle links still use the location.
 - German My Clippings imports now recognise personal notes and pair them with the matching highlight, even when the note appears first. Existing Markdown stays unchanged.
 

@@ -1,12 +1,13 @@
-import cheerio, { Root } from 'cheerio';
 import { BrowserWindow, remote } from 'electron';
 
 import { ee } from '~/eventEmitter';
 
+import { parseHtml } from './parseHtml';
+
 const { BrowserWindow: RemoteBrowserWindow } = remote;
 
 type DomResult = {
-  dom: Root;
+  dom: Document;
   didNavigateUrl: string;
 };
 
@@ -47,7 +48,7 @@ export const loadRemoteDom = async (
       'document.body.innerHTML'
     )) as string;
     if (shouldLog) ee.emit('syncLog', `${labelPrefix}Page ready`);
-    return { dom: cheerio.load(html), didNavigateUrl: popup.webContents.getURL() };
+    return { dom: parseHtml(html), didNavigateUrl: popup.webContents.getURL() };
   };
 
   try {

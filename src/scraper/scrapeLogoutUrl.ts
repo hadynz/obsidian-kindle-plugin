@@ -1,11 +1,9 @@
-import type { Root } from 'cheerio';
-
 import { currentAmazonRegion } from '~/amazonRegion';
 
 import { loadRemoteDom } from './loadRemoteDom';
 
-export const parseSignoutLink = ($: Root): string => {
-  const signoutLinkEl = $('#settings-link-logout').attr('href');
+export const parseSignoutLink = (dom: Document): string => {
+  const signoutLinkEl = dom.querySelector('#settings-link-logout')?.getAttribute('href');
 
   if (signoutLinkEl) {
     return signoutLinkEl;

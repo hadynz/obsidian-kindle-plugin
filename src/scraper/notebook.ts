@@ -1,8 +1,9 @@
-import cheerio, { Root } from 'cheerio';
 import { remote } from 'electron';
 
 import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
+
+import { parseHtml } from './parseHtml';
 
 export class NotebookError extends Error {
   constructor(message: string, readonly place = '') {
@@ -45,9 +46,9 @@ export function checkNextPage(token: string, seen: Set<string>): void {
 
 // Amazon supplies already escaped query values. Encoding a second time can return
 // a successful but empty page. Only accept unreserved characters and %XX escapes.
-export function cursor($: Root, field: string): string {
-  const input = $('input.kp-notebook-' + field);
-  const value = input.attr('value') ?? '';
+export function cursor(dom: Document, field: string): string {
+  const input = dom.querySelectorAll('input.kp-notebook-' + field);
+  const value = input[0]?.getAttribute('value') ?? '';
   requireNotebook(
     input.length === 1 &&
       value.length <= 4096 &&
@@ -56,7 +57,7 @@ export function cursor($: Root, field: string): string {
   return value;
 }
 
-async function request(url: string): Promise<Root> {
+async function request(url: string): Promise<Document> {
   const session = remote.session.fromPartition('persist:kindle-highlights');
   if (!session.fetch)
     throw new NotebookError('Update the Obsidian desktop installer to sync with Amazon.');
@@ -72,13 +73,15 @@ async function request(url: string): Promise<Root> {
     throw new NotebookError(
       `Amazon could not load the notebook (HTTP ${response.status}). Try again later.`
     );
-  const dom = cheerio.load(await response.text());
-  if (dom('#captchacharacters, form[action*="validateCaptcha"]').length) {
+  const dom = parseHtml(await response.text());
+  if (dom.querySelector('#captchacharacters, form[action*="validateCaptcha"]')) {
     throw new NotebookError(
       'Amazon requires a CAPTCHA. Open the Kindle notebook and try again.'
     );
   }
-  if (dom('input[type=password], form[name="signIn"], #ap_email, #ap_password').length) {
+  if (
+    dom.querySelector('input[type=password], form[name="signIn"], #ap_email, #ap_password')
+  ) {
     throw new NotebookError(signIn);
   }
   return dom;
@@ -86,7 +89,7 @@ async function request(url: string): Promise<Root> {
 
 // Use the login window's cookie partition without opening a window per page.
 // The renderer can't pass an AbortSignal across Electron's remote bridge.
-export async function notebookPage(query = ''): Promise<Root> {
+export async function notebookPage(query = ''): Promise<Document> {
   let deadline: number;
   let cancel: () => void;
   try {
@@ -102,7 +105,7 @@ export async function notebookPage(query = ''): Promise<Root> {
         );
       }),
     ]);
-    requireNotebook(!!dom('#kp-notebook-check-validity').length === !query);
+    requireNotebook(!!dom.querySelector('#kp-notebook-check-validity') === !query);
     return dom;
   } catch (error) {
     if (error instanceof NotebookError) throw error;
