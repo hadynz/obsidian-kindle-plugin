@@ -1,4 +1,5 @@
 import { ee } from '~/eventEmitter';
+import HighlightRenderer from '~/rendering/renderer/highlightRenderer';
 
 import { BookExportLimitError, checkNextPage } from './notebook';
 import scrapeHighlights from './scrapeBookHighlights';
@@ -97,6 +98,50 @@ it('preserves both encoded values and distinguishes pages from grouped locations
     expect.anything()
   );
 });
+
+it('keeps the page and location of each annotation distinct in templates and links (#213)', async () => {
+  respond(
+    page('Highlight (yellow) - Chapter 1 &gt; Page 14 · Location 133', 'next').replace(
+      'value="1234"',
+      'value="133"'
+    )
+  );
+  respond(
+    page('Note - Chapter 1 &gt; Page 14 · Location 134')
+      .replace('value="1234"', 'value="134"')
+      .replace('<span id="highlight">Sample</span>', '<span id="note">Memo</span>')
+  );
+  const rows = await scrapeHighlights(book);
+  const renderer = new HighlightRenderer(
+    '{{page}} {{location}} {{appLink}}',
+    undefined,
+    false
+  );
+  expect(rows.map((row) => renderer.render(row, book))).toEqual([
+    '14 133 kindle://book?action=open&asin=EXAMPLE&location=133',
+    '14 134 kindle://book?action=open&asin=EXAMPLE&location=134',
+  ]);
+  expect(rows[1].note).toBe('Memo');
+});
+
+it.each([
+  ['Highlight | Page: 14 · Location: 1,234', '14'],
+  ['Page: 1,234', '1,234'],
+  ['Note | Location: 1,235', null],
+  ['Page 14', '14'],
+  ['Location 1234', null],
+  ['Note | Seite: 14 · Position: 1.234', '14'],
+  ['Chapter 3: Title | Location: 1,234', null],
+  ['Highlight &gt; Page Turner &gt; Location: 1,234', null],
+  ['Highlight | Page: xiv', 'xiv'],
+])(
+  'reads the page field in %s independently from the hidden Kindle location',
+  async (header, expected) => {
+    respond(page(header));
+    const [row] = await scrapeHighlights(book);
+    expect(row).toMatchObject({ page: expected, location: '1234' });
+  }
+);
 
 it('rejects a repeated highlight cursor', async () => {
   respond(page('Page: 1', 'repeat'));

@@ -66,6 +66,85 @@ describe('Chinese My Clippings timestamps', () => {
   });
 });
 
+describe('German My Clippings metadata', () => {
+  const entry = (label: string, content: string, title = 'Example (Person)') =>
+    [
+      title,
+      '- Meine ' + label + ' | Hinzugefügt am Dienstag, 26. November 2013 um 19:56:11 Uhr',
+      '',
+      content,
+      '==========',
+      '',
+    ].join('\r\n');
+
+  it('pairs notes preceding their highlight at the end of a German location range (#221)', () => {
+    const [book] = readClippings(
+      entry('Notiz auf Seite 11 | Position 161', 'Comment A') +
+        entry('Markierung auf Seite 11 | Position 155-161', 'Passage A') +
+        entry('Notiz auf Seite 25 | Position 376', 'Comment B') +
+        entry('Markierung auf Seite 25 | Position 373-376', 'Passage B')
+    );
+    expect(book.highlights).toMatchObject([
+      { text: 'Passage A', note: 'Comment A', page: '11', location: '155' },
+      { text: 'Passage B', note: 'Comment B', page: '25', location: '373' },
+    ]);
+  });
+
+  it('keeps page-only and standalone notes separate without changing titles or text', () => {
+    const title = 'Meine Notiz auf Seite 11';
+    const [book] = readClippings(
+      entry('Notiz bei Position 17', 'Meine Markierung', title) +
+        entry('Markierung auf Seite 23', 'Meine Notiz', title)
+    );
+    expect(book.book.title).toBe(title);
+    expect(book.highlights).toMatchObject([
+      { text: '', note: 'Meine Markierung', location: '17', page: undefined },
+      { text: 'Meine Notiz', page: '23', location: undefined },
+    ]);
+    const [authored] = readClippings(
+      entry('Notiz auf Seite 23', 'Comment') + entry('Lesezeichen auf Seite 24', '')
+    );
+    expect(authored.highlights).toMatchObject([
+      { note: 'Comment', page: '23', location: undefined },
+    ]);
+  });
+});
+
+it('normalizes German, Chinese and English headers independently in the same file', () => {
+  const [book] = readClippings(
+    [
+      'Book',
+      '- Meine Notiz bei Position 12 | Added on 2024-02-29',
+      'Memo',
+      '==========',
+      'Book',
+      '- 您在位置10 — 12 的标注 | 添加于 2024年2月29日',
+      'Excerpt',
+      '==========',
+      'Book',
+      '- Your Highlight on Location 15 | Added on 2024-03-01',
+      'Other',
+    ].join('\n')
+  );
+  expect(book.highlights).toMatchObject([
+    {
+      text: 'Excerpt',
+      note: 'Memo',
+      location: '10',
+      page: undefined,
+      createdDate: new Date('2024-02-29T00:00:00Z'),
+    },
+    { text: 'Other', location: '15', page: undefined },
+  ]);
+});
+
+it('retains both page and location in a Chinese header with three fields', () => {
+  const [book] = readClippings(
+    'Book\n- 您在第 4 – 5 页的标注 | 位置 10-12 | 添加于 2024年3月1日\nText'
+  );
+  expect(book.highlights).toMatchObject([{ text: 'Text', page: '4', location: '10' }]);
+});
+
 describe('My Clippings records', () => {
   const header = '- Your Highlight on page 12-13 | Location 40-45 | Added on 2024-01-01';
 

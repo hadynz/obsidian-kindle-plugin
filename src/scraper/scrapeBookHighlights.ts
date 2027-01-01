@@ -17,6 +17,23 @@ export const mapTextToColor = (highlightClasses: string): Highlight['color'] => 
   return matches ? (matches[1] as Highlight['color']) : null;
 };
 
+// A header can include both "Page 14" and "Location 133". The hidden
+// location remains the source for Kindle links and annotation identity.
+function annotationPage(header: string, location: string): string | null {
+  const fields = header.split(/[|·>]/).map((field) => field.trim());
+  for (const field of fields) {
+    const page = /^(?:Page|Seite)(?:\s*:\s*|\s+)(\d[\d.,'\s–-]*|[ivxlcdm]+)$/i.exec(field);
+    if (page) return page[1].trim() || null;
+  }
+  // Preserve the existing fallback for other notebook languages, without
+  // mistaking a location label or the colon in a chapter title for a page.
+  const last = fields[fields.length - 1];
+  if (/^(?:Location|Position)\b/i.test(last) || !last.includes(':')) return null;
+  const label = last.slice(last.lastIndexOf(':') + 1).trim();
+  if (/^[\d.,'\s]+$/.test(label) && label.replace(/\D/g, '') === location) return null;
+  return label || null;
+}
+
 const parseHighlights = ($: Root): Highlight[] => {
   const rowSelector = '.a-row.a-spacing-base';
   const highlightsEl = $(rowSelector).toArray();
@@ -37,9 +54,7 @@ const parseHighlights = ($: Root): Highlight[] => {
     const header = $('#annotationNoteHeader', highlightEl)
       .text()
       .replace(/\u00a0/g, ' ');
-    const label = header.includes(':') ? header.slice(header.lastIndexOf(':') + 1).trim() : '';
     const location = $('#kp-annotation-location', highlightEl).val();
-    const isLocation = /^[\d.,'\s]+$/.test(label) && label.replace(/\D/g, '') === location;
 
     const highlightClasses = $('.kp-notebook-highlight', highlightEl).attr('class');
     const color = mapTextToColor(highlightClasses);
@@ -53,7 +68,7 @@ const parseHighlights = ($: Root): Highlight[] => {
       text,
       color,
       location,
-      page: isLocation ? null : label || null,
+      page: annotationPage(header, location),
       note,
     };
   });
