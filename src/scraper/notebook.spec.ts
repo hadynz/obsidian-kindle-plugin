@@ -229,9 +229,9 @@ it('reports skipped image-only highlights and keeps their notes', async () => {
   expect(await scrapeHighlights(book)).toMatchObject([{ note: 'Memo' }]);
 });
 
-const annotationFields = (token = '') =>
+const annotationFields = (token = '', state = '') =>
   `<input class="kp-notebook-annotations-next-page-start" value="${token}">
-   <input class="kp-notebook-content-limit-state" value="">`;
+   <input class="kp-notebook-content-limit-state" value="${state}">`;
 
 it('keeps notes and adjacent highlights when Amazon omits the highlighted content', async () => {
   const row = (location: number, content: string) =>
@@ -299,17 +299,52 @@ it.each(['', list([], 'more'), list([], 'bad%'), list([]) + list([]), marker + l
   }
 );
 
-it('rejects an empty first library page claiming more results', async () => {
+it('follows the token on an empty first library page', async () => {
   respond(marker + list([], 'more'));
-  await expect(scrapeBooks()).rejects.toThrow('unexpected');
+  respond(list(['A']));
+  const discovery = jest.fn();
+  const books = await scrapeBooks(discovery);
+  expect(books.map((b) => b.asin)).toEqual(['A']);
+  expect(discovery).toHaveBeenCalledWith(books[0], 2);
+  expect(mockFetch).toHaveBeenCalledTimes(2);
 });
 
-it('still rejects empty highlight continuations and empty first pages claiming more results', async () => {
+it('follows highlight tokens through empty pages and forwards the latest content limit state', async () => {
+  respond(annotationFields('second'));
+  respond(page('Page: 1', 'third'));
+  respond(annotationFields('fourth', 'old'));
+  respond(annotationFields('next%2B5', 'new%3D'));
+  respond(page('Page: 2', 'last'));
+  respond(annotationFields('', 'end'));
+
+  const highlights = await scrapeHighlights(book);
+  expect(highlights.map((h) => h.page)).toEqual(['1', '2']);
+  expect(mockFetch).toHaveBeenCalledTimes(6);
+  expect(mockFetch).toHaveBeenNthCalledWith(
+    5,
+    'https://read.amazon.com/notebook?asin=EXAMPLE&contentLimitState=new%3D&token=next%2B5',
+    expect.anything()
+  );
+});
+
+it('returns no highlights when all pages are empty and the final token is empty', async () => {
   respond(annotationFields('more'));
-  await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
-  respond(page('Page: 1', 'more'));
   respond(annotationFields());
+  await expect(scrapeHighlights(book)).resolves.toEqual([]);
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  annotationFields('repeat'),
+  annotationFields('bad%'),
+  annotationFields() + annotationFields(),
+  '<input class="kp-notebook-annotations-next-page-start">',
+  '<input class="kp-notebook-content-limit-state">',
+])('rejects invalid empty highlight fragments (%#)', async (fragment) => {
+  respond(page('Page: 1', 'repeat'));
+  respond(fragment);
   await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
+  expect(mockFetch).toHaveBeenCalledTimes(2);
 });
 
 it.each([

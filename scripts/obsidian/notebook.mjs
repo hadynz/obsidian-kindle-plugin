@@ -80,15 +80,24 @@ function serve(req, res) {
       );
     }
     requests++;
+    const fields = (token) =>
+      '<input class="kp-notebook-annotations-next-page-start" value="' +
+      token +
+      '"><input class="kp-notebook-content-limit-state">';
+    const token = u.searchParams.get('token');
+    if (!token) return res.end(fields('images'));
+    if (token === 'gap') return res.end(fields('text'));
+    if (token === 'text') return res.end(row(id, 3) + fields('last'));
+    if (token === 'last') return res.end(fields(''));
+    if (token !== 'images') return res.end('bad token');
     return res.end(
       row(id, 1).replace('Text for IMAGES 1', `<img src="${root}/resource">`) +
         row(id, 2).replace(
           '<span id="highlight">Text for IMAGES 2</span>',
           '<span class="kp-notebook-highlight-empty-text"></span><span id="note">Diagram memo</span>'
         ) +
-        row(id, 3) +
         `<script src="${root}/resource"></script>` +
-        '<input class="kp-notebook-annotations-next-page-start"><input class="kp-notebook-content-limit-state">'
+        fields('gap')
     );
   }
   if (!id) {
@@ -415,11 +424,11 @@ export default async (o) => {
     await o.command('kindle-sync');
     await run();
     await o.expect('Amazon could not display 2 highlights');
-    assert.equal(requests - beforeImages, 2);
+    assert.equal(requests - beforeImages, 10); // Five pages on each of two imports.
     assert.equal(await illustrated(), saved);
     assert.equal(resourceRequests, 0);
     console.log(
-      'kept attached note and later text, retried without duplicates or resource loads'
+      'kept the note and later text across empty pages, retried without duplicates or resource loads'
     );
   } finally {
     server.close();

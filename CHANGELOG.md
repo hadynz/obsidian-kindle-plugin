@@ -15,7 +15,7 @@ When you add a highlight from an earlier chapter, notes without block IDs can no
 
 ### Amazon sync
 
-Amazon sync now continues through empty library pages, so books that appear later in the Kindle notebook are included. This fixes a sync failure reported on Amazon Japan.
+Amazon sync now continues through empty pages when Amazon indicates more books or highlights are available. This fixes a library sync failure reported on Amazon Japan.
 
 ## 3.9.0
 

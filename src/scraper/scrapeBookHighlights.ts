@@ -114,9 +114,7 @@ const scrapeBookHighlights = async (
     token = cursor(dom, 'annotations-next-page-start');
     state = cursor(dom, 'content-limit-state');
     checkNextPage(token, seen);
-    const highlights = parseHighlights(dom);
-    requireNotebook(highlights.length > 0 || (!token && seen.size === 0));
-    for (const { highlight, unavailable } of highlights) {
+    for (const { highlight, unavailable } of parseHighlights(dom)) {
       if (unavailable) skipped++;
       if (highlight.text || highlight.note?.trim()) results.push(highlight);
     }
