@@ -40,7 +40,7 @@ export const frontMatterToBook = (frontmatter: KindleFrontmatter): Book => {
     asin: frontmatter.asin,
     lastAnnotatedDate: frontmatter.lastAnnotatedDate
       ? window.moment(frontmatter.lastAnnotatedDate, formats).toDate()
-      : null,
+      : undefined,
     imageUrl: frontmatter.bookImageUrl,
   };
 };

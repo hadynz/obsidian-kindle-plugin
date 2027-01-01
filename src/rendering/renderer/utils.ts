@@ -4,7 +4,7 @@ export const trimMultipleLines = (content: string): string => {
   return content.trim().replace(/(\n){3,}/, '\n\n');
 };
 
-export const generateAppLink = (bookAsin: string, highlight?: Highlight): string => {
+export const generateAppLink = (bookAsin?: string, highlight?: Highlight): string | null => {
   const asin = bookAsin?.trim();
   if (!asin) {
     return null;

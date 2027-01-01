@@ -48,7 +48,7 @@ export function libraryPage(app: App, preview: PreviewPanel, refresh: Refresh): 
         'Omit parenthetical text from new filenames, including text in full-width parentheses. Book titles stay intact.',
         () => state().appearance.cleanup,
         (cleanup) => actions.setAppearance({ cleanup }),
-        () => simple() || /\btitle\b/.test(state().fileNameTemplate)
+        () => simple() || /\btitle\b/.test(state().fileNameTemplate ?? '')
       )
     ),
     group(

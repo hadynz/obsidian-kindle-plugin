@@ -50,10 +50,12 @@ export default class SyncKindleClippings {
       }
     }
 
+    if (!clippingsFile) return;
+    const selectedFile = clippingsFile;
     return importFiles(this.syncManager, 'my-clippings', async (run) => {
       ee.emit('syncLog', 'Reading My Clippings file…');
-      let warning: string;
-      const text = await fs.promises.readFile(clippingsFile, 'utf8');
+      let warning: string | undefined;
+      const text = await fs.promises.readFile(selectedFile, 'utf8');
       if (syncCancellation.isCancelled) return { bookHighlights: [] };
       const parser = parseBooks(
         text,
@@ -75,7 +77,7 @@ export default class SyncKindleClippings {
       }
       const bookHighlights = step.value;
       if (rememberSelection && get(settingsStore).rememberClippings) {
-        settingsStore.actions.setClippingsPath(clippingsFile);
+        settingsStore.actions.setClippingsPath(selectedFile);
       }
       ee.emit(
         'syncLog',

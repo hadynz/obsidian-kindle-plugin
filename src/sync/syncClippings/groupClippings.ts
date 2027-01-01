@@ -55,14 +55,15 @@ function passages(rows: Rows): Annotation[] {
 // those which have a note already. Only an unambiguous match may be paired.
 function noteTargets(rows: Rows, annotations: Annotation[]): Map<number, Annotation> {
   const positions = rows
-    .filter((row) => row.type === 'NOTE' && row.location?.from != null)
-    .map((row) => row.location.from)
+    .flatMap((row) =>
+      row.type === 'NOTE' && row.location?.from != null ? [row.location.from] : []
+    )
     .sort((a, b) => a - b);
   const targets = new Map<number, Annotation>();
   if (!positions.length) return targets;
   const starts = annotations
     .filter(
-      (a) =>
+      (a): a is Annotation & { location: { from: number; to: number } } =>
         (a.type === 'HIGHLIGHT' || a.type === 'UNKNOWN') &&
         a.location?.from != null &&
         a.location.to != null &&
@@ -87,7 +88,11 @@ function groupBook(rows: Rows): Book[] {
   const annotations = passages(rows);
   const targets = noteTargets(rows, annotations);
   const first = rows.find((row) => row.type !== 'NOTE' && row.location?.from != null);
-  let book: Book = first && { title: first.title, author: first.authors, annotations };
+  let book: Book | undefined = first && {
+    title: first.title,
+    author: first.authors,
+    annotations,
+  };
   const seen = new Set<string>();
   for (const row of rows) {
     if (!row.content || row.type === 'BOOKMARK') continue;
@@ -109,7 +114,7 @@ function groupBook(rows: Rows): Book[] {
       continue;
     }
     const start = row.location?.from;
-    const target = targets.get(start);
+    const target = start == null ? undefined : targets.get(start);
     if (target && !target.note) {
       target.note = row.content;
     } else {

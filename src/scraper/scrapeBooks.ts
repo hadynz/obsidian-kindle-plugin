@@ -5,6 +5,8 @@ import { hash } from '~/utils';
 
 import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
+type AmazonBook = Book & { asin: string };
+
 export const parseToDateString = (date: string, key: AmazonAccountRegion): Date =>
   AmazonRegions[key].notebookDate(date);
 
@@ -12,14 +14,14 @@ export const parseAuthor = (scrapedAuthor: string): string => {
   return scrapedAuthor.replace(/.*: /, '')?.trim();
 };
 
-export const parseImageUrl = (scrapedImageUrl: string): string => {
+export const parseImageUrl = (scrapedImageUrl?: string): string | undefined => {
   return scrapedImageUrl?.replace(/\._SY\d+\./, '._SX1024.')?.trim();
 };
 
-export const parseBooks = (dom: Document, region = currentAmazonRegion()): Book[] => {
+export const parseBooks = (dom: Document, region = currentAmazonRegion()): AmazonBook[] => {
   const booksEl = dom.querySelectorAll('.kp-notebook-library-each-book');
 
-  return Array.from(booksEl, (bookEl): Book => {
+  return Array.from(booksEl, (bookEl): AmazonBook => {
     const asin = bookEl.id;
     requireNotebook(!!asin && /^[A-Za-z0-9_-]{1,64}$/.test(asin));
     const title =
@@ -48,11 +50,11 @@ export const parseBooks = (dom: Document, region = currentAmazonRegion()): Book[
 };
 
 const scrapeBooks = async (
-  onBook?: (book: Book, page: number) => void,
+  onBook?: (book: AmazonBook, page: number) => void,
   region = currentAmazonRegion()
-): Promise<Book[]> => {
+): Promise<AmazonBook[]> => {
   ee.emit('syncLog', `Loading Kindle notebook from ${region.hostname}…`);
-  const books = new Map<string, Book>();
+  const books = new Map<string, AmazonBook>();
   const seen = new Set<string>();
   let token = '';
   do {

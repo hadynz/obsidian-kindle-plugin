@@ -29,7 +29,7 @@ type FileTemplateVariables = CommonTemplateVariables & {
   asin?: string;
   url?: string;
   imageUrl?: string;
-  appLink?: string;
+  appLink?: string | null;
   isbn?: string;
   pages?: string;
   publicationDate?: string;
@@ -43,11 +43,11 @@ type HighlightTemplateVariables = CommonTemplateVariables & {
   id: string;
   text: string;
   location?: string;
-  page?: string;
-  note?: string;
-  color?: 'pink' | 'blue' | 'yellow' | 'orange';
+  page?: Highlight['page'];
+  note?: Highlight['note'];
+  color?: Highlight['color'];
   createdDate?: Date;
-  appLink?: string;
+  appLink?: string | null;
 };
 
 export type TemplateFields = {
@@ -79,14 +79,14 @@ export const authorsTemplateVariables = (author: string): AuthorsTemplateVariabl
 
 export const commonTemplateVariables = (book: Partial<Book>): FileNameTemplateVariables => {
   return {
-    title: shortenTitle(book.title),
-    shortTitle: shortenTitle(book.title),
-    longTitle: book.title,
+    title: shortenTitle(book.title ?? ''),
+    shortTitle: shortenTitle(book.title ?? ''),
+    longTitle: book.title ?? '',
     lastAnnotatedDate:
       book.lastAnnotatedDate && Number.isFinite(book.lastAnnotatedDate.getTime())
         ? window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD')
         : undefined,
-    ...authorsTemplateVariables(book.author),
+    ...authorsTemplateVariables(book.author ?? ''),
   };
 };
 

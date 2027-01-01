@@ -29,7 +29,10 @@ class Notebook {
   }
 
   highlights(): Highlight[] {
-    for (const [key, notes] of this.notes) this.rows.get(key).note = [...notes].join('\n\n');
+    for (const [key, notes] of this.notes) {
+      const row = this.rows.get(key);
+      if (row) row.note = [...notes].join('\n\n');
+    }
     const rows = [...this.rows.values()];
     return orderByLocation(rows, (row) => {
       const location = startLocation(row.location);

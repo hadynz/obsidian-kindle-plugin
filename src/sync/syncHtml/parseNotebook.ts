@@ -2,7 +2,7 @@ import type { BookHighlight, Highlight } from '~/models';
 import { parseHtml } from '~/scraper/parseHtml';
 import { hash } from '~/utils';
 
-const label = (el?: Element) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const label = (el?: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 function position(header: string) {
   // Chapter labels may contain numbers. Read only labelled position fields.
@@ -10,8 +10,8 @@ function position(header: string) {
     .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1-')
     .split(/[>·|]|\s+[-–—]\s+/)
     .map((part) => part.trim());
-  let location: string;
-  let page: string;
+  let location: string | undefined;
+  let page: string | undefined;
   for (const part of parts) {
     const loc = /^Locations?\s*:?\s*(\d[\d,]*(?:-\d[\d,]*)?)$/i.exec(part);
     if (loc) location = loc[1].replace(/,/g, '');
@@ -43,8 +43,8 @@ export function parseNotebook(html: string): BookHighlight {
     throw new Error('Expected a Kindle notebook with one book title.');
   const author = label(doc.querySelector('.authors'));
   const highlights: Highlight[] = [];
-  let heading: string;
-  let previous: Highlight;
+  let heading: string | undefined;
+  let previous: Highlight | undefined;
   for (const field of Array.from(
     doc.querySelectorAll('.sectionHeading, .noteHeading, .noteText')
   )) {
@@ -59,7 +59,7 @@ export function parseNotebook(html: string): BookHighlight {
     } else {
       if (!heading) throw new Error('Missing annotation heading.');
       field.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
-      const content = field.textContent.trim();
+      const content = field.textContent?.trim();
       if (!content) throw new Error('Empty annotation text.');
       const pos = position(heading);
       if (/^Note\b/i.test(heading)) {

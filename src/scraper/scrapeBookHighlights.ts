@@ -13,7 +13,7 @@ import {
   requireNotebook,
 } from './notebook';
 
-export const mapTextToColor = (highlightClasses: string): Highlight['color'] => {
+export const mapTextToColor = (highlightClasses = ''): Highlight['color'] => {
   const matches = /\bkp-notebook-highlight-(yellow|pink|orange|blue)\b/.exec(highlightClasses);
   return matches ? (matches[1] as Highlight['color']) : null;
 };
@@ -32,7 +32,7 @@ const locationLabel = new RegExp(
 
 // A header can include both "Page 14" and "Location 133". The hidden
 // location remains the source for Kindle links and annotation identity.
-function annotationPage(header: string, location: string): string | null {
+function annotationPage(header: string, location?: string): string | null {
   const fields = header.split(/[|·>]/).map((field) => field.trim());
   for (const field of fields) {
     const page = pageLabel.exec(field);
@@ -63,7 +63,7 @@ function parseHighlights(dom: Document) {
       .closest(rowSelector)
       ?.querySelector('#kp-annotation-location')
       ?.getAttribute('value');
-    throw new BookExportLimitError(location);
+    throw new BookExportLimitError(location ?? undefined);
   }
 
   // Amazon repeats the same field IDs in every row. Scope every lookup to its row.
@@ -75,7 +75,8 @@ function parseHighlights(dom: Document) {
     const color = mapTextToColor(row.querySelector('.kp-notebook-highlight')?.className);
     const text = row.querySelector('#highlight')?.textContent?.trim() ?? '';
     // Keep the existing encoding and line breaks used to identify standalone notes.
-    const note = br2ln(row.querySelector('#note')?.innerHTML ?? null);
+    const comment = row.querySelector('#note');
+    const note = comment ? br2ln(comment.innerHTML) : null;
     const unavailable =
       !text && !!row.querySelector('.kp-notebook-highlight-empty-text, #highlight img');
     requireNotebook(!!text || !!note?.trim() || unavailable);
@@ -97,6 +98,7 @@ const scrapeBookHighlights = async (
   onSkipped?: (count: number) => void,
   region = currentAmazonRegion()
 ): Promise<Highlight[]> => {
+  if (!book.asin) throw new Error('Missing Amazon book identifier.');
   const results: Highlight[] = [];
   const seen = new Set<string>();
   let token = '';
