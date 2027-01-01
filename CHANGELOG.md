@@ -3,6 +3,10 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## Unreleased
+
+- Choose **Kindle HTML export** in the Source menu to import multiple Kindle notebooks at once. Overlapping exports of the same book are combined. If a file cannot be read, you can still import the others. Thanks to @ceselder for the original importer proposal.
+
 ## 3.6.1
 
 - Amazon sync keeps attached notes and continues with the rest of the book when a highlight contains only an image. Sync results count unavailable highlights even when their notes were saved. Open the original in Kindle to see missing images or tables.

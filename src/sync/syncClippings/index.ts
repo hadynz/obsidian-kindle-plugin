@@ -5,10 +5,8 @@ import { get } from 'svelte/store';
 import { ee } from '~/eventEmitter';
 import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
-import { syncCancellation } from '~/sync/syncCancellation';
 
-import { SyncRun } from '../outcomes';
-import { BookMatchError } from '../syncManager/matches';
+import { importFiles } from '../importFiles';
 
 import { openDialog } from './openDialog';
 import { parseBooks } from './parseBooks';
@@ -51,20 +49,9 @@ export default class SyncKindleClippings {
       }
     }
 
-    if (syncCancellation.isActive) {
-      console.warn('Kindle: Sync already in progress, ignoring request');
-      return;
-    }
-
-    syncCancellation.start('my-clippings');
-
-    try {
-      const run = new SyncRun('my-clippings', get(settingsStore).highlightsFolder);
-      ee.emit('syncSessionStart', 'my-clippings', run);
-
+    return importFiles(this.syncManager, 'my-clippings', (run) => {
       ee.emit('syncLog', 'Reading My Clippings file…');
       let warning: string;
-      let failed = false;
       const bookHighlights = parseBooks(
         clippingsFile,
         (message) => {
@@ -86,70 +73,7 @@ export default class SyncKindleClippings {
           bookHighlights.length === 1 ? '' : 's'
         } from My Clippings`
       );
-      const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
-      const ignoredLower = ignoredBooks
-        .map((t) => t.toLowerCase().trim())
-        .filter((t) => t !== '');
-
-      const included = bookHighlights.filter(({ book }) => {
-        const title = book.title.toLowerCase().trim();
-        if (!ignoredLower.some((pattern) => title.includes(pattern))) return true;
-        run.record(book).status = 'ignored';
-        return false;
-      });
-      syncCancellation.setTotalCount(included.length);
-
-      // Ignored books still count when checking for ambiguous title matches.
-      const files = await this.syncManager.indexVault(
-        included.length ? bookHighlights.map(({ book }) => book) : []
-      );
-      for (const [index, { book, highlights }] of included.entries()) {
-        if (syncCancellation.isCancelled) {
-          break;
-        }
-
-        ee.emit('syncBook', book, index);
-        try {
-          const added = await this.syncManager.syncBook(
-            book,
-            highlights,
-            files,
-            run.record(book)
-          );
-          if (syncCancellation.isCancelled) break;
-          syncCancellation.incrementSynced();
-          ee.emit('syncBookSuccess', book, highlights, added);
-        } catch (error) {
-          if (syncCancellation.isCancelled) break;
-          failed = true;
-          if (error instanceof BookMatchError) {
-            ee.emit('syncBookReview', {
-              book,
-              highlights,
-              reason: error.reason,
-              candidates: error.candidates,
-              folder: get(settingsStore).highlightsFolder,
-            });
-          } else ee.emit('syncBookFailure', book, String(error));
-        }
-      }
-
-      if (syncCancellation.isCancelled) {
-        syncCancellation.complete();
-      } else {
-        syncCancellation.reset();
-        if (warning || failed) ee.emit('syncSessionPartial', warning);
-        else ee.emit('syncSessionSuccess');
-      }
-    } catch (error) {
-      if (syncCancellation.isCancelled) {
-        syncCancellation.complete();
-        return;
-      }
-      syncCancellation.reset();
-      const message = `Unable to import My Clippings. ${String(error)}`;
-      ee.emit('syncSessionFailure', message);
-      console.error(message);
-    }
+      return { bookHighlights, warning };
+    });
   }
 }

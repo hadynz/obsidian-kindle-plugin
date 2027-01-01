@@ -109,6 +109,16 @@ describe('Studio highlights', () => {
     expect(content).toBe('# A Book\nJo Reader\n\n## Highlights\n\n' + first + '\n' + second);
   });
 
+  it('shows the printed page when a file has no Kindle location', () => {
+    const row = { ...highlight, location: undefined, page: 'xiv' };
+    const result = renderers().highlightRenderer.render(row, book);
+    expect(result).toContain('Page xiv');
+    expect(result).not.toContain('kindle://');
+    expect(renderers({ link: false }).highlightRenderer.render(row, book)).not.toContain(
+      'Page xiv'
+    );
+  });
+
   it('retains plain locations for clippings without a Kindle link', () => {
     const fragment = renderers().highlightRenderer.render(highlight, {
       ...book,

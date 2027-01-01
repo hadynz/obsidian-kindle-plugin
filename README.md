@@ -27,6 +27,16 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 ![](https://user-images.githubusercontent.com/315585/117566330-39a78000-b10a-11eb-834f-52b90ccda1ac.gif)
 
+### Kindle HTML exports
+
+If your Kindle app lets you export a notebook as HTML, save the files on your computer. This also works for personal documents that appear in your app but are missing from Amazon’s online notebook.
+
+1. Open **Kindle Highlights** in Obsidian Desktop and choose **Kindle HTML export** under **Source**.
+2. Check **Save to**, then select **Choose HTML files**. You can select several `.html` or `.htm` files at once.
+3. Review the results. If a file was skipped, open **Sync details** for its name and the reason.
+
+Each file should contain one book with English **Highlight** and **Note** headings. The book and annotation text can be in any language. Files with the same title and author are combined in one import. Export and select the files again to add new passages. Existing passages and your edits stay in place.
+
 ## Features
 
 - **Continuous, automatic syncing** — One button press to sync your highlights using your Amazon account via [Amazon's Kindle Reader][4]. Subsequent syncing will do an intelligent diff and bring in any new highlights without impacting any edits that you've done to your highlights file.
@@ -54,7 +64,7 @@ You can extract your `My Clippings.txt` file by plugging it into your computer u
 
 ## Check a sync result
 
-After an Amazon sync or a My Clippings import, select a group or search by title, author, ASIN or note path. Select a book to see what happened, how the plugin chose the note and how many highlights it found, already tracked and added. Choose **Open note** to go there.
+After a sync or file import, select a group or search by title, author, ASIN or note path. Select a book to see what happened, how the plugin chose the note and how many highlights it found, already tracked and added. Choose **Open note** to go there.
 
 - Amazon results show the Kindle Notebook page where the book first appeared. When the annotation date is unchanged, the plugin can skip the download. In that case it explains why and leaves out the counts. A retry only lists the books you retried.
 - My Clippings results show the first line for each recognised book. If a book is missing, check the summary for skipped entries and compare the title with your file.
@@ -108,6 +118,7 @@ Backups contain **the full text of each original note**, including personal writ
 ## Network and file access
 
 - Amazon sync signs in to your regional Amazon store to read your Kindle notebook. It can also fetch book details and cover images from Amazon. No Amazon account is needed for My Clippings imports.
+- HTML imports read the selected files locally. The plugin does not remember their paths or require an Amazon login.
 - My Clippings reads the text file you select, which can be outside the vault. If you choose to remember the file, the plugin saves its path on this device.
 - The sync window and the top of **Settings → Kindle Highlights** include a static promotion for [re:read for iPhone](https://hady.geek.nz/reread/). Opening the link sends a fixed `utm_source=obsidian` referral tag to the website. The link contains no book, vault or account details.
 

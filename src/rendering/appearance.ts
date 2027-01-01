@@ -73,7 +73,7 @@ export function simpleHighlightTemplate(appearance: Appearance): string {
   }
 
   const location = link
-    ? '{% if location %}{% if appLink %} [Loc. {{ location }}]({{ appLink }}){% else %} Loc. {{ location }}{% endif %}{% endif %}'
+    ? '{% if location %}{% if appLink %} [Loc. {{ location }}]({{ appLink }}){% else %} Loc. {{ location }}{% endif %}{% elif page %} Page {{ page }}{% endif %}'
     : '';
   let memo = '{{ note }}';
   if (personal === 'Italic') memo = '*{{ note }}*';

@@ -2,6 +2,7 @@ import { App, Modal, Notice, setIcon } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type { SyncMode } from '~/models';
+import { importHtml } from '~/sync/syncHtml';
 import type SyncManager from '~/sync/syncManager';
 
 import { store, SyncModalState } from './store';
@@ -31,6 +32,16 @@ export default class SyncModal extends Modal {
     super(app);
   }
 
+  private chooseHtml(): void {
+    const input = createEl('input', { type: 'file' });
+    input.accept = '.html,.htm';
+    input.multiple = true;
+    input.onchange = () => {
+      void importHtml(this.props.manager, Array.from(input.files ?? []));
+    };
+    input.click();
+  }
+
   public show(): void {
     this.modalEl.addClass('kp-shelf-modal');
     this.modalContent = new SyncModalContent({
@@ -40,7 +51,8 @@ export default class SyncModal extends Modal {
         manager: this.props.manager,
         onRetry: () => {
           const { syncMode, erroredJobs } = get(store);
-          if (syncMode === 'my-clippings') this.props.onMyClippingsSync();
+          if (syncMode === 'kindle-html') this.chooseHtml();
+          else if (syncMode === 'my-clippings') this.props.onMyClippingsSync();
           else this.props.onOnlineSync(erroredJobs.map(({ book }) => book.asin));
         },
         onDone: store.dismiss,
@@ -63,6 +75,8 @@ export default class SyncModal extends Modal {
         onClick: (mode: SyncMode) => {
           if (mode === 'amazon') {
             this.props.onOnlineSync();
+          } else if (mode === 'kindle-html') {
+            this.chooseHtml();
           } else {
             this.props.onMyClippingsSync();
           }

@@ -39,13 +39,20 @@
   $: canRetry =
     onRetry && !run.cancelled && !run.error && (summary.failures.length > 0 || !!run.warning);
   $: amazon = run.mode === 'amazon';
+  $: html = run.mode === 'kindle-html';
   $: time = new Date(run.started).toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
   });
-  $: source = run.retry ? 'Amazon retry' : amazon ? 'Amazon Kindle' : 'My Clippings';
+  $: source = run.retry
+    ? 'Amazon retry'
+    : amazon
+    ? 'Amazon Kindle'
+    : html
+    ? 'Kindle HTML'
+    : 'My Clippings';
 
   async function choose(status: BookStatus) {
     filter = status;
@@ -224,7 +231,11 @@
           >{pending && !canRetry ? 'Review later' : 'Done'}</button
         >
         {#if canRetry}<button class="mod-cta" on:click={onRetry}
-            >{amazon ? 'Retry failed books' : 'Choose file again'}</button
+            >{amazon
+              ? 'Retry failed books'
+              : html
+              ? 'Choose HTML files'
+              : 'Choose file again'}</button
           >{/if}
       </div>
     {/if}
