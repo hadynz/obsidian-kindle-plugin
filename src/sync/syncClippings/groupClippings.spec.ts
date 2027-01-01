@@ -101,3 +101,16 @@ it('keeps the latest overlapping text edit without merging distinct passages at 
     groupClippings(readMyClippingsFile(input))[0].annotations.map((a) => a.content)
   ).toEqual(['Old text extended', 'Another']);
 });
+
+it('does not let an inverted range interfere with a later valid note', () => {
+  const rows = readMyClippingsFile(
+    entry('Highlight', '9-11', 'Bad') +
+      entry('Highlight', '20-22', 'Good') +
+      entry('Note', '5', 'Memo') +
+      entry('Note', '20', 'Valid')
+  );
+  rows[0].location.to = 3;
+  expect(groupClippings(rows)[0].annotations).toContainEqual(
+    expect.objectContaining({ content: 'Good', note: 'Valid' })
+  );
+});

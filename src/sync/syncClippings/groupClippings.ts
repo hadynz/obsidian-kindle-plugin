@@ -65,7 +65,8 @@ function noteTargets(rows: Rows, annotations: Annotation[]): Map<number, Annotat
       (a) =>
         (a.type === 'HIGHLIGHT' || a.type === 'UNKNOWN') &&
         a.location?.from != null &&
-        a.location.to != null
+        a.location.to != null &&
+        a.location.from <= a.location.to
     )
     .sort((a, b) => a.location.from - b.location.from);
   const ends = [...starts].sort((a, b) => a.location.to - b.location.to);
