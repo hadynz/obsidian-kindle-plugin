@@ -5,6 +5,7 @@ Older versions are on the [releases page](https://github.com/hadynz/obsidian-kin
 
 ## Unreleased
 
+- My Clippings reads files asynchronously and lets you cancel while processing a large file.
 - Templates leave an unknown annotation date blank. Existing files keep their names. The legacy book layout now shows the publication date when available.
 - Disabling the plugin cancels pending startup and sync work, including a waiting Amazon window.
 - Amazon sign-out now reports a failure if Obsidian cannot clear the session. You can retry without losing your sync history.

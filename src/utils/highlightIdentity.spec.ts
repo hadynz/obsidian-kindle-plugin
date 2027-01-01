@@ -1,4 +1,4 @@
-import { withBlockIds } from './highlightIdentity';
+import { orderByLocation, withBlockIds } from './highlightIdentity';
 import { kindleId, renderedReference } from './kindleId';
 
 it('preserves historical passage IDs, including occurrence suffixes', () => {
@@ -10,4 +10,9 @@ it('preserves historical passage IDs, including occurrence suffixes', () => {
   expect(kindleId.exec('sample ^ref-' + expected)?.[1]).toBe('ref-' + expected);
   expect(renderedReference.exec('sample ^ref-custom')?.[1]).toBe('custom');
   expect(kindleId.test('sample ^ref-custom')).toBe(false);
+});
+
+it('leaves page-only rows in place and preserves tied order', () => {
+  const rows = [{ x: 5 }, { x: undefined }, { x: 2, n: 1 }, { x: 2, n: 2 }];
+  expect(orderByLocation(rows, (row) => row.x)).toEqual([rows[2], rows[1], rows[3], rows[0]]);
 });

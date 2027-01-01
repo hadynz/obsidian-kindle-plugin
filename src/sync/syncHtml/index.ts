@@ -1,7 +1,7 @@
 import { ee } from '~/eventEmitter';
 import type { BookHighlight, Highlight } from '~/models';
 import { sourceKey } from '~/utils/bookIdentity';
-import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
+import { orderByLocation, startLocation, withBlockIds } from '~/utils/highlightIdentity';
 
 import { importFiles } from '../importFiles';
 import { syncCancellation } from '../syncCancellation';
@@ -31,13 +31,10 @@ class Notebook {
   highlights(): Highlight[] {
     for (const [key, notes] of this.notes) this.rows.get(key).note = [...notes].join('\n\n');
     const rows = [...this.rows.values()];
-    // Sort comparable positions only. Page-only records cannot serve as
-    // location anchors when adding passages to an existing Kindle note.
-    const located = rows
-      .filter((h) => startLocation(h.location))
-      .sort((a, b) => Number(startLocation(a.location)) - Number(startLocation(b.location)));
-    let i = 0;
-    return rows.map((h) => (startLocation(h.location) ? located[i++] : h));
+    return orderByLocation(rows, (row) => {
+      const location = startLocation(row.location);
+      return location === undefined ? undefined : Number(location);
+    });
   }
 }
 

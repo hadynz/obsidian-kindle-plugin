@@ -7,6 +7,7 @@ import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 
 import { importFiles } from '../importFiles';
+import { syncCancellation } from '../syncCancellation';
 
 import { openDialog } from './openDialog';
 import { parseBooks } from './parseBooks';
@@ -49,11 +50,13 @@ export default class SyncKindleClippings {
       }
     }
 
-    return importFiles(this.syncManager, 'my-clippings', (run) => {
+    return importFiles(this.syncManager, 'my-clippings', async (run) => {
       ee.emit('syncLog', 'Reading My Clippings file…');
       let warning: string;
-      const bookHighlights = parseBooks(
-        clippingsFile,
+      const text = await fs.promises.readFile(clippingsFile, 'utf8');
+      if (syncCancellation.isCancelled) return { bookHighlights: [] };
+      const parser = parseBooks(
+        text,
         (message) => {
           warning = message;
           ee.emit('syncLog', message);
@@ -64,6 +67,13 @@ export default class SyncKindleClippings {
           outcome.found = highlights.length;
         }
       );
+      let step = parser.next();
+      while (!step.done) {
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        if (syncCancellation.isCancelled) return { bookHighlights: [] };
+        step = parser.next();
+      }
+      const bookHighlights = step.value;
       if (rememberSelection && get(settingsStore).rememberClippings) {
         settingsStore.actions.setClippingsPath(clippingsFile);
       }

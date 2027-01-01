@@ -77,3 +77,27 @@ it('groups simple surname-first credits with the same author', () => {
     { author: 'Ada Smith', annotations: [{ content: 'A', note: 'Memo' }] },
   ]);
 });
+
+it('pairs out-of-order and touching ranges only when one passage covers a position', () => {
+  const input =
+    entry('Note', '9', 'Shared') +
+    entry('Highlight', '9-11', 'Second') +
+    entry('Highlight', '3-9', 'First') +
+    entry('Note', '11', 'Later') +
+    entry('Note', '3', 'Earlier');
+  expect(groupClippings(readMyClippingsFile(input))[0].annotations).toMatchObject([
+    { content: 'Second', note: 'Later' },
+    { content: 'First', note: 'Earlier' },
+    { content: '', note: 'Shared' },
+  ]);
+});
+
+it('keeps the latest overlapping text edit without merging distinct passages at the same location', () => {
+  const input =
+    entry('Highlight', '3', 'Old text') +
+    entry('Highlight', '3', 'Old text extended') +
+    entry('Highlight', '3', 'Another');
+  expect(
+    groupClippings(readMyClippingsFile(input))[0].annotations.map((a) => a.content)
+  ).toEqual(['Old text extended', 'Another']);
+});
