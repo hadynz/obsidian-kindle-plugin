@@ -92,7 +92,7 @@ export function syncPage(
       toggle(
         'remember',
         'Remember the last file',
-        'Reuse the file on this device. Ask again if it’s missing.',
+        'Reuse the file on this device when permitted. Choose it again if access expires.',
         () => state().rememberClippings,
         (value) => {
           actions.setRememberClippings(value);
@@ -102,15 +102,15 @@ export function syncPage(
       row(
         'Saved file',
         (s) => {
-          s.setDesc(state().clippingsPath ?? '');
+          s.setDesc(state().clippingsFile?.name ?? '');
           s.addButton((b) =>
             b.setButtonText('Forget file').onClick(() => {
-              actions.setClippingsPath();
+              void actions.setClippingsFile();
               refresh('Remember the last file');
             })
           );
         },
-        () => !!(state().rememberClippings && state().clippingsPath)
+        () => !!(state().rememberClippings && state().clippingsFile)
       )
     )
   );

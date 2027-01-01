@@ -62,7 +62,7 @@
     Choose HTML files
   {:else}
     <span use:setIcon={'file-text'} />
-    {$settingsStore.rememberClippings && $settingsStore.clippingsPath
+    {$settingsStore.rememberClippings && $settingsStore.clippingsFile
       ? 'Import My Clippings.txt'
       : 'Choose My Clippings.txt'}
   {/if}

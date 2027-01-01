@@ -109,7 +109,7 @@ it('combines overlapping exports, orders locations and keeps different authors a
 it('reports bad files, respects ignores and finishes the other books without saving paths', async () => {
   const before = get(settingsStore);
   const prior = before.lastSyncDate;
-  const remembered = before.clippingsPath;
+  const remembered = before.clippingsFile;
   settingsStore.actions.setIgnoredBooks(['Skip']);
   try {
     await run([
@@ -126,7 +126,7 @@ it('reports bad files, respects ignores and finishes the other books without sav
     ]);
     expect(manager.syncBook).toHaveBeenCalledTimes(1);
     expect(get(settingsStore).lastSyncDate).toBe(prior);
-    expect(get(settingsStore).clippingsPath).toBe(remembered);
+    expect(get(settingsStore).clippingsFile).toBe(remembered);
     expect(get(settingsStore).lastSyncMode).toBe('kindle-html');
   } finally {
     settingsStore.actions.setIgnoredBooks([]);
