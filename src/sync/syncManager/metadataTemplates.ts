@@ -1,18 +1,8 @@
 import { nodes, parser } from 'nunjucks';
 
-import type { BookMetadata } from '~/models';
 import { DefaultFileNameTemplate, DefaultFileTemplate } from '~/rendering';
+import { fileNameFields,noteFields } from '~/rendering/fields';
 import { TrimAllEmptyLinesExtension } from '~/rendering/nunjucks.extensions';
-
-// Match the metadata fields exposed by fileTemplateVariables and fileNameTemplateVariables.
-const noteFields: (keyof BookMetadata)[] = [
-  'isbn',
-  'pages',
-  'publicationDate',
-  'publisher',
-  'authorUrl',
-];
-const fileNameFields: (keyof BookMetadata)[] = ['publicationDate', 'isbn'];
 
 function referencesMetadata(value: unknown, fields: string[]): boolean {
   if (Array.isArray(value)) return value.some((child) => referencesMetadata(child, fields));

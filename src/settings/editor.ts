@@ -12,47 +12,7 @@ export const labels: Record<TemplateKey, string> = {
   highlightTemplate: 'Highlight',
 };
 
-const common = [
-  'title',
-  'longTitle',
-  'author',
-  'authorsLastNames',
-  'firstAuthorFirstName',
-  'firstAuthorLastName',
-  'secondAuthorFirstName',
-  'secondAuthorLastName',
-  'lastAnnotatedDate',
-];
-const variables: Record<TemplateKey, string[]> = {
-  fileNameTemplate: [...common, 'shortTitle', 'asin', 'isbn', 'publicationDate'],
-  fileTemplate: [
-    'highlights',
-    'highlightsCount',
-    ...common,
-    'appLink',
-    'asin',
-    'isbn',
-    'url',
-    'imageUrl',
-    'pages',
-    'publicationDate',
-    'publisher',
-    'authorUrl',
-  ],
-  highlightTemplate: [
-    'text',
-    'note',
-    'location',
-    'page',
-    'appLink',
-    'color',
-    'createdDate',
-    'createdDate | date("DD-MM-YYYY")',
-    'id',
-    ...common,
-  ],
-};
-
+import { variables } from '~/rendering/fields';
 // The saved template, editor draft and active template have separate lifetimes.
 // Navigating between pages keeps a draft without changing what sync will write.
 export class TemplateEditor {
@@ -141,7 +101,7 @@ export class TemplateEditor {
     );
     toggle.setAttribute('aria-expanded', 'false');
     toggle.addClass('ks-link');
-    const tokens = variables[selected].map((name) =>
+    const tokens = variables[selected].map((name: string) =>
       button(list, name, () => {
         input.setRangeText(
           '{{ ' + name + ' }}',

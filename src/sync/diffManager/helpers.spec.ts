@@ -1,6 +1,7 @@
 import type { Highlight } from '~/models';
+import { withBlockIds } from '~/utils/highlightIdentity';
 
-import { diffLists, withBlockIds } from './helpers';
+import { diffLists } from './helpers';
 
 const passage = (location: string): Highlight => ({ text: 'Repeated', location, id: '234' });
 const memo = (note: string): Highlight => ({ text: '', note, id: '0' });

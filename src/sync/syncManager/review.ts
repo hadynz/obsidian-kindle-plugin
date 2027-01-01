@@ -4,11 +4,11 @@ import type FileManager from '~/fileManager';
 import type { KindleFile } from '~/models';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
+import { sourceKey } from '~/utils/bookIdentity';
 
 import { DiffManager } from '../diffManager';
 import type { Destination } from '../outcomes';
 
-import { sourceKey } from './bookIndex';
 import type { PendingMatch, SavedMatch } from './matches';
 
 export type Comparison = {

@@ -1,8 +1,8 @@
 import type { CachedMetadata, TFile } from 'obsidian';
 
 import type { Book } from '~/models';
-import { startLocation, withBlockIds } from '~/sync/diffManager/helpers';
 import { hash } from '~/utils';
+import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
 import { kindleId } from '~/utils/kindleId';
 
 import { parseNote } from './properties';

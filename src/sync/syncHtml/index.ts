@@ -1,11 +1,11 @@
 import { ee } from '~/eventEmitter';
 import type { BookHighlight, Highlight } from '~/models';
+import { sourceKey } from '~/utils/bookIdentity';
+import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
 
-import { startLocation, withBlockIds } from '../diffManager/helpers';
 import { importFiles } from '../importFiles';
 import { syncCancellation } from '../syncCancellation';
 import type SyncManager from '../syncManager';
-import { sourceKey } from '../syncManager/bookIndex';
 
 import { parseNotebook } from './parseNotebook';
 
