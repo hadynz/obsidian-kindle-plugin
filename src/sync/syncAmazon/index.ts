@@ -24,12 +24,12 @@ export default class SyncAmazon {
   constructor(private syncManager: SyncManager) {}
 
   public async startSync(retryAsins?: string[]): Promise<void> {
-    if (syncCancellation.isActive) {
+    if (syncCancellation.isActive || syncCancellation.isClosed) {
       console.warn('Kindle: Sync already in progress, ignoring request');
       return;
     }
 
-    syncCancellation.start('amazon');
+    const task = syncCancellation.start('amazon');
     try {
       const targets = retryAsins && new Set(retryAsins);
       const run = new SyncRun(
@@ -39,14 +39,14 @@ export default class SyncAmazon {
         !!targets
       );
       ee.emit('syncSessionStart', 'amazon', run);
-      if (!(await this.login()) || syncCancellation.isCancelled) return;
+      if (!(await this.login()) || task.cancelled()) return;
 
       ee.emit('fetchingBooks');
       const previous = get(settingsStore).amazonChecks;
       const remoteBooks = await scrapeBooks((book, page) => {
         if (!targets || targets.has(book.asin)) run.record(book).notebookPage = page;
       });
-      if (syncCancellation.isCancelled) return;
+      if (task.cancelled()) return;
 
       const { books: planned, files } = await this.syncManager.planAmazonSync(
         remoteBooks,
@@ -57,7 +57,7 @@ export default class SyncAmazon {
       if (targets && (!targets.size || targets.size !== books.length)) {
         throw new Error('The Kindle library changed. Run a full sync to check all books.');
       }
-      if (syncCancellation.isCancelled) return;
+      if (task.cancelled()) return;
       syncCancellation.setTotalCount(books.length);
       ee.emit('fetchingBooksSuccess', books);
       // Keep only entries in this complete notebook. Flush once per run, also
@@ -71,42 +71,41 @@ export default class SyncAmazon {
       try {
         failed = await this.syncBooks(books, files, checks, run);
       } finally {
-        settingsStore.actions.saveAmazonChecks(previous, checks);
+        if (!syncCancellation.isClosed)
+          settingsStore.actions.saveAmazonChecks(previous, checks);
       }
-      if (syncCancellation.isCancelled) return;
+      if (task.cancelled()) return;
       if (get(settingsStore).amazonChecks !== checks)
         throw new Error('Amazon sync settings changed. Run a full sync again.');
       if (failed) ee.emit('syncSessionPartial');
       else ee.emit('syncSessionSuccess', run);
     } catch (error) {
-      if (!syncCancellation.isCancelled) ee.emit('syncSessionFailure', String(error));
+      if (!task.cancelled()) ee.emit('syncSessionFailure', String(error));
     } finally {
-      if (syncCancellation.isCancelled) syncCancellation.complete();
-      else syncCancellation.reset();
+      task.finish();
     }
   }
 
   public async resync(file: KindleFile): Promise<void> {
-    if (syncCancellation.isActive) {
+    if (syncCancellation.isActive || syncCancellation.isClosed) {
       console.warn('Kindle: Sync already in progress, ignoring resync request');
       return;
     }
 
-    syncCancellation.start('amazon');
+    const task = syncCancellation.start('amazon');
     try {
       ee.emit('resyncBook', file);
-      if (!(await this.login()) || syncCancellation.isCancelled) return;
+      if (!(await this.login()) || task.cancelled()) return;
       // The note already identifies the book. Don't download the entire list.
       const highlights = await scrapeHighlightsForBook(file.book);
-      if (syncCancellation.isCancelled) return;
+      if (task.cancelled()) return;
       const diffs = await this.syncManager.resyncBook(file, file.book, highlights);
-      if (!syncCancellation.isCancelled) ee.emit('resyncComplete', file, diffs.length);
+      if (!task.cancelled()) ee.emit('resyncComplete', file, diffs.length);
     } catch (error) {
-      if (!syncCancellation.isCancelled)
+      if (!task.cancelled())
         ee.emit('resyncFailure', file, String(stoppedAt(file.book, error)));
     } finally {
-      if (syncCancellation.isCancelled) syncCancellation.complete();
-      else syncCancellation.reset();
+      task.finish();
     }
   }
 
@@ -116,7 +115,7 @@ export default class SyncAmazon {
     const modal = new AmazonLoginModal();
     const success = await modal.doLogin();
 
-    ee.emit('loginComplete', success);
+    if (!syncCancellation.isCancelled) ee.emit('loginComplete', success);
 
     return success;
   }

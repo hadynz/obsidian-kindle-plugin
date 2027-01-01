@@ -1,5 +1,7 @@
 import { BrowserWindow, remote } from 'electron';
 
+import { ee } from '~/eventEmitter';
+
 import { parseHtml } from './parseHtml';
 import { amazonPartition } from './session';
 
@@ -20,10 +22,14 @@ export const loadRemoteDom = async (targetUrl: string, timeout = 0): Promise<Doc
   // Product metadata still needs a rendered page. Never leave a
   // hidden window or a sync waiting indefinitely after a navigation failure.
   let deadline: number;
+  let delay: number;
+  let cancel: () => void;
   const load = async (): Promise<Document> => {
     await popup.loadURL(targetUrl);
     if (timeout > 0) {
-      await new Promise((resolve) => window.setTimeout(resolve, timeout));
+      await new Promise((resolve) => {
+        delay = window.setTimeout(resolve, timeout);
+      });
     }
     if (popup.isDestroyed()) throw new Error('Amazon window closed.');
     const html = (await popup.webContents.executeJavaScript(
@@ -36,10 +42,14 @@ export const loadRemoteDom = async (targetUrl: string, timeout = 0): Promise<Doc
     return await Promise.race([
       load(),
       new Promise<never>((_, reject) => {
+        cancel = () => reject(new Error('Metadata request cancelled.'));
+        ee.on('syncCancelRequested', cancel);
         deadline = window.setTimeout(() => reject(new Error('Amazon page timed out.')), 30000);
       }),
     ]);
   } finally {
+    ee.off('syncCancelRequested', cancel);
+    window.clearTimeout(delay);
     window.clearTimeout(deadline);
     if (!popup.isDestroyed()) popup.destroy();
   }

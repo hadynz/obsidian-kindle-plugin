@@ -125,3 +125,37 @@ describe('SyncCancellation', () => {
     expect(processed).toEqual([0, 1, 2]);
   });
 });
+
+it('cancels deferred startup and holds the lock until all pending work has returned', () => {
+  jest.useFakeTimers();
+  try {
+    const owner = new SyncCancellation();
+    const start = jest.fn();
+    owner.scheduleStartup(start);
+    const task = owner.start('amazon');
+    owner.shutdown();
+    jest.runAllTimers();
+    expect(start).not.toHaveBeenCalled();
+    expect(owner.isActive).toBe(true);
+    expect(task.cancelled()).toBe(true);
+    task.finish();
+    expect(owner.isActive).toBe(false);
+    expect(owner.isCancelled).toBe(true);
+    expect(() => owner.start('amazon')).toThrow();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('does not let a late callback finish or resume inside another run', () => {
+  const owner = new SyncCancellation();
+  const old = owner.start('amazon');
+  owner.cancel();
+  old.finish();
+  const current = owner.start('kindle-html');
+  old.finish();
+  expect(old.cancelled()).toBe(true);
+  expect(current.cancelled()).toBe(false);
+  expect(owner.isActive).toBe(true);
+  current.finish();
+});

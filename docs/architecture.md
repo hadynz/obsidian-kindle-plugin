@@ -39,6 +39,8 @@ Run `node scripts/obsidian/run.mjs out scripts/obsidian/results.mjs` after build
 
 ## Sync Behavior
 
+- Each plugin load owns the deferred startup timer and the active import. Unload cancels outstanding work before removing listeners. The caller releases the lock in a finally block. Vault updates check the captured generation inside the write callback as well as after asynchronous reads. A write already handed to the vault may still complete.
+
 - Login, product metadata, notebook requests and sign-out share the persistent Electron partition in `src/scraper/session.ts`. Sign-out takes the sync lock and clears storage directly on the Kindle session. Failure leaves the account state and check history intact for retry. Sign-in ends on a matching regional reader origin and protocol, closure, cancellation, a fatal load failure or five minutes without completion. A retry replaces any outstanding window. `src/scraper/notebook.ts` uses session.fetch, available in recent desktop installers. Each page has a 30-second deadline. Cancellation stops waiting and ignores late responses.
 - Parse HTML with the desktop renderer’s DOMParser. Keep each document detached and scope repeated annotation IDs to their row. Jest uses jsdom for these tests only. Its parse5 override pins the patched parser on Node 24.
 - The full notebook must have its validity marker. Later list fragments follow `library=list` with the already encoded token. Per-book fragments must omit that marker and contain both pagination fields. Empty values indicate the end of pagination. A missing field, repeated cursor, empty continuation, HTTP partial response or annotation outside its expected row stops sync. A library or book must finish within 1,000 pages. The limit counts requests.

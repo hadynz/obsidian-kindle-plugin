@@ -5,6 +5,7 @@ Older versions are on the [releases page](https://github.com/hadynz/obsidian-kin
 
 ## Unreleased
 
+- Disabling the plugin cancels pending startup and sync work, including a waiting Amazon window.
 - Amazon sign-out now reports a failure if Obsidian cannot clear the session. You can retry without losing your sync history.
 - Each import source remembers its last successful import separately. Importing HTML or My Clippings, retrying selected books or resyncing one note no longer advances the last full Amazon sync date.
 

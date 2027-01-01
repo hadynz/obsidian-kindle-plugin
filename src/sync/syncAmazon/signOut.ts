@@ -5,16 +5,17 @@ import { syncCancellation } from '~/sync/syncCancellation';
 
 export async function signOut(): Promise<boolean> {
   // Prevent a login or notebook request racing the storage clear.
-  if (syncCancellation.isActive) return false;
-  syncCancellation.start('amazon');
+  if (syncCancellation.isActive || syncCancellation.isClosed) return false;
+  const task = syncCancellation.start('amazon');
   try {
     ee.emit('startLogout');
     await amazonSession().clearStorageData();
+    if (task.cancelled()) return false;
   } catch {
     ee.emit('logoutFailure');
     return false;
   } finally {
-    syncCancellation.reset();
+    task.finish();
   }
 
   settingsStore.actions.logout();

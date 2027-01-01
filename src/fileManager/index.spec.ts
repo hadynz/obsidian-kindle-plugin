@@ -1,6 +1,7 @@
 import { MetadataCache, TFile, TFolder, Vault } from 'obsidian';
 
 import type { Highlight } from '~/models';
+import { syncCancellation } from '~/sync/syncCancellation';
 import SyncManager from '~/sync/syncManager';
 
 import FileManager from './index';
@@ -302,4 +303,26 @@ it('refuses to overwrite an edit between reading and committing a property migra
   expect(result).toMatchObject({ migrated: 0, failed: 1 });
   expect(result.errors[0]).toContain('changed');
   expect(files[0].text).toBe(original + '\nNew personal note');
+});
+
+it('rejects a cancelled vault callback even if a new import has started', async () => {
+  const { vault, sync, files } = setup(note('kindle-asin: A'));
+  const original = files[0].text;
+  const first = syncCancellation.start('amazon');
+  vault.process.mockImplementationOnce((file, update) => {
+    syncCancellation.cancel();
+    first.finish();
+    syncCancellation.start('my-clippings');
+    return Promise.resolve(update(file.text));
+  });
+  try {
+    const plan = await sync.planAmazonSync([book]);
+    await expect(sync.syncBook(book, highlights, plan.files)).rejects.toThrow(
+      'Sync cancelled'
+    );
+    expect(files[0].text).toBe(original);
+    expect(syncCancellation.isActive).toBe(true);
+  } finally {
+    syncCancellation.reset();
+  }
 });

@@ -346,3 +346,23 @@ it('cannot restore an invalidated Amazon date after the account changes mid-run'
   expect(get(settingsStore).lastSyncBySource.amazon).toBeUndefined();
   expect(get(store).syncError).toContain('settings changed');
 });
+
+it('stops after a delayed login when cancelled', async () => {
+  const sync = amazon.startSync();
+  syncCancellation.cancel();
+  await sync;
+  expect(mockBooks).not.toHaveBeenCalled();
+  expect(syncCancellation.isActive).toBe(false);
+});
+
+it('discards late notebook results and checks on plugin unload', async () => {
+  const checks = get(settingsStore).amazonChecks;
+  mockRows.mockImplementationOnce(() => {
+    syncCancellation.shutdown();
+    return [];
+  });
+  await amazon.startSync();
+  expect(manager.syncBook).not.toHaveBeenCalled();
+  expect(get(settingsStore).amazonChecks).toBe(checks);
+  expect(syncCancellation.isActive).toBe(false);
+});

@@ -1,4 +1,6 @@
 /** @jest-environment jsdom */
+import { ee } from '~/eventEmitter';
+
 import { loadRemoteDom } from './loadRemoteDom';
 import { parseHtml } from './parseHtml';
 import { parseBookMetadata } from './scrapeBookMetadata';
@@ -68,4 +70,17 @@ it('opens product metadata in the Kindle partition and closes the window even on
   });
   await expect(loadRemoteDom(url)).rejects.toThrow('offline');
   expect(popup.destroy).toHaveBeenCalledTimes(2);
+});
+
+it('closes a pending metadata window on cancellation', async () => {
+  const destroy = jest.fn();
+  mockPopup.mockReturnValue({
+    loadURL: () => new Promise(() => undefined),
+    isDestroyed: () => false,
+    destroy,
+  });
+  const request = loadRemoteDom('https://amazon.com/dp/TEST');
+  ee.emit('syncCancelRequested');
+  await expect(request).rejects.toThrow('cancelled');
+  expect(destroy).toHaveBeenCalledTimes(1);
 });

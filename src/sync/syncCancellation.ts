@@ -2,6 +2,37 @@ import { ee } from '~/eventEmitter';
 import type { SyncMode } from '~/models';
 
 export class SyncCancellation {
+  private closed = false;
+  private generation = 0;
+  private startup?: number;
+
+  scheduleStartup(start: () => Promise<void>): void {
+    if (this.closed) return;
+    window.clearTimeout(this.startup);
+    this.startup = window.setTimeout(() => {
+      this.startup = undefined;
+      if (!this.closed)
+        void start().catch((error) => console.error('Error during sync on boot:', error));
+    }, 100);
+  }
+
+  // A reloaded plugin gets its own module instance. Old callbacks must
+  // remain cancelled even after the interrupted operation finishes.
+  shutdown(): void {
+    this.closed = true;
+    window.clearTimeout(this.startup);
+    this.cancel();
+  }
+
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  capture(): () => boolean {
+    const generation = this.generation;
+    return () => generation !== this.generation || this.isCancelled;
+  }
+
   private _cancelled = false;
   private _syncedCount = 0;
   private _totalCount = 0;
@@ -9,7 +40,7 @@ export class SyncCancellation {
   private _active = false;
 
   get isCancelled(): boolean {
-    return this._cancelled;
+    return this.closed || this._cancelled;
   }
 
   get totalCount(): number {
@@ -20,12 +51,20 @@ export class SyncCancellation {
     return this._active;
   }
 
-  start(mode: SyncMode): void {
+  start(mode: SyncMode): { cancelled: () => boolean; finish: () => void } {
+    if (this.closed || this._active) throw new Error('Sync unavailable.');
+    const id = ++this.generation;
     this._cancelled = false;
     this._syncedCount = 0;
     this._totalCount = 0;
     this._mode = mode;
     this._active = true;
+    return {
+      cancelled: this.capture(),
+      finish: () => {
+        if (this.generation === id && this._active) this.complete();
+      },
+    };
   }
 
   setTotalCount(count: number): void {
@@ -37,7 +76,7 @@ export class SyncCancellation {
   }
 
   cancel(): void {
-    if (!this._active) {
+    if (!this._active || this._cancelled) {
       return;
     }
     this._cancelled = true;
@@ -51,11 +90,11 @@ export class SyncCancellation {
         totalCount: this._totalCount,
       });
     }
-    this._active = false;
-    this._cancelled = false;
+    this.reset();
   }
 
   reset(): void {
+    this.generation++;
     this._cancelled = false;
     this._syncedCount = 0;
     this._totalCount = 0;
