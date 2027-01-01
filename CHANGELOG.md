@@ -3,7 +3,7 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
-## Unreleased
+## 3.10.1
 
 ### Amazon sync
 
