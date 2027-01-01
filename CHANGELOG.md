@@ -3,6 +3,13 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.7.1
+
+- Sync now preserves personal writing between horizontal rules at the start of a note’s body. This works with both local tracking and inline block IDs.
+- **Migrate properties to new format** keeps newer Kindle properties and skips notes with conflicting book identities or edits made during migration.
+
+These fixes protect future writes. If an earlier sync moved text into numbered properties, recover the original paragraph from a backup or Obsidian’s file recovery history.
+
 ## 3.7.0
 
 ### Import Kindle notebooks from HTML
