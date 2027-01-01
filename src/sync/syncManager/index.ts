@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
+import { damagedProperties } from '~/fileManager/recovery';
 import { ignoredTitle } from '~/ignoredBooks';
 import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
 import { getRenderers, resolveTemplates } from '~/rendering';
@@ -64,6 +65,7 @@ export default class SyncManager {
         const result = files.match(book);
         const row = run?.results.get(book);
         if (row) row.destination = destination(book, result);
+        if (result.kind === 'matched' && result.item.damaged) return null;
         return result.kind === 'review'
           ? null
           : result.kind === 'matched'
@@ -94,8 +96,21 @@ export default class SyncManager {
     outcome?: BookOutcome,
     options = captureImportSettings()
   ): Promise<number> {
-    if (!highlights.length) return 0;
     const result = files.match(book);
+    if (result.kind === 'matched' && result.item.damaged) {
+      const { item } = result;
+      if (
+        !highlights.length ||
+        !book.asin ||
+        book.asin !== item.book.asin ||
+        outcome?.unavailable
+      )
+        throw damagedProperties(item.file);
+      const diffs = await this.resyncBook({ ...item, book }, book, highlights, false, options);
+      if (outcome) outcome.repaired = true;
+      return diffs.length;
+    }
+    if (!highlights.length) return 0;
     if (outcome) outcome.destination = destination(book, result);
     if (result.kind === 'review') {
       throw new BookMatchError(result.reason, result.candidates);
@@ -169,7 +184,7 @@ export default class SyncManager {
 
     const diffs = diffManager.diff(remoteHighlights, byLocation);
 
-    if (diffs.length > 0 && !syncCancellation.isCancelled) {
+    if ((diffs.length > 0 || file.damaged) && !syncCancellation.isCancelled) {
       await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs, options);
     }
 

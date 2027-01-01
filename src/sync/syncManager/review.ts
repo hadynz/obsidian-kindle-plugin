@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
+import { damagedProperties } from '~/fileManager/recovery';
 import type { KindleFile } from '~/models';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
@@ -63,6 +64,7 @@ export async function compare(
 ): Promise<Comparison> {
   const { book, highlights } = match;
   checkFolder(match);
+  if (candidate.damaged) throw damagedProperties(candidate.file);
   checkEdition(match, candidate);
   const path = candidate.file.path;
   const note = { ...candidate, book: book.asin ? book : candidate.book };

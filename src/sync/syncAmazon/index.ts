@@ -181,9 +181,10 @@ export default class SyncAmazon {
         const annotated = annotationDay(book.lastAnnotatedDate);
         if (annotated && !skipped) {
           // No-op checks deliberately leave old note properties alone.
-          const local = added
-            ? annotated
-            : annotationDay(files.find(book)?.book?.lastAnnotatedDate);
+          const local =
+            added || outcome.repaired
+              ? annotated
+              : annotationDay(files.find(book)?.book?.lastAnnotatedDate);
           checks[book.asin] = {
             annotated,
             checked,

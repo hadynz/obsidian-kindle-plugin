@@ -1,9 +1,10 @@
 import type { TFile } from 'obsidian';
 
 import type { HighlightLayout, KindleFile, KindleFrontmatter } from '~/models';
-import { readFrontmatter, writeFrontmatter } from '~/utils/frontmatter';
+import { readFrontmatter, splitFrontmatter, writeFrontmatter } from '~/utils/frontmatter';
 
 import { frontMatterToBook } from './mappers';
+import { damagedNote, damagedProperties } from './recovery';
 
 const SyncingStateKey = 'kindle-sync';
 
@@ -60,13 +61,22 @@ export function toKindleFile(
   return { file, frontmatter, book: frontMatterToBook(frontmatter) };
 }
 
-export function parseNote(file: TFile, text: string): KindleFile | undefined {
-  if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || !text.includes('kindle-')) return;
+export function parseNote(
+  file: TFile,
+  text: string,
+  indexing = false
+): KindleFile | undefined {
+  const block = splitFrontmatter(text);
+  if (!block?.yaml.includes('kindle-')) return;
+  let data: Record<string, unknown>;
   try {
-    return toKindleFile(file, readFrontmatter(text).data);
+    data = readFrontmatter(text).data;
   } catch {
-    throw new Error(`Could not read Kindle properties in ${file.path}`);
+    if (!/^kindle-(sync|asin|bookId):/m.test(block.yaml)) return;
+    if (indexing) return damagedNote(file, block.yaml);
+    throw damagedProperties(file);
   }
+  return toKindleFile(file, data);
 }
 
 // Only the Kindle fields supported by the legacy writer can be migrated.

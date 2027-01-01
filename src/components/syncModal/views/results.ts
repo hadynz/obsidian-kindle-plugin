@@ -42,6 +42,7 @@ export function summarise(run: SyncRun): Summary {
     }))
     .filter((group) => group.rows.length);
   const added = rows.reduce((n, row) => n + (row.added ?? 0), 0);
+  const repaired = rows.filter((row) => row.repaired && row.status === 'updated').length;
   const unavailable = rows.reduce((n, row) => n + (row.unavailable ?? 0), 0);
   const failures = rows.filter((row) => row.status === 'failed');
   const interrupted = run.cancelled || run.error;
@@ -52,6 +53,8 @@ export function summarise(run: SyncRun): Summary {
     ? 'Sync stopped'
     : added
     ? count(added, 'highlight') + ' added'
+    : repaired
+    ? count(repaired, 'note') + ' repaired'
     : warning || rows.some((row) => row.status !== 'unchanged') || !rows.length
     ? 'No highlights added'
     : 'All up to date';

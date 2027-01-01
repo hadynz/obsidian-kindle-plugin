@@ -30,6 +30,15 @@ it('searches the complete run independently of log size, display limits and acce
   expect(search(groups[1].rows, 'edition-301')).toHaveLength(0);
 });
 
+it('reports a successful repair even when no highlights were added', () => {
+  const run = new SyncRun('amazon', 'Books');
+  const row = run.record(book(1));
+  row.repaired = true;
+  run.success(row.book, 3, 0);
+  expect(summarise(run)).toMatchObject({ title: '1 note repaired', added: 0 });
+  expect(explain(row, run)).toContain('Repaired');
+});
+
 it('preserves additions before an interruption and explains unfinished books', () => {
   const run = new SyncRun('my-clippings', 'Books');
   run.success(run.record(book(1)).book, 3, 2);

@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.10.1
+
+### Amazon sync
+
+Sync can now repair a damaged header in an older Kindle note when the book details and every saved highlight reference match Amazon. Your note text and personal edits stay in place. If sync can’t safely repair the header, it shows the file path and explains how to restore or recreate the note.
+
 ## 3.10.0
 
 ### One note per highlight

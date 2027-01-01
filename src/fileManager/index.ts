@@ -13,6 +13,7 @@ import { legacyKey } from '~/utils/bookIdentity';
 import { validateLinkPath, writeHighlights } from './individual';
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
 import { migrateProperties, parseNote, toKindleFile } from './properties';
+import { recoverHeader } from './recovery';
 import { TrackingStore } from './tracking';
 
 const PropertyPrefix = 'kindle-';
@@ -46,6 +47,11 @@ export default class FileManager {
 
   public async readFile(file: KindleFile): Promise<string> {
     const text = await this.readNote(file.file);
+    if (file.damaged) {
+      const repaired = recoverHeader(file, text);
+      this.originals.set(file, text);
+      return repaired;
+    }
     const note = parseNote(file.file, text);
     const current = note?.book;
     const expected = frontMatterToBook(file.frontmatter);
@@ -89,11 +95,13 @@ export default class FileManager {
   private async inspectNote(file: TFile): Promise<KindleFile | undefined> {
     try {
       const cache = this.metadataCache.getFileCache(file);
-      if (cache) return toKindleFile(file, cache.frontmatter);
+      // Obsidian can index a YAML section without parsing its properties.
+      if (cache && (cache.frontmatter || cache.sections?.[0]?.type !== 'yaml'))
+        return toKindleFile(file, cache.frontmatter);
     } catch {
       // Verify incomplete or inconsistent metadata against the note itself.
     }
-    return parseNote(file, await this.readNote(file));
+    return parseNote(file, await this.readNote(file), true);
   }
 
   // Bound simultaneous cloud reads. An unreadable file must never be

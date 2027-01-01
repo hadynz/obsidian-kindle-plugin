@@ -1,8 +1,10 @@
 import { MetadataCache, TFile, Vault } from 'obsidian';
 
 import type { Highlight } from '~/models';
+import { SyncRun } from '~/sync/outcomes';
 import { syncCancellation } from '~/sync/syncCancellation';
 import SyncManager from '~/sync/syncManager';
+import { readFrontmatter } from '~/utils/frontmatter';
 
 import { MemoryVault } from '../../tests/memoryVault';
 
@@ -89,6 +91,143 @@ it('updates a renamed ASIN-only note with a cold cache and preserves owner edits
   expect(files[0].text).toContain('rating: 4');
   expect(files[0].text).toContain('Old ^ref-old\nPersonal notes\nNew ^ref-new');
   expect(files[1].text).toEqual(note('kindle-asin: B'));
+});
+
+describe('damaged Kindle properties (#407)', () => {
+  const damaged = `---
+kindle-sync:
+bookId: '43980 title: 'Inverting The Pyramid: The History of Soccer Tactics author: Jonathan Wilson
+asin: B0CPF8DMWC
+lastAnnotatedDate: '2025-11-27 bookImageUrl: 'https://m.media-amazon.com/images/I/71t+s14+QzL._SY160.jpg highlightsCount: 3
+---
+# Inverting The Pyramid
+
+First ^ref-100
+Second ^ref-200
+Third ^ref-300
+
+Personal notes`;
+  const remote = {
+    id: '43980',
+    title: 'Inverting the Pyramid: The History of Soccer Tactics',
+    author: 'Jonathan Wilson',
+    asin: 'B0CPF8DMWC',
+    lastAnnotatedDate: new Date(2025, 10, 27),
+  };
+  const rows = ['100', '200', '300'].map((id) => ({ id, text: 'Passage ' + id }));
+  const yamlOnly = { sections: [{ type: 'yaml' }] };
+
+  it.each(['\n', '\r\n'])(
+    'repairs a renamed note with no additions, once, preserving the body (%j)',
+    async (eol) => {
+      const input = damaged.replace(/\n/g, eol);
+      const { sync, files, vault, cache } = setup(input);
+      if (eol === '\r\n') cache.getFileCache.mockReturnValue(yamlOnly);
+      const run = new SyncRun('amazon', 'Books');
+      const outcome = run.record(remote);
+      const plan = await sync.planAmazonSync([remote], run);
+      expect(plan.books).toEqual([remote]);
+      expect(vault.process).not.toHaveBeenCalled();
+      const added = await sync.syncBook(remote, rows, plan.files, outcome);
+      run.saved(remote, rows, added);
+      expect(added).toBe(0);
+      expect(outcome.status).toBe('updated');
+      expect(outcome.reason).toContain('Repaired');
+      const fixed = readFrontmatter(files[0].text);
+      expect(fixed.data).toMatchObject({
+        'kindle-bookId': '43980',
+        'kindle-title': remote.title,
+        'kindle-asin': remote.asin,
+        'kindle-highlightsCount': 3,
+        'kindle-lastAnnotatedDate': '2025-11-27',
+        'kindle-bookImageUrl': 'https://m.media-amazon.com/images/I/71t+s14+QzL._SY160.jpg',
+      });
+      expect(fixed.content).toBe(input.slice(input.indexOf('# Inverting')));
+      const repeat = await sync.indexVault([remote]);
+      expect(await sync.syncBook(remote, rows, repeat)).toBe(0);
+      expect(vault.process).toHaveBeenCalledTimes(1);
+      expect(vault.create).not.toHaveBeenCalled();
+    }
+  );
+
+  it('commits the repair and new highlights in a single update', async () => {
+    const { files, sync, vault } = setup(damaged);
+    const index = await sync.indexVault([remote]);
+    const incoming = [...rows, { id: '400', text: 'Fourth' }];
+    expect(await sync.syncBook(remote, incoming, index)).toBe(1);
+    expect(vault.process).toHaveBeenCalledTimes(1);
+    expect(files[0].text).toContain('Personal notes\nFourth ^ref-400');
+    expect(readFrontmatter(files[0].text).data['kindle-highlightsCount']).toBe(4);
+  });
+
+  it.each([
+    damaged.replace('43980', '43981'),
+    damaged.replace('Jonathan Wilson', 'Someone else'),
+    damaged.replace('2025-11-27', '2025-11-31'),
+    damaged.replace('highlightsCount: 3', 'highlightsCount: 3\nrating: 5'),
+    damaged.replace('^ref-100', '^ref-999'),
+    damaged.replace('^ref-200', ''),
+    '---\nkindle-asin: B0CPF8DMWC\nkindle-title: [broken\n---\nPrivate',
+  ])('fails only the affected book when repair is unsafe (%#)', async (input) => {
+    const { files, cache, sync, vault } = setup(input, note('kindle-asin: A'));
+    cache.getFileCache.mockReturnValueOnce(yamlOnly);
+    const plan = await sync.planAmazonSync([remote, book]);
+    await expect(sync.syncBook(remote, rows, plan.files)).rejects.toThrow(
+      /Books\/0\.md.*[Bb]ack up.*sync again/
+    );
+    expect(vault.process).not.toHaveBeenCalled();
+    expect(vault.create).not.toHaveBeenCalled();
+    expect(files[0].text).toBe(input);
+    expect(await sync.syncBook(book, highlights, plan.files)).toBe(1);
+  });
+
+  it('does not trust a partial download or a missing ASIN', async () => {
+    const { sync, vault, files } = setup(damaged);
+    const index = await sync.indexVault([remote]);
+    for (const partial of [[], rows.slice(1)])
+      await expect(sync.syncBook(remote, partial, index)).rejects.toThrow('sync again');
+    const outcome = new SyncRun('amazon', 'Books').record(remote);
+    outcome.unavailable = 1;
+    await expect(sync.syncBook(remote, rows, index, outcome)).rejects.toThrow('sync again');
+    files[0].text = damaged.replace('asin: B0CPF8DMWC', '');
+    await expect(sync.indexVault([remote])).rejects.toThrow('Books/0.md');
+    expect(vault.process).not.toHaveBeenCalled();
+  });
+
+  it('does not repair ambiguous matches or let manual review skip validation', async () => {
+    const { sync, vault } = setup(damaged, note('kindle-asin: B0CPF8DMWC'));
+    const index = await sync.indexVault([remote]);
+    await expect(sync.syncBook(remote, rows, index)).rejects.toThrow('Ambiguous');
+    const result = index.match(remote);
+    if (result.kind !== 'review') throw new Error('Expected a review');
+    const candidates = result.candidates;
+    const match = { book: remote, highlights: rows, candidates, folder: 'Books' };
+    const candidate = candidates.find((item) => item.damaged);
+    if (!candidate) throw new Error('Missing damaged note');
+    await expect(sync.compareMatch(match, candidate)).rejects.toThrow('sync again');
+    expect(vault.process).not.toHaveBeenCalled();
+  });
+
+  it('ignores unrelated invalid YAML and Markdown that mentions Kindle properties', async () => {
+    const { sync, vault } = setup(
+      '---\ntitle: [broken\n---\nkindle-asin: B0CPF8DMWC',
+      '---\nkindle-tags: [broken\n---\n'
+    );
+    const index = await sync.indexVault([remote]);
+    expect(index.match(remote).kind).toBe('new');
+    expect(vault.process).not.toHaveBeenCalled();
+  });
+
+  it('does not overwrite edits between validation and the vault write', async () => {
+    const { sync, vault, files } = setup(damaged);
+    const index = await sync.indexVault([remote]);
+    vault.process.mockImplementationOnce((file, update) => {
+      file.text += '\nNew edit';
+      return Promise.resolve(update(file.text));
+    });
+    await expect(sync.syncBook(remote, rows, index)).rejects.toThrow('changed during sync');
+    expect(files[0].text).toBe(damaged + '\nNew edit');
+  });
 });
 
 it('scans all scoped notes once and reads nested IDs and YAML dates', async () => {
