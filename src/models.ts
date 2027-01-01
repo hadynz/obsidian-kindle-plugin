@@ -36,24 +36,7 @@ export type BookMetadata = {
 
 export type SyncMode = 'amazon' | 'my-clippings' | 'kindle-html';
 
-export type AmazonAccountRegion =
-  | 'global'
-  | 'india'
-  | 'japan'
-  | 'spain'
-  | 'germany'
-  | 'italy'
-  | 'UK'
-  | 'france'
-  | 'netherlands'
-  | 'canada';
-
-export type AmazonAccount = {
-  name: string;
-  hostname: string;
-  kindleReaderUrl: string;
-  notebookUrl: string;
-};
+export type { AmazonAccount, AmazonAccountRegion } from './amazonRegion';
 
 export type KindleFrontmatter = {
   tracking?: string;

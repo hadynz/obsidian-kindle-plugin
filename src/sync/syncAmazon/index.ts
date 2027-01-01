@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 
-import { currentAmazonRegion } from '~/amazonRegion';
+import { AmazonAccount, currentAmazonRegion } from '~/amazonRegion';
 import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile } from '~/models';
@@ -29,23 +29,24 @@ export default class SyncAmazon {
       return;
     }
 
+    const region = currentAmazonRegion();
     const task = syncCancellation.start('amazon');
     const targets = retryAsins && new Set(retryAsins);
     const run = new SyncRun(
       'amazon',
       get(settingsStore).highlightsFolder,
-      currentAmazonRegion().hostname,
+      region.hostname,
       !!targets
     );
     try {
       ee.emit('syncSessionStart', 'amazon', run);
-      if (!(await this.login()) || task.cancelled()) return;
+      if (!(await this.login(region)) || task.cancelled()) return;
 
       ee.emit('fetchingBooks');
       const previous = get(settingsStore).amazonChecks;
       const remoteBooks = await scrapeBooks((book, page) => {
         if (!targets || targets.has(book.asin)) run.record(book).notebookPage = page;
-      });
+      }, region);
       if (task.cancelled()) return;
 
       const { books: planned, files } = await this.syncManager.planAmazonSync(
@@ -69,7 +70,7 @@ export default class SyncAmazon {
       }
       let failed: number;
       try {
-        failed = await this.syncBooks(books, files, checks, run);
+        failed = await this.syncBooks(books, files, checks, run, region);
       } finally {
         if (!syncCancellation.isClosed)
           settingsStore.actions.saveAmazonChecks(previous, checks);
@@ -92,12 +93,18 @@ export default class SyncAmazon {
       return;
     }
 
+    const region = currentAmazonRegion();
     const task = syncCancellation.start('amazon');
     try {
       ee.emit('resyncBook', file);
-      if (!(await this.login()) || task.cancelled()) return;
+      if (!(await this.login(region)) || task.cancelled()) return;
       // The note already identifies the book. Don't download the entire list.
-      const highlights = await scrapeHighlightsForBook(file.book);
+      const highlights = await scrapeHighlightsForBook(
+        file.book,
+        task.cancelled,
+        undefined,
+        region
+      );
       if (task.cancelled()) return;
       const diffs = await this.syncManager.resyncBook(file, file.book, highlights);
       if (!task.cancelled()) ee.emit('resyncComplete', file, diffs.length);
@@ -109,10 +116,10 @@ export default class SyncAmazon {
     }
   }
 
-  private async login(): Promise<boolean> {
+  private async login(region: AmazonAccount): Promise<boolean> {
     ee.emit('startLogin');
 
-    const modal = new AmazonLoginModal();
+    const modal = new AmazonLoginModal(region);
     const success = await modal.doLogin();
 
     if (!syncCancellation.isCancelled) ee.emit('loginComplete', success);
@@ -124,7 +131,8 @@ export default class SyncAmazon {
     books: Book[],
     files: BookIndex<KindleFile>,
     checks: BookChecks,
-    run: SyncRun
+    run: SyncRun,
+    region: AmazonAccount
   ): Promise<number> {
     let failed = 0;
     for (const [index, book] of books.entries()) {
@@ -147,7 +155,8 @@ export default class SyncAmazon {
           (count) => {
             outcome.unavailable = count;
             skipped = true;
-          }
+          },
+          region
         );
         if (syncCancellation.isCancelled) break;
         outcome.found = highlights.length;

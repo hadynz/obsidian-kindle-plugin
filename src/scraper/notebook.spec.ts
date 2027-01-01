@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import { AmazonRegions } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 import HighlightRenderer from '~/rendering/renderer/highlightRenderer';
 
@@ -349,4 +350,18 @@ it('allows a complete thousand-page notebook and stops before another continuati
   for (let i = 1; i < 1000; i++) checkNextPage(String(i), seen);
   expect(() => checkNextPage('', seen)).not.toThrow();
   expect(() => checkNextPage('1000', seen)).toThrow('1,000 notebook pages');
+});
+
+it('uses one explicit marketplace for pagination and links', async () => {
+  respond(marker + list(['A'], 'abc'));
+  respond(list(['B']));
+  const books = await scrapeBooks(undefined, AmazonRegions.germany);
+  expect(books.map((book) => book.url)).toEqual([
+    'https://amazon.de/dp/A',
+    'https://amazon.de/dp/B',
+  ]);
+  expect(mockFetch.mock.calls.map(([url]: [string]) => url)).toEqual([
+    'https://lesen.amazon.de/notebook',
+    'https://lesen.amazon.de/notebook?library=list&token=abc',
+  ]);
 });

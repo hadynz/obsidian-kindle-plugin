@@ -88,12 +88,15 @@ async function request(url: string): Promise<Document> {
 
 // Use the login window's cookie partition without opening a window per page.
 // The renderer can't pass an AbortSignal across Electron's remote bridge.
-export async function notebookPage(query = ''): Promise<Document> {
+export async function notebookPage(
+  query = '',
+  region = currentAmazonRegion()
+): Promise<Document> {
   let deadline: number;
   let cancel: () => void;
   try {
     const dom = await Promise.race([
-      request(currentAmazonRegion().notebookUrl + query),
+      request(region.notebookUrl + query),
       new Promise<never>((_, reject) => {
         cancel = () => reject(new NotebookError('Sync cancelled.'));
         ee.on('syncCancelRequested', cancel);

@@ -1,4 +1,4 @@
-import { currentAmazonRegion } from '~/amazonRegion';
+import { AmazonAccount, currentAmazonRegion } from '~/amazonRegion';
 import type { Book, BookMetadata } from '~/models';
 
 import { loadRemoteDom } from './loadRemoteDom';
@@ -51,8 +51,7 @@ const parseIsbn = (dom: Document): string | null => {
   );
 };
 
-const parseAuthorUrl = (dom: Document): string | null => {
-  const region = currentAmazonRegion();
+const parseAuthorUrl = (dom: Document, region: AmazonAccount): string | null => {
   const domainURL = `https://${region.hostname}`;
   const href = dom
     .querySelector('a.a-size-base.a-link-normal.a-text-normal')
@@ -60,22 +59,25 @@ const parseAuthorUrl = (dom: Document): string | null => {
   return href ? `${domainURL}/${href}` : domainURL;
 };
 
-export const parseBookMetadata = (dom: Document): BookMetadata => {
+export const parseBookMetadata = (
+  dom: Document,
+  region = currentAmazonRegion()
+): BookMetadata => {
   const metadata = parseDetailsList(dom);
 
   return {
     ...metadata,
     ...(metadata.isbn === undefined ? { isbn: parseIsbn(dom) } : {}),
-    authorUrl: parseAuthorUrl(dom),
+    authorUrl: parseAuthorUrl(dom, region),
   };
 };
 
-const scrapeBookMetadata = async (book: Book): Promise<BookMetadata> => {
-  const region = currentAmazonRegion();
-  const domainURL = `https://${region.hostname}`;
-  const dom = await loadRemoteDom(`${domainURL}/dp/${book.asin}`, 1000);
-
-  return parseBookMetadata(dom);
+const scrapeBookMetadata = async (
+  book: Book,
+  region = currentAmazonRegion()
+): Promise<BookMetadata> => {
+  const dom = await loadRemoteDom(region.productUrl(book.asin), 1000);
+  return parseBookMetadata(dom, region);
 };
 
 export default scrapeBookMetadata;

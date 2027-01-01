@@ -21,8 +21,8 @@ export default class AmazonLoginModal {
   private settled = false;
   private started = false;
 
-  constructor() {
-    this.region = currentAmazonRegion();
+  constructor(region = currentAmazonRegion()) {
+    this.region = region;
     AmazonLoginModal.activeModal?.finish(false);
 
     this.waitForSignIn = new Promise(

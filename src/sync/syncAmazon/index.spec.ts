@@ -230,7 +230,12 @@ describe('Amazon check history', () => {
     mockRows.mockClear();
     await amazon.startSync([limited.asin]);
     expect(mockRows).toHaveBeenCalledTimes(1);
-    expect(mockRows).toHaveBeenCalledWith(limited, expect.any(Function), expect.any(Function));
+    expect(mockRows).toHaveBeenCalledWith(
+      limited,
+      expect.any(Function),
+      expect.any(Function),
+      expect.objectContaining({ hostname: 'amazon.com' })
+    );
     expect(readChecks().LIMITED.empty).toBe(true);
     expect(get(store).erroredJobs).toEqual([]);
   });
@@ -305,7 +310,12 @@ it('matches the whole library but fetches only the books requested for retry', a
     expect.objectContaining({ retry: true })
   );
   expect(mockRows).toHaveBeenCalledTimes(1);
-  expect(mockRows).toHaveBeenCalledWith(book, expect.any(Function), expect.any(Function));
+  expect(mockRows).toHaveBeenCalledWith(
+    book,
+    expect.any(Function),
+    expect.any(Function),
+    expect.objectContaining({ hostname: 'amazon.com' })
+  );
   expect(get(store).status).toBe('sync:complete');
 });
 
