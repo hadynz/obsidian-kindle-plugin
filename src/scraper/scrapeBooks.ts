@@ -62,7 +62,9 @@ const scrapeBooks = async (
     const page = parseBooks(dom, region);
     const number = seen.size + 1;
     token = cursor(dom, 'library-next-page-start');
-    requireNotebook(page.length > 0 || (!token && seen.size === 0));
+    // Amazon can return several empty list fragments, including the last
+    // one. Only the initial full page needs books to claim a continuation.
+    if (number === 1 && token) requireNotebook(page.length > 0);
     checkNextPage(token, seen);
     for (const book of page) {
       if (books.has(book.asin)) continue;

@@ -98,10 +98,17 @@ function serve(req, res) {
           book('ONE') +
           '<input class="kp-notebook-library-next-page-start" value="abc%2B1">'
       );
-    if (u.search !== '?library=list&token=abc%2B1') return res.end('bad token');
-    return res.end(
-      book('TWO') + book('EMPTY') + '<input class="kp-notebook-library-next-page-start">'
-    );
+    if (u.search === '?library=list&token=abc%2B1')
+      return res.end('<input class="kp-notebook-library-next-page-start" value="next">');
+    if (u.search === '?library=list&token=next')
+      return res.end(
+        book('TWO') +
+          book('EMPTY') +
+          '<input class="kp-notebook-library-next-page-start" value="last">'
+      );
+    if (u.search === '?library=list&token=last')
+      return res.end('<input class="kp-notebook-library-next-page-start">');
+    return res.end('bad token');
   }
   requests++;
   if (id === 'EMPTY' && !addFirstHighlight) {
@@ -175,7 +182,7 @@ export default async (o) => {
     await o.evaluate(
       "Array.from(document.querySelectorAll('.results-list .entry')).find(b => b.innerText.includes('Person TWO')).click()"
     );
-    await o.expect('Notebook page 2');
+    await o.expect('Notebook page 3');
     await o.expect('skipped the highlight download');
     await o.expect('Matched by Amazon ASIN');
     await o.until(

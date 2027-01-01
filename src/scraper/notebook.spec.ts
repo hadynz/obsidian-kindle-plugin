@@ -271,12 +271,40 @@ it('accepts an explicitly empty book', async () => {
   await expect(scrapeHighlights(book)).resolves.toEqual([]);
 });
 
-it('rejects empty continuation pages and empty first pages claiming more results', async () => {
+it('follows empty library fragments through to the last page on Amazon Japan (#406)', async () => {
+  respond(marker + list(['A', 'A'], '2'));
+  for (const next of ['3', '4', '5']) respond(list([], next));
+  respond(list(['B'], '6'));
+  respond(list([], '7'));
+  respond(list([]));
+  const discovery = jest.fn();
+  const books = await scrapeBooks(discovery, AmazonRegions.japan);
+  expect(books.map((b) => b.asin)).toEqual(['A', 'B']);
+  expect(discovery).toHaveBeenCalledTimes(2);
+  expect(discovery).toHaveBeenLastCalledWith(books[1], 5);
+  expect(mockFetch).toHaveBeenCalledTimes(7);
+  expect(mockFetch).toHaveBeenLastCalledWith(
+    'https://read.amazon.co.jp/notebook?library=list&token=7',
+    expect.anything()
+  );
+});
+
+it.each(['', list([], 'more'), list([], 'bad%'), list([]) + list([]), marker + list([])])(
+  'rejects invalid empty library fragments (%#)',
+  async (fragment) => {
+    respond(marker + list(['A'], 'more'));
+    respond(fragment);
+    await expect(scrapeBooks()).rejects.toThrow('unexpected');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  }
+);
+
+it('rejects an empty first library page claiming more results', async () => {
   respond(marker + list([], 'more'));
   await expect(scrapeBooks()).rejects.toThrow('unexpected');
-  respond(marker + list(['A'], 'more'));
-  respond(list([]));
-  await expect(scrapeBooks()).rejects.toThrow('unexpected');
+});
+
+it('still rejects empty highlight continuations and empty first pages claiming more results', async () => {
   respond(annotationFields('more'));
   await expect(scrapeHighlights(book)).rejects.toThrow('unexpected');
   respond(page('Page: 1', 'more'));
