@@ -108,6 +108,15 @@ export default async function (o) {
     await click('.modal-button-container .mod-cta');
     await back();
     await go('Sync');
+    await set('.ks-region select', 'poland', 'change');
+    assert.equal(
+      await run("return document.querySelector('.ks-region select').selectedOptions[0].text"),
+      'Poland (amazon.pl)'
+    );
+    assert((await text('.ks-region')).includes('read.amazon.com/notebook'));
+    assert((await text('[data-key="metadata"]')).includes('amazon.com'));
+    await shot('sync-poland');
+    await fit();
     await set('.ks-region select', 'france', 'change');
     assert((await text('.ks-region')).includes('lire.amazon.fr/notebook'));
     assert((await text('[data-key="metadata"]')).includes('amazon.fr'));

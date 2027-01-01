@@ -2,6 +2,7 @@ import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 import { english } from '~/languages/english';
 import { german } from '~/languages/german';
+import { polish } from '~/languages/polish';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
 
@@ -18,7 +19,7 @@ export const mapTextToColor = (highlightClasses = ''): Highlight['color'] => {
   return matches ? (matches[1] as Highlight['color']) : null;
 };
 
-const labels = [english, german];
+const labels = [english, german, polish];
 const pageLabel = new RegExp(
   '^(?:' +
     labels.map((l) => l.page).join('|') +

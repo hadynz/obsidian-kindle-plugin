@@ -8,7 +8,7 @@
 | `src/scraper/scrapeBooks.ts` | Core scraping logic. Hits Amazon Kindle Reader                     |
 | `src/scraper/session.ts`     | Amazon session management (login/logout)                           |
 | `src/fileManager/index.ts`   | Reads/writes highlight files to vault. Handles properties format   |
-| `src/amazonRegion.ts`        | Amazon region definitions (10 regions supported)                   |
+| `src/amazonRegion.ts`        | Amazon region definitions and notebook routing                     |
 | `src/models.ts`              | TypeScript interfaces (Book, BookHighlight, etc.)                  |
 
 ## Shelf and destination
@@ -151,8 +151,6 @@ See the [roadmap](roadmap.md) for known gaps and validation before release.
 
 ## Amazon Regions
 
-10 regions supported as of v2.0.0:
+`src/amazonRegion.ts` defines the region options. The storefront identifies a region in settings. The Kindle store hostname determines book links and metadata requests, and the reader URL determines sign-in and notebook requests.
 
-`.com`, `.co.uk`, `.co.jp`, `.de`, `.fr`, `.es`, `.it`, `.in`, `.nl`, `.ca`
-
-Regions are defined in `src/amazonRegion.ts`. Product page URLs and scraping endpoints are region-aware.
+Poland (`amazon.pl`) shares the Global Kindle store and notebook. [Amazon Poland’s Kindle listing](https://www.amazon.pl/kindle-paperwhite-2024/dp/B0CFPWLGF2) directs e-book purchases to Amazon.com. Polish notebook dates use the parser in `src/languages/polish.ts` with the usual English fallback.

@@ -10,6 +10,16 @@ import type { PreviewPanel } from '../panel';
 
 import { actions, Refresh, state, toggle } from './controls';
 const region = () => AmazonRegions[state().amazonRegion];
+
+function regionDescription(): string {
+  const { name, hostname, storefront, notebookUrl } = region();
+  const hint =
+    storefront === hostname
+      ? 'Select the store for your Kindle notebook.'
+      : name + ' uses ' + hostname + ' for Kindle books and sign-in.';
+  return hint + ' ' + notebookUrl;
+}
+
 export function syncPage(
   fileManager: FileManager,
   preview: PreviewPanel,
@@ -18,7 +28,7 @@ export function syncPage(
   return page(
     'Sync',
     'Choose an Amazon store and import options.',
-    () => region().hostname,
+    () => region().storefront,
     group(
       undefined,
       preview.row('Amazon Kindle'),
@@ -50,11 +60,11 @@ export function syncPage(
       ),
       row('Amazon region', (s) => {
         s.settingEl.addClass('ks-region');
-        s.setDesc('Select the store for your Kindle notebook. ' + region().notebookUrl);
+        s.setDesc(regionDescription());
         s.addDropdown((d) => {
           d.selectEl.setAttribute('aria-label', 'Amazon region');
           for (const k of orderedAmazonRegions()) {
-            d.addOption(k, AmazonRegions[k].name + ' (' + AmazonRegions[k].hostname + ')');
+            d.addOption(k, AmazonRegions[k].name + ' (' + AmazonRegions[k].storefront + ')');
           }
           d.setValue(state().amazonRegion)
             .setDisabled(syncCancellation.isActive)
@@ -62,7 +72,7 @@ export function syncPage(
               if (!syncCancellation.isActive)
                 actions.setAmazonRegion(value as AmazonAccountRegion);
               d.setValue(state().amazonRegion);
-              s.setDesc('Select the store for your Kindle notebook. ' + region().notebookUrl);
+              s.setDesc(regionDescription());
             });
         });
       }),

@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 import { english } from '~/languages/english';
 import { french } from '~/languages/french';
 import { japaneseNotebookDate } from '~/languages/japanese';
+import { polish } from '~/languages/polish';
 import { settingsStore } from '~/store';
 
 type DateParser = (text: string) => Date;
@@ -17,6 +18,7 @@ function marketplace(
   return {
     name,
     hostname,
+    storefront: hostname,
     kindleReaderUrl,
     notebookUrl: kindleReaderUrl + '/notebook',
     productUrl: (asin: string) => 'https://' + hostname + '/dp/' + asin,
@@ -31,8 +33,10 @@ function marketplace(
   };
 }
 
+const globalStore = marketplace('Global', 'amazon.com', 'https://read.amazon.com');
+
 export const AmazonRegions = {
-  global: marketplace('Global', 'amazon.com', 'https://read.amazon.com'),
+  global: globalStore,
   india: marketplace('India', 'amazon.in', 'https://read.amazon.in'),
   japan: marketplace(
     'Japan',
@@ -46,6 +50,16 @@ export const AmazonRegions = {
   UK: marketplace('UK', 'amazon.co.uk', 'https://read.amazon.co.uk'),
   france: marketplace('France', 'amazon.fr', 'https://lire.amazon.fr', french.notebookDate),
   netherlands: marketplace('The Netherlands', 'amazon.nl', 'https://lezen.amazon.nl'),
+  // Amazon.pl sells devices. Kindle books and Notebook use the global store.
+  poland: {
+    ...marketplace(
+      'Poland',
+      globalStore.hostname,
+      globalStore.kindleReaderUrl,
+      polish.notebookDate
+    ),
+    storefront: 'amazon.pl',
+  },
   canada: marketplace('Canada', 'amazon.ca', 'https://read.amazon.ca'),
 };
 export type AmazonAccount = ReturnType<typeof marketplace>;

@@ -429,6 +429,37 @@ it('uses one explicit marketplace for pagination and links', async () => {
   ]);
 });
 
+it('syncs Polish books and highlights through the global Kindle notebook', async () => {
+  const region = AmazonRegions.poland;
+  respond(
+    marker +
+      list(['PL1']).replace(
+        'Example</h2>',
+        'Żółty dom</h2><p class="kp-notebook-searchable">Autor: Jan Łukasz</p>' +
+          '<input id="kp-notebook-annotated-date" value="12 sierpnia 2025">'
+      )
+  );
+  respond(page('Strona 42 | Lokalizacja 1234', 'next').replace('Sample', 'Światło'));
+  respond(page('Lokalizacja: 1234–1235'));
+  const [entry] = await scrapeBooks(undefined, region);
+  expect(entry).toMatchObject({
+    title: 'Żółty dom',
+    author: 'Jan Łukasz',
+    lastAnnotatedDate: new Date(2025, 7, 12),
+    url: 'https://amazon.com/dp/PL1',
+  });
+  const passages = await scrapeHighlights(entry, undefined, undefined, region);
+  expect(passages).toMatchObject([
+    { page: '42', location: '1234', text: 'Światło' },
+    { page: null, location: '1234' },
+  ]);
+  expect(mockFetch.mock.calls.map(([url]: [string]) => url)).toEqual([
+    'https://read.amazon.com/notebook',
+    'https://read.amazon.com/notebook?asin=PL1&contentLimitState=&token=',
+    'https://read.amazon.com/notebook?asin=PL1&contentLimitState=a%2Bb&token=next',
+  ]);
+});
+
 it('never opens an Amazon highlight URL for a local book without an ASIN', async () => {
   await expect(scrapeHighlights({ ...book, asin: undefined })).rejects.toThrow('identifier');
   expect(mockFetch).not.toHaveBeenCalled();
