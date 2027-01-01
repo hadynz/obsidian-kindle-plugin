@@ -209,3 +209,97 @@ it('does not rely on a stale author when matching a device title to an Amazon no
   expect(vault.create).not.toHaveBeenCalled();
   expect(vault.process).not.toHaveBeenCalled();
 });
+
+it('preserves newer flat fields when retiring nested Kindle properties', async () => {
+  const nested = { bookId: '1', title: 'Example', author: 'Writer', highlightsCount: 1 };
+  const { vault, cache, files, manager } = setup(
+    note(
+      'kindle-sync:\n  bookId: 1\n  title: Example\n  author: Writer\n  highlightsCount: 1\n' +
+        'kindle-bookId: 1\nkindle-highlightsCount: 2\nkindle-title: Corrected'
+    )
+  );
+  cache.getFileCache.mockReturnValue({
+    frontmatter: {
+      'kindle-sync': nested,
+      'kindle-bookId': 1,
+      'kindle-highlightsCount': 2,
+      'kindle-title': 'Corrected',
+    },
+  });
+  const result = await manager.migrateToFlatProperties();
+  expect(result).toEqual({ migrated: 1, failed: 0, errors: [] });
+  expect(vault.process).toHaveBeenCalledTimes(1);
+  expect(files[0].text).not.toContain('kindle-sync:');
+  expect(files[0].text).toContain('kindle-author: Writer');
+  expect(files[0].text).toContain('kindle-highlightsCount: 2');
+  expect(files[0].text).toContain('kindle-title: Corrected');
+  expect(files[0].text).toContain('rating: 4');
+  expect(files[0].text).toContain('Personal notes');
+});
+
+it('migrates from disk, keeps the body and skips repeat migrations with a stale cache', async () => {
+  const body = '---\r\nMy own words\r\n---\r\nNo final newline';
+  const input = [
+    '---',
+    'rating: 5',
+    'kindle-asin: ""',
+    'kindle-tracking: local-example',
+    'kindle-sync:',
+    '  asin: A',
+    '  title: On disk',
+    '  highlightsCount: 3',
+    'kindle-highlightsCount: 0',
+    '---',
+    body,
+  ].join('\r\n');
+  const { files, cache, manager, vault } = setup(input);
+  cache.getFileCache.mockReturnValue({ frontmatter: { 'kindle-sync': { title: 'Stale' } } });
+  expect(await manager.migrateToFlatProperties()).toEqual({
+    migrated: 1,
+    failed: 0,
+    errors: [],
+  });
+  const text = files[0].text;
+  expect(text.endsWith(body)).toBe(true);
+  expect(text).toContain('kindle-title: On disk');
+  expect(text).toContain('kindle-asin: A');
+  expect(text).toContain('kindle-highlightsCount: 0');
+  expect(text).toContain('kindle-tracking: local-example');
+  expect(text).toContain('rating: 5');
+  expect(await manager.migrateToFlatProperties()).toEqual({
+    migrated: 0,
+    failed: 0,
+    errors: [],
+  });
+  expect(vault.process).toHaveBeenCalledTimes(1);
+});
+
+it('leaves conflicts and invalid blocks alone and still migrates the next note with a cold cache', async () => {
+  const originals = [
+    note('kindle-sync:\n  asin: A\nkindle-asin: B'),
+    note('kindle-sync:\n  bookId: 2\n  title: Example\nkindle-bookId: 3'),
+    note('kindle-sync: broken'),
+    note('kindle-sync:\n  asin: A\n  journal: Keep me'),
+    note('kindle-sync:\n  author: Missing identity'),
+  ];
+  const { files, manager, vault } = setup(...originals, note('kindle-sync:\n  asin: C'));
+  const result = await manager.migrateToFlatProperties();
+  expect(result.failed).toBe(originals.length);
+  expect(result.migrated).toBe(1);
+  expect(files.slice(0, -1).map((f) => f.text)).toEqual(originals);
+  expect(files[originals.length].text).toContain('kindle-asin: C');
+  expect(vault.process).toHaveBeenCalledTimes(1);
+});
+
+it('refuses to overwrite an edit between reading and committing a property migration', async () => {
+  const original = note('kindle-sync:\n  asin: A');
+  const { files, manager, vault } = setup(original);
+  vault.read.mockImplementationOnce((file) => {
+    file.text += '\nNew personal note';
+    return Promise.resolve(original);
+  });
+  const result = await manager.migrateToFlatProperties();
+  expect(result).toMatchObject({ migrated: 0, failed: 1 });
+  expect(result.errors[0]).toContain('changed');
+  expect(files[0].text).toBe(original + '\nNew personal note');
+});

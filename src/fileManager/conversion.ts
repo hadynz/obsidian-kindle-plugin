@@ -5,7 +5,7 @@ import { startLocation, withBlockIds } from '~/sync/diffManager/helpers';
 import { hash } from '~/utils';
 import { kindleId } from '~/utils/kindleId';
 
-import { parseNote } from './index';
+import { parseNote } from './properties';
 import { revision } from './tracking';
 
 export type Conversion = {

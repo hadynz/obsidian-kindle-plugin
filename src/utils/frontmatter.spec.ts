@@ -1,4 +1,4 @@
-import { mergeFrontmatter } from '~/utils';
+import { mergeFrontmatter, readFrontmatter } from '~/utils';
 
 describe('Setting frontmatter', () => {
   it('Merge a single, existing frontmatter value', () => {
@@ -117,3 +117,22 @@ bookName: New Book
     }).not.toThrow();
   });
 });
+
+it.each(['\n', '\r\n'])('keeps the full body after template properties with %j', (eol) => {
+  const fields = ['---', 'rating: 4', 'summary: |', '  one', '  two', '---', ''].join(eol);
+  const body = ['---', 'title: personal text', '---', 'Journal entry'].join(eol);
+  const result = mergeFrontmatter(fields + body, { 'kindle-title': 'Example' });
+  expect(readFrontmatter(result)).toEqual({
+    data: { rating: 4, summary: 'one\ntwo\n', 'kindle-title': 'Example' },
+    content: body,
+  });
+  expect(mergeFrontmatter(result, { 'kindle-title': 'Example' })).toBe(result);
+});
+
+it.each(['---\nProse\n---\nBody', '---\nProse', '---\n# Title', '---example\nBody', ''])(
+  'keeps a template without a property mapping intact (%#)',
+  (body) => {
+    const result = mergeFrontmatter(body, { 'kindle-title': 'Example' });
+    expect(readFrontmatter(result).content).toBe(body);
+  }
+);

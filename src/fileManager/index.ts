@@ -1,61 +1,17 @@
-import matter from 'gray-matter';
 import { MetadataCache, normalizePath, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
 import { get } from 'svelte/store';
 
-import type { Book, BookMetadata, KindleFile, KindleFrontmatter } from '~/models';
+import type { Book, BookMetadata, KindleFile } from '~/models';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
 import { legacyKey } from '~/sync/syncManager/bookIndex';
 import { mergeFrontmatter } from '~/utils';
 
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
+import { migrateProperties, parseNote, toKindleFile } from './properties';
 import { TrackingStore } from './tracking';
 
-const SyncingStateKey = 'kindle-sync';
 const PropertyPrefix = 'kindle-';
-
-// Older plugin versions left a nested block alongside newer flat properties.
-// Prefer the flat values, retaining the legacy ASIN if it is the only one.
-function toKindleFile(file: TFile, data: Record<string, unknown>): KindleFile | undefined {
-  if (!data) return;
-  const nested = data[SyncingStateKey] as KindleFrontmatter | undefined;
-  const flat = data['kindle-bookId'] != null || data['kindle-asin'] != null;
-  if (!flat && !nested) return;
-
-  const flatAsin = String(data['kindle-asin'] ?? '').trim();
-  const nestedAsin = String(nested?.asin ?? '').trim();
-  if (flatAsin && nestedAsin && flatAsin !== nestedAsin) {
-    throw new Error(`Conflicting Kindle identities in ${file.path}`);
-  }
-  const bookId = data['kindle-bookId'] ?? nested?.bookId;
-  const date = data['kindle-lastAnnotatedDate'] ?? nested?.lastAnnotatedDate;
-  const frontmatter: KindleFrontmatter = {
-    tracking: 'kindle-tracking' in data ? String(data['kindle-tracking']) : undefined,
-    bookId: bookId == null ? undefined : String(bookId),
-    asin: flatAsin || nestedAsin || undefined,
-    title: String(data['kindle-title'] ?? nested?.title ?? ''),
-    author: String(data['kindle-author'] ?? nested?.author ?? ''),
-    lastAnnotatedDate:
-      date instanceof Date ? date.toISOString().slice(0, 10) : (date as string),
-    bookImageUrl: (data['kindle-bookImageUrl'] as string) ?? nested?.bookImageUrl,
-    highlightsCount: (data['kindle-highlightsCount'] as number) ?? nested?.highlightsCount,
-  };
-  if (!frontmatter.asin && (!frontmatter.bookId || !frontmatter.title)) {
-    throw new Error(`Incomplete Kindle identity in ${file.path}`);
-  }
-  return { file, frontmatter, book: frontMatterToBook(frontmatter) };
-}
-
-export function parseNote(file: TFile, text: string): KindleFile | undefined {
-  // Only parse YAML, never gray-matter's executable language extensions.
-  if (!/^\uFEFF?---[ \t]*\r?\n/.test(text) || !text.includes('kindle-')) return;
-  try {
-    // Passing options disables gray-matter's unbounded cache of full notes.
-    return toKindleFile(file, matter(text, {}).data);
-  } catch {
-    throw new Error(`Could not read Kindle properties in ${file.path}`);
-  }
-}
 
 export default class FileManager {
   private originals = new WeakMap<KindleFile, string>();
@@ -272,75 +228,29 @@ export default class FileManager {
     failed: number;
     errors: string[];
   }> {
-    const kindleFiles = this.getKindleFiles();
+    if (syncCancellation.isActive) throw new Error('Wait for the current sync to finish.');
     let migrated = 0;
-    let failed = 0;
     const errors: string[] = [];
-
-    for (const kindleFile of kindleFiles) {
+    for (const file of this.markdownFiles()) {
+      const path = file.path;
       try {
-        const fileCache = this.metadataCache.getFileCache(kindleFile.file);
+        const cache = this.metadataCache.getFileCache(file);
+        if (cache && !cache.frontmatter?.['kindle-sync']) continue;
+        const original = await this.readNote(file);
+        const next = migrateProperties(file, original);
+        if (next === undefined) continue;
 
-        // Check if file uses old nested format
-        if (fileCache?.frontmatter?.[SyncingStateKey]) {
-          // File uses old format, migrate it
-          const oldFrontmatter = fileCache.frontmatter[SyncingStateKey] as KindleFrontmatter;
-
-          // Read the file content
-          const fileContent = await this.vault.read(kindleFile.file);
-
-          // Parse frontmatter
-          const { data, content } = matter(fileContent);
-
-          // Remove the old nested property
-          const newData = { ...data };
-          delete newData[SyncingStateKey];
-
-          // Add flat properties
-          const flatProperties: Record<string, unknown> = {
-            [`${PropertyPrefix}bookId`]: oldFrontmatter.bookId,
-            [`${PropertyPrefix}title`]: oldFrontmatter.title,
-            [`${PropertyPrefix}author`]: oldFrontmatter.author,
-            [`${PropertyPrefix}highlightsCount`]: oldFrontmatter.highlightsCount,
-          };
-
-          // Add optional fields
-          if (oldFrontmatter.asin) {
-            flatProperties[`${PropertyPrefix}asin`] = oldFrontmatter.asin;
-          }
-          if (oldFrontmatter.lastAnnotatedDate) {
-            flatProperties[`${PropertyPrefix}lastAnnotatedDate`] =
-              oldFrontmatter.lastAnnotatedDate;
-          }
-          if (oldFrontmatter.bookImageUrl) {
-            flatProperties[`${PropertyPrefix}bookImageUrl`] = oldFrontmatter.bookImageUrl;
-          }
-
-          // Merge with existing properties (preserving other properties)
-          const mergedData = { ...newData, ...flatProperties };
-
-          // Reconstruct file with new frontmatter
-          const updatedContent = matter.stringify(content, mergedData);
-
-          // Write back to file
-          await this.vault.modify(kindleFile.file, updatedContent);
-
-          // Give Obsidian time to process
-          await new Promise((resolve) => window.setTimeout(resolve, 50));
-
-          migrated++;
-        } else if (fileCache?.frontmatter?.[`${PropertyPrefix}bookId`]) {
-          // File already uses new format, skip
-          continue;
-        }
+        await this.vault.process(file, (current) => {
+          if (file.path !== path || original !== current || syncCancellation.isActive)
+            throw new Error('Note changed or sync started during migration. Try again.');
+          return next;
+        });
+        migrated++;
       } catch (error) {
-        failed++;
-        const errorMsg = `Failed to migrate ${kindleFile.file.path}: ${String(error)}`;
-        errors.push(errorMsg);
-        console.error(errorMsg);
+        errors.push(`Failed to migrate ${path}: ${String(error)}`);
       }
     }
 
-    return { migrated, failed, errors };
+    return { migrated, failed: errors.length, errors };
   }
 }

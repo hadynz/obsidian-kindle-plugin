@@ -487,3 +487,19 @@ describe('reviewing book matches', () => {
     expect(records).toHaveLength(2);
   });
 });
+
+it.each([true, false])(
+  'preserves a personal paragraph between leading horizontal rules with inline IDs %s',
+  async (inline) => {
+    settingsStore.actions.setIncludeBlockIds(inline);
+    const { sync, records } = setup();
+    await sync([passage]);
+    const personal = '---\nPrivate paragraph\n---\n';
+    records[0].text = records[0].text.replace('\n---\n', '\n---\n' + personal);
+    expect(records[0].text).toContain(personal);
+    expect(await sync([passage, earlier])).toBe(1);
+    expect(records[0].text).toContain(personal);
+    expect(records[0].text).toContain(earlier.text);
+    expect(await sync([passage, earlier])).toBe(0);
+  }
+);
