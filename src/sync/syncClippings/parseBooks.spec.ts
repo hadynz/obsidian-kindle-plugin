@@ -1,13 +1,11 @@
-import fs from 'fs';
-
 import { parseBooks } from './parseBooks';
 
-afterEach(() => jest.restoreAllMocks());
-
-const readClippings = (content: string, onWarning?: (message: string) => void) => {
-  jest.spyOn(fs, 'readFileSync').mockReturnValueOnce(content);
-  return parseBooks('My Clippings.txt', onWarning);
-};
+function readClippings(content: string, onWarning?: (message: string) => void) {
+  const parser = parseBooks(content, onWarning);
+  let step = parser.next();
+  while (!step.done) step = parser.next();
+  return step.value;
+}
 
 describe('Chinese My Clippings timestamps', () => {
   it.each([

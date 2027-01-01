@@ -1,9 +1,9 @@
 import type { Book } from '@hadynz/kindle-clippings';
 import { ParsedBlock } from '@hadynz/kindle-clippings/dist/blocks/ParsedBlock';
-import fs from 'fs';
 
 import type { BookHighlight, Highlight } from '~/models';
 import { hash } from '~/utils';
+import { orderByLocation } from '~/utils/highlightIdentity';
 
 import { groupClippings } from './groupClippings';
 import { normalizeHeader } from './headers';
@@ -40,20 +40,13 @@ const parseEntry = (lines: string[]): ParsedBlock => {
 };
 
 const toBookHighlight = (book: Book): BookHighlight => {
-  // Leave unlocated records in their original slots. Sorting only comparable
-  // positions keeps location 100 after 20 and preserves ties in file order.
-  const located = book.annotations
-    .filter((entry) => entry.location?.from != null)
-    .sort((a, b) => a.location.from - b.location.from);
-  let next = 0;
   return {
     book: {
       id: hash(book.title),
       title: book.title,
       author: book.author,
     },
-    highlights: book.annotations
-      .map((entry) => (entry.location?.from != null ? located[next++] : entry))
+    highlights: orderByLocation(book.annotations, (entry) => entry.location?.from)
       .filter(
         (entry) =>
           entry.type === 'HIGHLIGHT' || entry.type === 'UNKNOWN' || entry.type === 'NOTE'
@@ -71,11 +64,11 @@ const toBookHighlight = (book: Book): BookHighlight => {
   };
 };
 
-export const parseBooks = (
-  file: string,
+export function* parseBooks(
+  content: string,
   onWarning: (message: string) => void = console.warn,
   onBook?: (item: BookHighlight, line: number) => void
-): BookHighlight[] => {
+): Generator<void, BookHighlight[]> {
   const rows: ParsedBlock[] = [];
   const lines = new WeakMap<ParsedBlock | Book, number>();
   const skipped: number[] = [];
@@ -94,8 +87,8 @@ export const parseBooks = (
     entry = [];
   };
 
-  const content = fs.readFileSync(file, 'utf8');
   for (const [index, rawLine] of content.split(/\r\n|[\r\n]/).entries()) {
+    if (index > 0 && index % 500 === 0) yield;
     const line = rawLine.trim();
     if (/^={10,}$/.test(line)) {
       finishEntry();
@@ -121,4 +114,4 @@ export const parseBooks = (
       return item;
     }
   );
-};
+}

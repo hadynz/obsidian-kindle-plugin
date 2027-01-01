@@ -27,7 +27,7 @@ afterEach(() => jest.restoreAllMocks());
 it('continues after a broken record and a failed book, leaving last success unchanged', async () => {
   const previous = get(settingsStore).lastSyncDate;
   const file = entry('First') + 'Broken\n==========\n' + entry('Second');
-  const read = jest.spyOn(fs, 'readFileSync').mockReturnValueOnce(file);
+  const read = jest.spyOn(fs.promises, 'readFile').mockResolvedValueOnce(file);
   const manager = {
     indexVault: jest.fn(),
     syncBook: jest.fn().mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(1),
@@ -53,7 +53,7 @@ it('continues after a broken record and a failed book, leaving last success unch
   ]);
   expect(get(settingsStore).lastSyncDate).toEqual(previous);
   expect(syncCancellation.isActive).toBe(false);
-  read.mockReturnValueOnce(entry('Second'));
+  read.mockResolvedValueOnce(entry('Second'));
   await sync.startSync('file');
   expect(get(store).importWarning).toBeUndefined();
   expect(get(store).erroredJobs).toEqual([]);
@@ -64,7 +64,7 @@ it('keeps ignored and unchanged titles searchable without retaining clippings or
   settingsStore.actions.setIgnoredBooks(['IGNORE']);
   try {
     const file = '\n' + entry('Ignore this') + entry('Other') + entry('Ignore this');
-    jest.spyOn(fs, 'readFileSync').mockReturnValueOnce(file);
+    jest.spyOn(fs.promises, 'readFile').mockResolvedValueOnce(file);
     const manager = { indexVault: jest.fn(), syncBook: jest.fn().mockResolvedValue(0) };
     await new SyncClippings(manager as unknown as SyncManager).startSync(
       'my-private-file.txt'
@@ -128,7 +128,7 @@ describe('remembered My Clippings selection', () => {
 
   it('does not remember a file that fails to parse', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest.spyOn(fs, 'readFileSync').mockReturnValueOnce('Broken\n==========');
+    jest.spyOn(fs.promises, 'readFile').mockResolvedValueOnce('Broken\n==========');
     dialog.mockResolvedValueOnce([sample, false]);
     await sync.startSync();
     expect(get(settingsStore).clippingsPath).toBeUndefined();
@@ -144,4 +144,16 @@ describe('remembered My Clippings selection', () => {
     expect(manager.indexVault).toHaveBeenCalledTimes(1);
     expect(get(settingsStore).clippingsPath).toBe(previous);
   });
+});
+
+it('allows cancellation between parsing batches before opening the vault', async () => {
+  jest.spyOn(fs.promises, 'readFile').mockResolvedValueOnce(entry('Book').repeat(220));
+  const manager = { indexVault: jest.fn(), syncBook: jest.fn() };
+  const sync = new SyncClippings(manager as unknown as SyncManager);
+  const work = sync.startSync('file');
+  await Promise.resolve();
+  syncCancellation.cancel();
+  await work;
+  expect(manager.indexVault).not.toHaveBeenCalled();
+  expect(get(store).status).toBe('sync:cancelled');
 });

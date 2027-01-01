@@ -30,3 +30,15 @@ export function withBlockIds(highlights: Highlight[]): Highlight[] {
     return { ...h, id: count === 1 ? key : key + '-' + String(count) };
   });
 }
+
+// Sort only comparable positions. Ties keep file order and unlocated
+// entries keep their exact slots in the source.
+export function orderByLocation<T>(rows: T[], read: (row: T) => number | undefined): T[] {
+  const positions = rows.map(read);
+  const sorted = rows
+    .map((row, index) => ({ row, location: positions[index] }))
+    .filter((item) => item.location != null)
+    .sort((a, b) => a.location - b.location);
+  let next = 0;
+  return rows.map((row, index) => (positions[index] == null ? row : sorted[next++].row));
+}
