@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## Unreleased
+
+### Kindle library
+
+Browse your book notes with Obsidian Bases. Switch between a table, a bookshelf and views sorted by highlight date or count. New installations create `Kindle Library.base` when the first book is saved with Bases enabled. If you’re upgrading, choose **Settings → Kindle Highlights → Library → Create library**. You can customise the library without losing your changes on the next sync.
+
 ## 3.8.0
 
 ### My Clippings file access

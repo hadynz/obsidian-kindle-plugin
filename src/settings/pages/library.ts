@@ -1,7 +1,9 @@
-import { App, normalizePath } from 'obsidian';
+import { App, normalizePath, Notice } from 'obsidian';
 
 import { openFolderPicker } from '~/components/folderPicker';
 import { isVaultFolder } from '~/components/folderPicker/folders';
+import { basesEnabled, getOrCreateLibrary, libraryPath, supportsBases } from '~/library';
+import { settingsStore } from '~/store';
 
 import { BookMatchesModal } from '../bookMatches';
 import { group, Page, page, row } from '../navigation';
@@ -10,8 +12,52 @@ import { samples } from '../samples';
 import { IgnoredModal } from '../ui';
 
 import { actions, choice, custom, Refresh, state, toggle } from './controls';
+
 const folder = () => normalizePath(state().highlightsFolder) || '/';
 const folderName = () => (folder() === '/' ? 'Vault root' : folder());
+
+function libraryRow(app: App) {
+  return row(
+    'Kindle library',
+    (s) => {
+      if (!basesEnabled(app)) {
+        s.setDesc('Enable Bases in Settings → Core plugins to browse your imported books.');
+        return;
+      }
+      let unsubscribe: () => void;
+      s.addButton((button) => {
+        const update = () => {
+          const exists = app.vault.getFileByPath(libraryPath(folder()));
+          s.setDesc(
+            !exists && state().createLibraryOnFirstBook
+              ? 'Your first book will create a library here with Obsidian Bases.'
+              : 'Browse and organise books from across your vault with Obsidian Bases.'
+          );
+          button.setButtonText(exists ? 'Open library' : 'Create library');
+          button.setDisabled(!isVaultFolder(app.vault, folder()));
+        };
+        unsubscribe = settingsStore.subscribe(update);
+        button.onClick(async () => {
+          button.setDisabled(true);
+          try {
+            const library = await getOrCreateLibrary(app, folder());
+            if (state().createLibraryOnFirstBook) actions.finishLibrarySetup();
+            await app.workspace.getLeaf('tab').openFile(library);
+          } catch {
+            new Notice(
+              'Could not open the Kindle library. Check the highlights folder and try again.'
+            );
+          } finally {
+            update();
+          }
+        });
+      });
+      return () => unsubscribe();
+    },
+    supportsBases
+  );
+}
+
 export function libraryPage(app: App, preview: PreviewPanel, refresh: Refresh): Page {
   const simple = () => !state().fileNameTemplate;
   return page(
@@ -34,6 +80,7 @@ export function libraryPage(app: App, preview: PreviewPanel, refresh: Refresh): 
           b.setButtonText('Browse').onClick(() => openFolderPicker(app, update))
         );
       }),
+      libraryRow(app),
       choice(
         'format',
         'Filename',

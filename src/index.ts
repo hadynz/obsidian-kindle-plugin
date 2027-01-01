@@ -7,6 +7,7 @@ import SyncModal from '~/components/syncModal';
 import { store as syncModalStore } from '~/components/syncModal/store';
 import { ee } from '~/eventEmitter';
 import FileManager from '~/fileManager';
+import { setupLibrary } from '~/library';
 import { registerNotifications } from '~/notifications';
 import { SettingsTab } from '~/settings';
 import { MigrationModal } from '~/settings/migration';
@@ -37,7 +38,9 @@ export default class KindlePlugin extends Plugin {
       this.app.metadataCache,
       this.manifest.dir
     );
-    this.syncManager = new SyncManager(this.fileManager);
+    this.syncManager = new SyncManager(this.fileManager, (folder) =>
+      setupLibrary(this.app, folder)
+    );
 
     await initializeStores(this, this.fileManager);
     if (syncCancellation.isClosed) return;
