@@ -24,7 +24,7 @@ If you attach a note to a passage you already imported, a later sync can skip th
 
 Connect your Kindle by USB and select `My Clippings.txt` from its documents folder. This file can include notes from books you added to the device yourself. Highlights you made in another Kindle app may be missing.
 
-Turn on **Sync → Remember the last file** to reuse the file on this device. If the file is missing or unreadable, you’ll be asked to select it again. Choose **Forget file** to clear the saved path.
+Turn on **Sync → Remember the last file** to reuse the file on this device. If you saved a file before version 3.8.0, select it once more after upgrading to grant read access. If the file is missing or access expires, Obsidian may ask for permission or prompt you to choose the file again. Choose **Forget file** to clear the selection.
 
 ### Kindle HTML export
 
@@ -106,6 +106,6 @@ If you [report an issue](https://github.com/hadynz/obsidian-kindle-plugin/issues
 ## Network and file access
 
 - **Amazon.** The plugin signs in to the selected regional store and reads Kindle Notebook. It can also load book covers and optional details from Amazon. Other plugins, including plugins in other vaults, may be able to access the Amazon session until it expires. Select **Settings → Kindle Highlights → Sync → Sign out** after importing, or use a file import. Read [Obsidian’s guidance on plugin security](https://obsidian.md/help/plugin-security).
-- **Local files.** File imports read the files you choose, which can be outside your vault. Only My Clippings offers to remember a path, and it stays on that device. The plugin searches your selected destination for existing notes.
+- **Local files.** File imports read the files you choose, which can be outside your vault. If you enable **Remember the last file** for My Clippings, the plugin stores a file handle locally on that device. It requests read access only. The handle stays out of synced settings. The plugin searches your selected destination for existing notes.
 - **Logs and templates.** **Copy log** writes to your clipboard only when you choose it. The plugin does not read the clipboard. Templates compile locally. Only use templates you trust.
 - **re:read.** The sync window and settings link to the iPhone app’s website with `utm_source=obsidian`. The link contains no book, vault or account details.
