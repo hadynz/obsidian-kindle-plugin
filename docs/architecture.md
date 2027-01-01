@@ -39,6 +39,10 @@ Run `node scripts/obsidian/run.mjs out scripts/obsidian/results.mjs` after build
 
 ## Sync Behavior
 
+- An import captures the selected folder, marketplace, active templates, tracking preference, saved matches and ignored titles before any reads. The vault scan and the filename and content renderers use that snapshot. Changes in settings apply to the next run.
+- The importers record results on `SyncRun` before publishing progress. Only a matching pending review can update those totals. Opening the sync window is optional.
+- `src/amazonRegion.ts` defines each retail hostname, reader, product URL and preferred notebook dates. Language rules live in `src/languages/`. A notebook can fall back to English. Device headers apply rules by field, even when labels and dates use different languages.
+
 - Each plugin load owns the deferred startup timer and the active import. Unload cancels outstanding work before removing listeners. The caller releases the lock in a finally block. Vault updates check the captured generation inside the write callback as well as after asynchronous reads. A write already handed to the vault may still complete.
 
 - Login, product metadata, notebook requests and sign-out share the persistent Electron partition in `src/scraper/session.ts`. Sign-out takes the sync lock and clears storage directly on the Kindle session. Failure leaves the account state and check history intact for retry. Sign-in ends on a matching regional reader origin and protocol, closure, cancellation, a fatal load failure or five minutes without completion. A retry replaces any outstanding window. `src/scraper/notebook.ts` uses session.fetch, available in recent desktop installers. Each page has a 30-second deadline. Cancellation stops waiting and ignores late responses.

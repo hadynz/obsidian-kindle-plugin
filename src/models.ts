@@ -52,5 +52,5 @@ export type KindleFrontmatter = {
 export type KindleFile = {
   file: TFile;
   frontmatter: KindleFrontmatter;
-  book?: Book;
+  book: Book;
 };

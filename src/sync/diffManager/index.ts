@@ -1,10 +1,8 @@
-import { get } from 'svelte/store';
-
 import type FileManager from '~/fileManager';
 import { frontMatterToBook } from '~/fileManager/mappers';
 import type { Book, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
-import { settingsStore } from '~/store';
+import { captureImportSettings } from '~/sync/importSettings';
 import { sb, StringBuffer } from '~/utils';
 import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
 import { renderedReference } from '~/utils/kindleId';
@@ -105,11 +103,12 @@ export class DiffManager {
   public async applyDiffs(
     remoteBook: Book,
     remoteHighlights: Highlight[],
-    diffs: DiffResult[]
+    diffs: DiffResult[],
+    settings = captureImportSettings()
   ): Promise<void> {
     // An existing note keeps its own mode even if the new-book preference changed.
     const { highlightRenderer } = getRenderers({
-      ...get(settingsStore),
+      ...settings,
       includeBlockIds: !this.tracked,
     });
 
