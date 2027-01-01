@@ -74,10 +74,10 @@ export default class SyncAmazon {
         settingsStore.actions.saveAmazonChecks(previous, checks);
       }
       if (syncCancellation.isCancelled) return;
+      if (get(settingsStore).amazonChecks !== checks)
+        throw new Error('Amazon sync settings changed. Run a full sync again.');
       if (failed) ee.emit('syncSessionPartial');
-      else if (targets && planned.length > books.length)
-        ee.emit('syncSessionSuccess', 'retry');
-      else ee.emit('syncSessionSuccess');
+      else ee.emit('syncSessionSuccess', run);
     } catch (error) {
       if (!syncCancellation.isCancelled) ee.emit('syncSessionFailure', String(error));
     } finally {
@@ -100,7 +100,7 @@ export default class SyncAmazon {
       const highlights = await scrapeHighlightsForBook(file.book);
       if (syncCancellation.isCancelled) return;
       const diffs = await this.syncManager.resyncBook(file, file.book, highlights);
-      ee.emit('resyncComplete', file, diffs.length);
+      if (!syncCancellation.isCancelled) ee.emit('resyncComplete', file, diffs.length);
     } catch (error) {
       if (!syncCancellation.isCancelled)
         ee.emit('resyncFailure', file, String(stoppedAt(file.book, error)));

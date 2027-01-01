@@ -16,6 +16,8 @@ Select **Amazon Kindle** and sign in when prompted. The plugin reads the books a
 
 Enable **Sync on startup** to check Amazon when Obsidian opens. To stop an import, choose **Cancel sync**. Notes already saved stay in your vault.
 
+The sync window shows your latest successful activity across all sources. **Settings → Sync** shows the last full Amazon sync. File imports, single-book resyncs and targeted retries leave that Amazon date unchanged. After upgrading, the Amazon date appears once you complete a full sync.
+
 ### My Clippings.txt
 
 Connect your Kindle by USB and select `My Clippings.txt` from its documents folder. This file can include notes from books you added to the device yourself. Highlights you made in another Kindle app may be missing.

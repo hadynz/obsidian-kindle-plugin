@@ -314,3 +314,35 @@ it('does not claim a successful retry when a book is missing', async () => {
   expect(mockRows).not.toHaveBeenCalled();
   expect(get(store).syncError).toContain('full sync');
 });
+
+it('advances the Amazon date only after a full successful run', async () => {
+  const history = () => get(settingsStore).lastSyncBySource;
+  await amazon.startSync();
+  const completed = history();
+  expect(completed.amazon).toBe(get(settingsStore).lastSyncDate.toISOString());
+
+  manager.resyncBook.mockResolvedValueOnce([]);
+  await amazon.resync({ book } as KindleFile);
+  expect(history()).toBe(completed);
+  await amazon.startSync([book.asin]);
+  expect(history()).toBe(completed);
+  manager.syncBook.mockRejectedValueOnce(new Error('unavailable'));
+  await amazon.startSync();
+  expect(history()).toBe(completed);
+  mockRows.mockImplementationOnce(() => {
+    syncCancellation.cancel();
+    return [];
+  });
+  await amazon.startSync();
+  expect(history()).toBe(completed);
+});
+
+it('cannot restore an invalidated Amazon date after the account changes mid-run', async () => {
+  manager.syncBook.mockImplementationOnce(() => {
+    settingsStore.actions.logout();
+    return Promise.resolve(0);
+  });
+  await amazon.startSync();
+  expect(get(settingsStore).lastSyncBySource.amazon).toBeUndefined();
+  expect(get(store).syncError).toContain('settings changed');
+});

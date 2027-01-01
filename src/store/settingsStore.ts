@@ -22,7 +22,10 @@ export type Settings = {
   bookMatches: SavedMatch[];
   amazonRegion: AmazonAccountRegion;
   highlightsFolder: string;
+  // Shelf activity includes single-note resyncs. Only completed imports
+  // supply a source-specific timestamp suitable for planning a library sync.
   lastSyncDate?: Date;
+  lastSyncBySource: Partial<Record<SyncMode, string>>;
   lastSyncMode: SyncMode;
   hasStartedSync?: boolean;
   isLoggedIn: boolean;
@@ -61,12 +64,28 @@ const DEFAULT_SETTINGS: Settings = {
   amazonRegion: 'global',
   highlightsFolder: '/',
   lastSyncMode: 'amazon',
+  lastSyncBySource: {},
   hasStartedSync: false,
   isLoggedIn: false,
   syncOnBoot: false,
   downloadBookMetadata: true,
   ignoredBooks: [],
 };
+
+function readSyncHistory(saved: Settings['lastSyncBySource']): Settings['lastSyncBySource'] {
+  const history: Settings['lastSyncBySource'] = {};
+  for (const mode of ['amazon', 'my-clippings', 'kindle-html'] as const) {
+    const value = saved?.[mode];
+    if (typeof value === 'string' && new Date(value).toJSON() === value) history[mode] = value;
+  }
+  return history;
+}
+
+function clearAmazonHistory(state: Settings): void {
+  state.amazonChecks = {};
+  state.lastSyncBySource = { ...state.lastSyncBySource };
+  delete state.lastSyncBySource.amazon;
+}
 
 const createSettingsStore = () => {
   const store = writable({ ...DEFAULT_SETTINGS });
@@ -107,6 +126,9 @@ const createSettingsStore = () => {
           )
         : [],
       lastSyncDate: data.lastSyncDate ? new Date(data.lastSyncDate) : undefined,
+      // Older versions saved one date for all sources. lastSyncMode only
+      // identifies the last attempt, so we cannot attribute that date.
+      lastSyncBySource: readSyncHistory(data.lastSyncBySource),
     };
 
     _plugin = undefined;
@@ -129,12 +151,14 @@ const createSettingsStore = () => {
     });
   });
 
-  ee.on('syncSessionSuccess', (scope) => {
-    if (scope === 'retry') return;
-    store.update((state) => {
-      state.lastSyncDate = new Date();
-      return state;
-    });
+  ee.on('syncSessionSuccess', (run) => {
+    if (run.retry || run.folder !== get(store).highlightsFolder) return;
+    const completed = new Date();
+    store.update((state) => ({
+      ...state,
+      lastSyncDate: completed,
+      lastSyncBySource: { ...state.lastSyncBySource, [run.mode]: completed.toISOString() },
+    }));
   });
 
   // Listen to any change to store, and write to disk
@@ -180,6 +204,7 @@ const createSettingsStore = () => {
       if (state.highlightsFolder !== value) {
         state.amazonChecks = {};
         state.lastSyncDate = undefined;
+        state.lastSyncBySource = {};
       }
       state.highlightsFolder = value;
       return state;
@@ -195,7 +220,7 @@ const createSettingsStore = () => {
 
   const logout = () => {
     store.update((state) => {
-      state.amazonChecks = {};
+      clearAmazonHistory(state);
       state.isLoggedIn = false;
       return state;
     });
@@ -250,7 +275,7 @@ const createSettingsStore = () => {
   const setAmazonRegion = (value: AmazonAccountRegion) => {
     if (get(store).amazonRegion !== value) ee.emit('amazonRegionChanged');
     store.update((state) => {
-      if (state.amazonRegion !== value) state.amazonChecks = {};
+      if (state.amazonRegion !== value) clearAmazonHistory(state);
       state.amazonRegion = value;
       return state;
     });

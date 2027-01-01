@@ -338,11 +338,6 @@ export class SettingsTab extends PluginSettingTab {
           (s) => {
             if (!state().isLoggedIn) return;
             const count = this.fileManager.getKindleFiles().length;
-            const date = state().lastSyncDate;
-            const when = date
-              ? 'Last synced ' + window.moment(date).fromNow()
-              : 'No successful sync yet';
-            s.setDesc(String(count) + ' books · ' + when);
             s.addButton((b) =>
               b
                 .setButtonText('Sign out')
@@ -354,6 +349,13 @@ export class SettingsTab extends PluginSettingTab {
                   else b.setDisabled(false).setButtonText('Sign out');
                 })
             );
+            return settingsStore.subscribe(({ lastSyncBySource }) => {
+              const date = lastSyncBySource.amazon;
+              const when = date
+                ? 'Last synced ' + window.moment(date).fromNow()
+                : 'No Amazon sync recorded';
+              s.setDesc(String(count) + ' books · ' + when);
+            });
           },
           () => state().isLoggedIn
         ),

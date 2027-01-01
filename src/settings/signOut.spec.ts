@@ -5,6 +5,7 @@ import type KindlePlugin from '~/.';
 import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import { settingsStore } from '~/store';
+import { SyncRun } from '~/sync/outcomes';
 import { syncCancellation } from '~/sync/syncCancellation';
 
 import { SettingsTab } from './index';
@@ -68,8 +69,9 @@ function signOutButton() {
     addButton: (setup: (b: ButtonComponent) => void) =>
       setup(button as unknown as ButtonComponent),
   };
-  row.render(setting as unknown as Setting);
-  return { button, click, setting };
+  const dispose = row.render(setting as unknown as Setting);
+  if (!dispose) throw Error('Missing account subscription');
+  return { button, click, setting, dispose };
 }
 
 it('keeps the account and enables retry after a failed clear, then signs out without opening a window', async () => {
@@ -83,7 +85,8 @@ it('keeps the account and enables retry after a failed clear, then signs out wit
   ee.on('logoutFailure', failure);
   mockPartition.mockReturnValue({ clearStorageData: mockClear });
   mockClear.mockRejectedValueOnce(Error('storage busy')).mockResolvedValueOnce(undefined);
-  const { button, click } = signOutButton();
+  const { button, click, setting, dispose } = signOutButton();
+  expect(setting.setDesc).toHaveBeenCalledWith('0 books · No Amazon sync recorded');
   try {
     await click();
     expect(get(settingsStore).isLoggedIn).toBe(true);
@@ -100,6 +103,7 @@ it('keeps the account and enables retry after a failed clear, then signs out wit
     expect(mockPartition).toHaveBeenCalledWith('persist:kindle-highlights');
     expect(mockWindow).not.toHaveBeenCalled();
   } finally {
+    dispose();
     ee.off('logoutSuccess', success);
     ee.off('logoutFailure', failure);
   }
@@ -109,11 +113,25 @@ it('does not overlap a pending sign-out with a second attempt', async () => {
   settingsStore.actions.login();
   mockPartition.mockReturnValue({ clearStorageData: mockClear });
   mockClear.mockClear().mockResolvedValue(undefined);
-  const { click } = signOutButton();
+  const { click, dispose } = signOutButton();
   const first = click();
   expect(syncCancellation.isActive).toBe(true);
   const second = click();
   await Promise.all([first, second]);
+  dispose();
   expect(mockClear).toHaveBeenCalledTimes(1);
   expect(syncCancellation.isActive).toBe(false);
+});
+
+it('clears the displayed date when changing stores with the settings still open', () => {
+  settingsStore.actions.login();
+  ee.emit('syncSessionSuccess', new SyncRun('amazon', '/'));
+  const { setting, dispose } = signOutButton();
+  try {
+    expect(setting.setDesc).toHaveBeenLastCalledWith(expect.stringContaining('Last synced'));
+    settingsStore.actions.setAmazonRegion('france');
+    expect(setting.setDesc).toHaveBeenLastCalledWith('0 books · No Amazon sync recorded');
+  } finally {
+    dispose();
+  }
 });

@@ -39,7 +39,7 @@ export default class SyncManager {
     remoteBooks: Book[],
     run?: SyncRun
   ): Promise<{ books: Book[]; files: BookIndex<KindleFile> }> {
-    const { lastSyncDate, ignoredBooks, amazonChecks } = get(settingsStore);
+    const { lastSyncBySource, ignoredBooks, amazonChecks } = get(settingsStore);
     // All editions participate in matching, even when a title is ignored.
     const files = await this.indexVault(remoteBooks);
     const ignored = (ignoredBooks ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
@@ -61,7 +61,7 @@ export default class SyncManager {
           ? result.item.book
           : undefined;
       },
-      lastSyncDate,
+      lastSyncBySource?.amazon ? new Date(lastSyncBySource.amazon) : undefined,
       amazonChecks
     );
     if (run) {
