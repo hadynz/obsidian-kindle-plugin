@@ -192,8 +192,6 @@ const createSyncModalStore = () => {
 
   const finish = (message: string, importWarning?: string) => {
     addRootLog(message);
-    const run = get(store).run;
-    if (run) run.warning = importWarning;
     store.update((state) => ({
       ...state,
       status: 'sync:complete',
@@ -212,18 +210,6 @@ const createSyncModalStore = () => {
     )
   );
   ee.on('syncBookReview', (match) => {
-    const row = get(store).run?.results.get(match.book);
-    if (row) {
-      row.status = 'review';
-      row.reason =
-        match.reason === 'overlap'
-          ? 'Passages at multiple locations match another book.'
-          : match.reason === 'title'
-          ? 'A similar title by the same author is already in the vault.'
-          : !match.candidates.length
-          ? 'The saved note could not be found.'
-          : 'Check which note should receive these highlights.';
-    }
     addRootLog(`Possible match for "${match.book.title}" — waiting for review`);
     store.update((state) => ({
       ...state,
@@ -235,8 +221,6 @@ const createSyncModalStore = () => {
   ee.on('resyncComplete', () => syncing('idle'));
 
   ee.on('syncSessionFailure', (message: string) => {
-    const run = get(store).run;
-    if (run) run.error = message;
     addRootLog(`Sync failed: ${message}`);
     store.update((state) => ({
       ...state,
@@ -255,7 +239,6 @@ const createSyncModalStore = () => {
   });
 
   ee.on('syncBookFailure', (book: Book, message: string) => {
-    get(store).run?.fail(book, message);
     addRootLog(`Error syncing "${book.title}": ${message}`);
     store.update((state) => ({
       ...state,
@@ -263,15 +246,17 @@ const createSyncModalStore = () => {
     }));
   });
 
-  ee.on('syncBookSuccess', (book: Book, highlights: Highlight[], added: number) => {
-    get(store).run?.success(book, highlights.length, added);
+  const countSaved = (highlights: Highlight[], added: number) => {
     store.update((state) => ({
       ...state,
-      syncedCount: (state.syncedCount ?? 0) + 1,
-      highlightsAdded: (state.highlightsAdded ?? 0) + added,
-      highlightsSynced: (state.highlightsSynced ?? 0) + highlights.length,
+      ...(state.run?.totals ?? {
+        syncedCount: (state.syncedCount ?? 0) + 1,
+        highlightsAdded: (state.highlightsAdded ?? 0) + added,
+        highlightsSynced: (state.highlightsSynced ?? 0) + highlights.length,
+      }),
     }));
-  });
+  };
+  ee.on('syncBookSuccess', (_book, highlights, added) => countSaved(highlights, added));
 
   ee.on('syncCancelRequested', () => {
     addRootLog('Cancel requested — finishing current step…');
@@ -283,8 +268,6 @@ const createSyncModalStore = () => {
   });
 
   ee.on('syncCancelled', (summary) => {
-    const run = get(store).run;
-    if (run) run.cancelled = true;
     addRootLog('Sync cancelled');
     store.update((state) => ({
       ...state,
@@ -303,10 +286,10 @@ const createSyncModalStore = () => {
 
   function reviewed(results: Outcome[]) {
     const { run, status } = get(store);
-    for (const { match, added, error, destination } of results) {
-      const row = run?.results.get(match.book);
+    for (const result of results) {
+      const { match, added, error } = result;
+      const belongs = run?.reviewed(result);
       if (error) {
-        if (row) row.reason = error;
         addRootLog(error);
         continue;
       }
@@ -315,10 +298,8 @@ const createSyncModalStore = () => {
         matches: state.matches.filter((m) => m !== match),
       }));
       // Deferred matches can outlive the run that produced them.
-      if (run && !row) continue;
-      run?.success(match.book, match.highlights.length, added, destination);
-      if (status === 'sync:complete')
-        ee.emit('syncBookSuccess', match.book, match.highlights, added);
+      if (run && !belongs) continue;
+      if (status === 'sync:complete') countSaved(match.highlights, added);
       addRootLog(`Reviewed "${match.book.title}" · ${added} added`);
     }
     ee.emit('matchesReviewed');

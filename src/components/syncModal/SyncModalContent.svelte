@@ -10,6 +10,7 @@
   import MatchReview from './views/MatchReview.svelte';
   import type SyncManager from '~/sync/syncManager';
   import type { PendingMatch } from '~/sync/syncManager/matches';
+  import { ignoredTitle } from '~/ignoredBooks';
   import { settingsStore } from '~/store';
   export let manager: SyncManager;
   export let app: App;
@@ -18,13 +19,11 @@
   let showLast = false;
   const lastTitle = 'Last sync results';
   let reviewing: PendingMatch[] = [];
+  $: ignored = ignoredTitle($settingsStore.ignoredBooks);
   $: matches = $store.matches.filter(
     (match) =>
       match.folder === $settingsStore.highlightsFolder &&
-      !$settingsStore.ignoredBooks?.some(
-        (phrase) =>
-          phrase.trim() && match.book.title.toLowerCase().includes(phrase.trim().toLowerCase())
-      )
+      !ignored(match.book.title)
   );
   function review(book?: Book) {
     reviewing = book ? matches.filter((m) => m.book === book) : matches;

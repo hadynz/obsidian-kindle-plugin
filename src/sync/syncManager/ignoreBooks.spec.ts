@@ -1,18 +1,14 @@
-export {};
+import { ignoredTitle } from '~/ignoredBooks';
 
 describe('ignoreBooks', () => {
-  // Helper that replicates the ignore filtering logic from filterBooksToSync
-  const filterIgnored = (books: { title: string }[], ignoredBooks: string[]) => {
-    const ignoredLower = ignoredBooks
-      .map((t) => t.toLowerCase().trim())
-      .filter((t) => t !== '');
-    if (ignoredLower.length === 0) return books;
-    return books.filter((book) => {
-      const titleLower = book.title.toLowerCase().trim();
-      return !ignoredLower.some((pattern) => titleLower.includes(pattern));
-    });
+  const filterIgnored = (books: { title: string }[], patterns: string[]) => {
+    const ignored = ignoredTitle(patterns);
+    return books.filter(({ title }) => !ignored(title));
   };
-
+  it('trims patterns without treating punctuation as a regular expression', () => {
+    expect(ignoredTitle(['  [Reader]   '])('A [reader]')).toBe(true);
+    expect(ignoredTitle(['  [Reader]   '])('A reader')).toBe(false);
+  });
   it('returns all books when ignore list is empty', () => {
     const books = [{ title: 'Book A' }, { title: 'Book B' }];
     expect(filterIgnored(books, [])).toHaveLength(2);
@@ -62,7 +58,7 @@ describe('ignoreBooks', () => {
 
   it('matches partial title with subtitle and series info', () => {
     const books = [
-      { title: 'Tress of the Emerald Sea: A Cosmere Novel (Hoid\'s Travails)' },
+      { title: "Tress of the Emerald Sea: A Cosmere Novel (Hoid's Travails)" },
       { title: 'Project Hail Mary' },
     ];
     const result = filterIgnored(books, ['Tress of the Emerald Sea']);

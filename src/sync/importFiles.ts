@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 
 import { ee } from '~/eventEmitter';
+import { ignoredTitle } from '~/ignoredBooks';
 import type { BookHighlight, SyncMode } from '~/models';
 import { settingsStore } from '~/store';
 
@@ -23,23 +24,18 @@ export async function importFiles(
     return;
   }
 
+  const ignored = ignoredTitle(get(settingsStore).ignoredBooks);
   const task = syncCancellation.start(mode);
 
+  const run = new SyncRun(mode, get(settingsStore).highlightsFolder);
   try {
-    const run = new SyncRun(mode, get(settingsStore).highlightsFolder);
     ee.emit('syncSessionStart', mode, run);
 
     const { bookHighlights, warning } = await read(run);
     if (task.cancelled()) return;
     let failed = false;
-    const ignoredBooks = get(settingsStore).ignoredBooks ?? [];
-    const ignoredLower = ignoredBooks
-      .map((t) => t.toLowerCase().trim())
-      .filter((t) => t !== '');
-
     const included = bookHighlights.filter(({ book }) => {
-      const title = book.title.toLowerCase().trim();
-      if (!ignoredLower.some((pattern) => title.includes(pattern))) return true;
+      if (!ignored(book.title)) return true;
       run.record(book).status = 'ignored';
       return false;
     });
@@ -59,35 +55,35 @@ export async function importFiles(
         const added = await manager.syncBook(book, highlights, files, run.record(book));
         if (task.cancelled()) break;
         syncCancellation.incrementSynced();
-        ee.emit('syncBookSuccess', book, highlights, added);
+        run.saved(book, highlights, added);
       } catch (error) {
         if (task.cancelled()) break;
         failed = true;
         if (error instanceof BookMatchError) {
-          ee.emit('syncBookReview', {
+          run.review({
             mode,
             book,
             highlights,
             reason: error.reason,
             candidates: error.candidates,
-            folder: get(settingsStore).highlightsFolder,
+            folder: run.folder,
           });
-        } else ee.emit('syncBookFailure', book, String(error));
+        } else run.rejected(book, String(error));
       }
     }
 
     if (!task.cancelled()) {
-      if (warning || failed) ee.emit('syncSessionPartial', warning);
-      else ee.emit('syncSessionSuccess', run);
+      run.finish(failed, warning);
     }
   } catch (error) {
     if (task.cancelled()) return;
     const message = `Unable to import ${
       mode === 'kindle-html' ? 'Kindle HTML' : 'My Clippings'
     }. ${String(error)}`;
-    ee.emit('syncSessionFailure', message);
+    run.stop(message);
     console.error(message);
   } finally {
+    run.cancelled = task.cancelled();
     task.finish();
   }
 }

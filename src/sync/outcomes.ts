@@ -1,6 +1,9 @@
-import type { Book, KindleFile, SyncMode } from '~/models';
+import { ee } from '~/eventEmitter';
+import type { Book, Highlight, KindleFile, SyncMode } from '~/models';
 
 import type { BookMatch } from './syncManager/bookIndex';
+import type { PendingMatch } from './syncManager/matches';
+import type { Outcome } from './syncManager/review';
 
 export type BookStatus =
   | 'updated'
@@ -50,6 +53,50 @@ export class SyncRun {
   warning?: string;
   error?: string;
   cancelled = false;
+  readonly totals = { syncedCount: 0, highlightsAdded: 0, highlightsSynced: 0 };
+
+  saved(book: Book, highlights: Highlight[], added: number): void {
+    this.success(book, highlights.length, added);
+    ee.emit('syncBookSuccess', book, highlights, added);
+  }
+
+  rejected(book: Book, reason: string): void {
+    this.fail(book, reason);
+    ee.emit('syncBookFailure', book, reason);
+  }
+
+  review(match: PendingMatch): void {
+    const row = this.record(match.book);
+    row.status = 'review';
+    row.reason =
+      match.reason === 'overlap'
+        ? 'Passages at multiple locations match another book.'
+        : match.reason === 'title'
+        ? 'A similar title by the same author is already in the vault.'
+        : !match.candidates.length
+        ? 'The saved note could not be found.'
+        : 'Check which note should receive these highlights.';
+    ee.emit('syncBookReview', match);
+  }
+
+  reviewed({ match, added, error, destination }: Outcome): boolean {
+    const row = this.results.get(match.book);
+    if (row?.status !== 'review') return false;
+    if (error) row.reason = error;
+    else this.success(match.book, match.highlights.length, added, destination);
+    return true;
+  }
+
+  finish(partial: boolean, warning?: string): void {
+    this.warning = warning;
+    if (partial || warning) ee.emit('syncSessionPartial', warning);
+    else ee.emit('syncSessionSuccess', this);
+  }
+
+  stop(message: string): void {
+    this.error = message;
+    ee.emit('syncSessionFailure', message);
+  }
 
   constructor(
     readonly mode: SyncMode,
@@ -70,6 +117,10 @@ export class SyncRun {
   success(book: Book, found: number, added: number, target?: Destination): void {
     const row = this.results.get(book);
     if (!row) return;
+    if (row.added !== undefined) return;
+    this.totals.syncedCount++;
+    this.totals.highlightsAdded += added;
+    this.totals.highlightsSynced += found;
     row.status = added ? 'updated' : 'unchanged';
     row.found = found;
     row.added = added;

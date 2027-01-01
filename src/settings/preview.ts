@@ -1,5 +1,6 @@
 import { App, Component, MarkdownRenderer, setIcon } from 'obsidian';
 
+import { ignoredTitle } from '~/ignoredBooks';
 import type { BookHighlight } from '~/models';
 import { getRenderers } from '~/rendering';
 import type { Settings, TemplateKey } from '~/store/settingsStore';
@@ -183,9 +184,7 @@ export class Preview {
       );
       tab.setAttribute('aria-pressed', String(source === this.source));
     }
-    const ignored = settings.ignoredBooks?.some((phrase) =>
-      this.entry.book.title.toLowerCase().includes(phrase.toLowerCase())
-    );
+    const ignored = ignoredTitle(settings.ignoredBooks)(this.entry.book.title);
     parent.createEl('small', {
       cls: 'ks-caption',
       text: ignored

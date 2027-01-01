@@ -12,9 +12,9 @@ it('keeps every book even when many share a title', () => {
   ee.emit('syncSessionStart', 'amazon', run);
   for (let id = 0; id <= 100; id++) {
     const row = run.record(book(id));
-    ee.emit('syncBookSuccess', row.book, [], id);
+    run.saved(row.book, [], id);
   }
-  ee.emit('syncBookFailure', run.record(book(101)).book, 'Could not save note');
+  run.rejected(run.record(book(101)).book, 'Could not save note');
   ee.emit('syncSessionPartial');
   const state = get(store);
   const rows = [...state.run.results.values()];
@@ -31,7 +31,8 @@ it('retains completed additions on cancellation and clears results for the next 
   const run = new SyncRun('my-clippings', 'Books');
   const row = run.record(book(1));
   ee.emit('syncSessionStart', 'my-clippings', run);
-  ee.emit('syncBookSuccess', row.book, [], 2);
+  run.saved(row.book, [], 2);
+  run.cancelled = true;
   ee.emit('syncCancelled', { totalCount: 3, syncedCount: 1 });
   expect(get(store)).toMatchObject({
     status: 'sync:cancelled',
@@ -102,7 +103,7 @@ it('keeps only the latest run across dismissal and updates reviews by run identi
   const run = new SyncRun('my-clippings', 'Books');
   const row = run.record(current.book);
   ee.emit('syncSessionStart', 'my-clippings', run);
-  ee.emit('syncBookReview', current);
+  run.review(current);
   ee.emit('syncSessionPartial');
   expect(row.status).toBe('review');
   store.reviewed([{ match: previous, added: 3 }]);
