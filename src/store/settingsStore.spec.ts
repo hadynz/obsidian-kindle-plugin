@@ -1,7 +1,9 @@
 import { get } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
+import { ee } from '~/eventEmitter';
 import { defaultAppearance, legacyAppearance } from '~/rendering/appearance';
+import { SyncRun } from '~/sync/outcomes';
 
 import { Settings, settingsStore } from './settingsStore';
 
@@ -91,4 +93,61 @@ it('only remembers a clippings path locally with consent and forgets it when dis
   actions.setRememberClippings(false);
   expect(other.app.saveLocalStorage).toHaveBeenCalledWith(expect.any(String), null);
   expect(get(settingsStore).clippingsPath).toBeUndefined();
+});
+
+describe('source history', () => {
+  const dates = {
+    amazon: '2026-08-01T10:00:00.000Z',
+    'my-clippings': '2026-08-02T11:00:00.000Z',
+    'kindle-html': '2026-08-03T12:00:00.000Z',
+  };
+
+  it('keeps the shared display date without inventing a successful Amazon sync on upgrade', async () => {
+    const lastSyncDate = new Date(dates.amazon);
+    await load({ lastSyncMode: 'amazon', lastSyncDate });
+    expect(get(settingsStore).lastSyncDate).toEqual(lastSyncDate);
+    expect(get(settingsStore).lastSyncBySource).toEqual({});
+    await load({ lastSyncBySource: { ...dates, amazon: 'broken' } });
+    expect(get(settingsStore).lastSyncBySource.amazon).toBeUndefined();
+    expect(get(settingsStore).lastSyncBySource['kindle-html']).toBe(dates['kindle-html']);
+  });
+
+  it('persists successful sources independently and ignores retries, partial and stale runs', async () => {
+    const plugin = await load({ lastSyncBySource: dates });
+    ee.emit('syncSessionStart', 'amazon');
+    ee.emit('syncSessionPartial');
+    ee.emit('syncSessionSuccess', new SyncRun('amazon', '/', 'amazon.com', true));
+    ee.emit('syncSessionSuccess', new SyncRun('kindle-html', 'Previous folder'));
+    expect(get(settingsStore).lastSyncBySource).toEqual(dates);
+    ee.emit('syncSessionSuccess', new SyncRun('my-clippings', '/'));
+    const expected = {
+      ...dates,
+      'my-clippings': get(settingsStore).lastSyncDate.toISOString(),
+    };
+    expect(expected['my-clippings']).not.toBe(dates['my-clippings']);
+    await new Promise((resolve) => setImmediate(resolve));
+    const saves = plugin.saveData.mock.calls;
+    await load(JSON.parse(JSON.stringify(saves[saves.length - 1][0])));
+    expect(get(settingsStore).lastSyncBySource).toEqual(expected);
+  });
+
+  it('invalidates Amazon history on logout and region changes, and all dates on folder changes', async () => {
+    await load({ lastSyncBySource: dates, lastSyncDate: new Date(dates.amazon) });
+    actions.setAmazonRegion('global');
+    actions.setHighlightsFolder('/');
+    expect(get(settingsStore).lastSyncBySource).toEqual(dates);
+    actions.setAmazonRegion('france');
+    const local = {
+      'my-clippings': dates['my-clippings'],
+      'kindle-html': dates['kindle-html'],
+    };
+    expect(get(settingsStore).lastSyncBySource).toEqual(local);
+    ee.emit('syncSessionSuccess', new SyncRun('amazon', '/', 'amazon.fr'));
+    expect(get(settingsStore).lastSyncBySource.amazon).toBeDefined();
+    actions.logout();
+    expect(get(settingsStore).lastSyncBySource).toEqual(local);
+    actions.setHighlightsFolder('Another');
+    expect(get(settingsStore).lastSyncBySource).toEqual({});
+    expect(get(settingsStore).lastSyncDate).toBeUndefined();
+  });
 });

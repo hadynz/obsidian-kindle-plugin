@@ -59,7 +59,7 @@ function uniqueBooks(books: Book[]): Book[] {
 export const diffBooks = (
   remoteBooks: Book[],
   find: (book: Book) => Book | undefined | null,
-  lastSyncDate: Date,
+  lastAmazonSync: Date | undefined,
   checks: BookChecks = {},
   now = new Date()
 ): Book[] => {
@@ -69,7 +69,9 @@ export const diffBooks = (
   const due: Book[] = [];
   const today = window.moment.utc(now).format(DAY);
   const cutoff = window.moment.utc(now).subtract(RECHECK_DAYS, 'days').format(DAY);
-  const lastSync = window.moment.utc(lastSyncDate ?? now).format(DAY);
+  // Upgrades have no trustworthy source for the old shared timestamp.
+  // Keep the first-run window instead of fetching every unchanged note.
+  const lastSync = lastAmazonSync ? window.moment.utc(lastAmazonSync).format(DAY) : today;
 
   for (const book of remoteBooks) {
     const existing = find(book);
@@ -86,7 +88,8 @@ export const diffBooks = (
       continue;
     }
 
-    // Preserve the existing selection rules for notes from before per-book checks.
+    // For a legacy note with no check, a file import or single-note sync
+    // cannot prove that Amazon's last day of annotations was downloaded.
     if (!existing) newBooks.push(book);
     else if (
       (book.asin && !day) ||

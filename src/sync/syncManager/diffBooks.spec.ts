@@ -180,3 +180,13 @@ describe('per-book Amazon checks', () => {
     expect(selected).toEqual([fresh, changed, recent, oldest, ...due.slice(0, 49)]);
   });
 });
+
+it('uses the first-run window for unverified dates without redownloading an old library', () => {
+  const today = new Date('2026-04-05T12:00:00Z');
+  const old = Array.from({ length: 500 }, (_, i) => ({
+    ...book(String(i), new Date(2020, 2, 1)),
+    asin: 'OLD' + String(i),
+  }));
+  const recent = { ...book('recent', new Date(2026, 3, 4)), asin: 'RECENT' };
+  expect(selectBooks([...old, recent], (b) => b, undefined, {}, today)).toEqual([recent]);
+});

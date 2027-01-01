@@ -73,7 +73,7 @@ export const parseBookMetadata = (dom: Document): BookMetadata => {
 const scrapeBookMetadata = async (book: Book): Promise<BookMetadata> => {
   const region = currentAmazonRegion();
   const domainURL = `https://${region.hostname}`;
-  const { dom } = await loadRemoteDom(`${domainURL}/dp/${book.asin}`, 1000, { log: false });
+  const dom = await loadRemoteDom(`${domainURL}/dp/${book.asin}`, 1000);
 
   return parseBookMetadata(dom);
 };

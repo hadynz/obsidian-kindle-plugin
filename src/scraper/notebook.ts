@@ -1,9 +1,8 @@
-import { remote } from 'electron';
-
 import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 
 import { parseHtml } from './parseHtml';
+import { amazonSession } from './session';
 
 export class NotebookError extends Error {
   constructor(message: string, readonly place = '') {
@@ -58,7 +57,7 @@ export function cursor(dom: Document, field: string): string {
 }
 
 async function request(url: string): Promise<Document> {
-  const session = remote.session.fromPartition('persist:kindle-highlights');
+  const session = amazonSession();
   if (!session.fetch)
     throw new NotebookError('Update the Obsidian desktop installer to sync with Amazon.');
   const response = await session.fetch(url, {

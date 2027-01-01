@@ -41,7 +41,7 @@ it('retains completed additions on cancellation and clears results for the next 
   expect(row.added).toBe(2);
   expect(run.cancelled).toBe(true);
   ee.emit('syncSessionStart', 'amazon');
-  ee.emit('syncSessionSuccess');
+  ee.emit('syncSessionSuccess', new SyncRun('amazon', 'Books'));
   expect(get(store)).toMatchObject({
     status: 'sync:complete',
     syncMode: 'amazon',

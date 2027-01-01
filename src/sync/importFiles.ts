@@ -84,7 +84,7 @@ export async function importFiles(
     } else {
       syncCancellation.reset();
       if (warning || failed) ee.emit('syncSessionPartial', warning);
-      else ee.emit('syncSessionSuccess');
+      else ee.emit('syncSessionSuccess', run);
     }
   } catch (error) {
     if (syncCancellation.isCancelled) {
