@@ -1,0 +1,119 @@
+// Run with node scripts/obsidian/run.mjs out scripts/obsidian/individual.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function prepare(plugin) {
+  fs.writeFileSync(
+    path.join(plugin, 'data.json'),
+    JSON.stringify({
+      appearance: {},
+      highlightsFolder: 'books',
+      includeBlockIds: false,
+      createLibraryOnFirstBook: true,
+    })
+  );
+}
+
+export default async function (o) {
+  const entry = (book, loc, text) =>
+    [
+      book + ' (Ada Vale)',
+      '- Your Highlight on Location ' + loc + ' | Added on Monday, January 2, 2023 1:00:00 PM',
+      '',
+      text,
+      '==========',
+      '',
+    ].join('\n');
+  const sync = async (rows) => {
+    const source = path.join(o.vault, 'My Clippings.txt');
+    fs.writeFileSync(source, rows);
+    await o.command('kindle-sync');
+    await o.importClippings(source);
+    await o.expect('Sync complete');
+    await o.closeModals();
+    await o.sleep(420);
+  };
+  const toggle = async (show) => {
+    await o.openSettings();
+    const s = await o.settingsWindow();
+    try {
+      await o.settingsPage(s, 'Notes and highlights');
+      await s.click('[data-key="individualHighlights"] .checkbox-container');
+      await o.sleep(300);
+      if (show) {
+        assert.match(
+          await s.evaluate('return document.body.innerText'),
+          /Highlight filenames/
+        );
+        await s.screenshot('layout');
+        await s.evaluate(
+          "[...document.querySelectorAll('.ks-tools button')].find(b=>b.textContent==='Preview').click()"
+        );
+        await o.sleep(350);
+        await s.screenshot('preview');
+      }
+    } finally {
+      s.close();
+      await o.closeSettings();
+    }
+  };
+  const open = async (p) => {
+    await o.openNote(p);
+    await o.evaluate(
+      "const v=app.workspace.activeLeaf.view;await v.setState({...v.getState(),mode:'preview'}, {history:false})"
+    );
+    await o.sleep(850);
+  };
+  const base = () =>
+    o.evaluate(
+      "return document.querySelector('.markdown-preview-view .bases-embed')?.innerText"
+    );
+  const read = (p) => fs.readFileSync(path.join(o.vault, p), 'utf8');
+  const first =
+    entry(
+      'Field Notes',
+      48,
+      'If you follow the same path every morning, the smallest change becomes a landmark.'
+    ) +
+    entry('Field Notes', 135, 'A trail is a memory made visible.') +
+    entry('Morning Pages', 31, 'A new page invites a different answer.');
+  const title = 'books/Ada Vale – Field Notes.md';
+  const child = 'books/Highlights/Ada Vale – Field Notes/Field Notes 48.md';
+  await toggle(true);
+  await sync(first);
+  assert.match(read(title), /!\[\[books\/Book highlights.base\]\]/);
+  assert.match(read(child), /\[\[books\/Ada Vale – Field Notes\]\]/);
+  await o.evaluate("app.vault.setConfig('propertiesInDocument','hidden')");
+  await open(title);
+  console.log(await base());
+  assert.match(await base(), /2 results[\s\S]+landmark[\s\S]+trail/);
+  await o.evaluate(`const f=app.vault.getFileByPath(${JSON.stringify(child)});
+    await app.fileManager.processFrontMatter(f, data=>data.tags=['attention','practice']);
+    await app.vault.append(f,'A personal thought. See [[Ada Vale – Morning Pages]].\\n');`);
+  await o.sleep(450);
+  const edited = read(child);
+  await toggle(false);
+  const next =
+    first +
+    entry('Field Notes', 14, 'The first hour belongs to the birds.') +
+    entry('Letters', 2, 'A single book note.');
+  await sync(next);
+  await sync(next);
+  assert.equal(read(child), edited);
+  assert.match(read('books/Ada Vale – Letters.md'), /A single book note/);
+  await open(title);
+  assert.match(await base(), /3 results[\s\S]+birds[\s\S]+landmark[\s\S]+trail/);
+  await o.screenshot('book');
+  await open(child);
+  await o.expect('A personal thought.');
+  await o.screenshot('highlight');
+  await open('books/Ada Vale – Morning Pages.md');
+  assert.match(await base(), /1 result[\s\S]+different answer/);
+  await o.openNote('books/Kindle Library.base');
+  await o.expect('3 results');
+  await o.screenshot('library');
+  console.log(
+    'Individual notes, mixed layouts, edits, tags, cross-links and repeat import passed.'
+  );
+}

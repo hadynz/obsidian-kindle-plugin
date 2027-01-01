@@ -1,21 +1,68 @@
+import type { App } from 'obsidian';
+
+import { basesEnabled, supportsBases } from '~/library';
+
 import { group, Page, page, row } from '../navigation';
 import type { PreviewPanel } from '../panel';
 
 import { actions, choice, custom, Refresh, state, toggle } from './controls';
 export function notesPage(
+  app: App,
   reviewBlockIds: () => void,
   preview: PreviewPanel,
   refresh: Refresh
 ): Page {
   const simple = () => !state().highlightTemplate;
+  const individual = () => state().individualHighlights;
   const ids = () => state().includeBlockIds;
   return page(
     'Notes and highlights',
     'Style passages, comments and Kindle links.',
-    () => (simple() ? state().appearance.style : 'Custom'),
+    () => (individual() ? 'Individual notes' : simple() ? state().appearance.style : 'Custom'),
     group(
       undefined,
-      preview.row('Formatting'),
+      preview.row('New books'),
+      row(
+        'One note per highlight',
+        (s) => {
+          s.settingEl.dataset.key = 'individualHighlights';
+          const enabled = basesEnabled(app);
+          s.setDesc(
+            enabled
+              ? 'Create a linked note for each passage and a table in the book note. Existing books keep their layout.'
+              : 'Enable the Bases core plugin in Obsidian 1.9.10 or later to use individual notes.'
+          );
+          s.addToggle((t) => {
+            t.toggleEl.setAttribute('aria-label', 'One note per highlight');
+            t.setDisabled(!enabled && !individual());
+            t.setValue(individual()).onChange((value) => {
+              actions.setIndividualHighlights(value);
+              t.setDisabled(!enabled && !value);
+              refresh('One note per highlight');
+            });
+          });
+        },
+        () => supportsBases() || individual()
+      ),
+      row(
+        'Highlight filenames',
+        (s) => {
+          s.setDesc(
+            'Each book gets a folder under Highlights. A book with 100 highlights creates 101 notes.'
+          );
+          s.addDropdown((d) => {
+            d.selectEl.setAttribute('aria-label', 'Highlight filenames');
+            d.addOption('book', 'Book + location').addOption('location', 'Location only');
+            d.setValue(state().highlightFilename).onChange((value) =>
+              actions.setHighlightFilename(value === 'location' ? 'location' : 'book')
+            );
+          });
+        },
+        individual
+      )
+    ),
+    group(
+      'Formatting',
       custom('highlightTemplate', refresh),
       choice(
         'style',
@@ -29,7 +76,7 @@ export function notesPage(
         'Between highlights',
         'Choose how to separate passages in the same note.',
         ['Line', 'Space', 'Dots'],
-        simple
+        () => simple() && !individual()
       ),
       choice(
         'personal',
@@ -65,24 +112,37 @@ export function notesPage(
     ),
     group(
       'Sync behavior',
-      row('Include block IDs', (s) => {
-        s.settingEl.dataset.key = 'includeBlockIds';
-        const describe = () =>
+      row(
+        'Import history',
+        (s) => {
           s.setDesc(
-            ids()
-              ? 'New books use links to individual highlights and keep them in reading order.'
-              : 'Enable links to individual highlights in new books. When off, back up the plugin’s tracking folder with your vault.'
+            'Individual notes use local tracking. Back up the plugin’s tracking folder with your vault.'
           );
-        describe();
-        s.addToggle((t) => {
-          t.toggleEl.setAttribute('aria-label', 'Include block IDs');
-          t.setValue(ids()).onChange((include) => {
-            actions.setIncludeBlockIds(include);
-            describe();
-            refresh('Include block IDs');
+        },
+        individual
+      ),
+      row(
+        'Include block IDs',
+        (s) => {
+          s.settingEl.dataset.key = 'includeBlockIds';
+          const describe = () =>
+            s.setDesc(
+              ids()
+                ? 'New books use links to individual highlights and keep them in reading order.'
+                : 'Enable links to individual highlights in new books. When off, back up the plugin’s tracking folder with your vault.'
+            );
+          describe();
+          s.addToggle((t) => {
+            t.toggleEl.setAttribute('aria-label', 'Include block IDs');
+            t.setValue(ids()).onChange((include) => {
+              actions.setIncludeBlockIds(include);
+              describe();
+              refresh('Include block IDs');
+            });
           });
-        });
-      }),
+        },
+        () => !individual()
+      ),
       toggle(
         'hideBlockIds',
         'Hide block IDs in Live Preview',

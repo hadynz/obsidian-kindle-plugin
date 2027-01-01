@@ -108,6 +108,19 @@ export class DiffManager {
     diffs: DiffResult[],
     settings = captureImportSettings()
   ): Promise<void> {
+    if (this.tracked && this.kindleFile.frontmatter.highlightLayout) {
+      const rows = diffs.map((d) => d.remoteHighlight);
+      const ids = [...this.tracked, ...rows.map((h) => h.id)];
+      return this.fileManager.updateFile(
+        this.kindleFile,
+        remoteBook,
+        this.fileBuffer.toString(),
+        ids.length,
+        ids,
+        { rows, settings }
+      );
+    }
+
     if (this.tracked && remoteHighlights.length === this.tracked.size + diffs.length) {
       const ordered = orderCleanNote(
         this.fileBuffer.toString(),

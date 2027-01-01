@@ -2,6 +2,7 @@ import { App, Component, MarkdownRenderer, setIcon } from 'obsidian';
 
 import { ignoredTitle } from '~/ignoredBooks';
 import type { BookHighlight } from '~/models';
+import { baseEmbed } from '~/rendering/individual';
 import type { Settings } from '~/store/settingsStore';
 
 import type { Sample } from './renderSample';
@@ -79,7 +80,27 @@ export class Preview {
       paper.createDiv({ cls: 'ks-problem', text: sample.error });
       return;
     }
-    const { filename, md } = sample;
+    this.renderFile(
+      paper,
+      settings,
+      sample.filename,
+      this.source || !sample.highlight
+        ? sample.md
+        : sample.md.replace(
+            baseEmbed(settings.highlightsFolder),
+            '*Book highlights · ' + String(this.entry.highlights.length) + ' rows*'
+          )
+    );
+    if (sample.highlight)
+      this.renderFile(paper, settings, sample.highlight.filename, sample.highlight.md);
+  }
+
+  private renderFile(
+    paper: HTMLElement,
+    settings: Settings,
+    filename: string,
+    md: string
+  ): void {
     const path = paper.createDiv({ cls: 'ks-path' });
     setIcon(path.createSpan({ cls: 'ks-icon' }), 'file-text');
     const folder = settings.highlightsFolder;
@@ -98,14 +119,17 @@ export class Preview {
       );
       // Obsidian strips real block references in reading mode. Show them as
       // inline code when simulating Live Preview with visible identifiers.
-      const text = !settings.includeBlockIds
-        ? md
-        : md.replace(/(^|\s)(\^ref-[\w-]+)(?=\s*$)/gm, (_, space: string, id: string) =>
-            settings.hideBlockIds ? '' : space + '`' + id + '`'
-          );
-      const component = new Component();
-      component.load();
-      this.component = component;
+      const text =
+        settings.individualHighlights || !settings.includeBlockIds
+          ? md
+          : md.replace(/(^|\s)(\^ref-[\w-]+)(?=\s*$)/gm, (_, space: string, id: string) =>
+              settings.hideBlockIds ? '' : space + '`' + id + '`'
+            );
+      if (!this.component) {
+        this.component = new Component();
+        this.component.load();
+      }
+      const component = this.component;
       const render = MarkdownRenderer.render(this.app, text, body, '', component);
       void render.catch(() =>
         body.setText('Preview unavailable. Switch to Markdown to see the source.')

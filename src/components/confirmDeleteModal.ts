@@ -4,7 +4,7 @@ export class ConfirmDeleteModal extends Modal {
   private resolved = false;
   private resolvePromise: (value: boolean) => void;
 
-  constructor(app: App, private bookTitle: string) {
+  constructor(app: App, private bookTitle: string, private individual = false) {
     super(app);
   }
 
@@ -21,6 +21,12 @@ export class ConfirmDeleteModal extends Modal {
     contentEl.createEl('p', {
       text: `"${this.bookTitle}" will be moved to trash and added to your Kindle sync ignore list to prevent re-syncing.`,
     });
+
+    if (this.individual) {
+      contentEl.createEl('p', {
+        text: 'Your individual highlight notes will stay in the vault.',
+      });
+    }
 
     const buttonContainer = contentEl.createDiv({ cls: 'modal-button-container' });
 

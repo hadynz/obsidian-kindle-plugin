@@ -54,7 +54,7 @@ export class SettingsTab extends PluginSettingTab {
         this.preview.row('Settings'),
         libraryPage(this.app, this.preview, refresh),
         syncPage(this.fileManager, this.preview, refresh),
-        notesPage(this.reviewBlockIds, this.preview, refresh),
+        notesPage(this.app, this.reviewBlockIds, this.preview, refresh),
         templatesPage(this.preview)
       ),
       about(this.version),

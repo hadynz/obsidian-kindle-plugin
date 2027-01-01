@@ -199,11 +199,13 @@ export default class SyncManager {
     if (syncCancellation.isCancelled) return;
 
     const identified = withBlockIds(highlights);
-    const content = getRenderers(settings).fileRenderer.render({
-      book,
-      highlights: identified,
-      metadata,
-    });
+    const content = settings.individualHighlights
+      ? identified
+      : getRenderers(settings).fileRenderer.render({
+          book,
+          highlights: identified,
+          metadata,
+        });
 
     const separate = separateFolder !== undefined;
     if (separate && get(settingsStore).highlightsFolder !== separateFolder)
@@ -213,7 +215,9 @@ export default class SyncManager {
       metadata,
       content,
       highlights.length,
-      settings.includeBlockIds ? undefined : identified.map((h) => h.id),
+      settings.includeBlockIds && !settings.individualHighlights
+        ? undefined
+        : identified.map((h) => h.id),
       separate,
       settings
     );

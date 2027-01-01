@@ -7,7 +7,7 @@ import SyncModal from '~/components/syncModal';
 import { store as syncModalStore } from '~/components/syncModal/store';
 import { ee } from '~/eventEmitter';
 import FileManager from '~/fileManager';
-import { setupLibrary } from '~/library';
+import { basesEnabled, setupLibrary } from '~/library';
 import { registerNotifications } from '~/notifications';
 import { SettingsTab } from '~/settings';
 import { MigrationModal } from '~/settings/migration';
@@ -36,7 +36,8 @@ export default class KindlePlugin extends Plugin {
     this.fileManager = new FileManager(
       this.app.vault,
       this.app.metadataCache,
-      this.manifest.dir
+      this.manifest.dir,
+      () => basesEnabled(this.app)
     );
     this.syncManager = new SyncManager(this.fileManager, (folder) =>
       setupLibrary(this.app, folder)
@@ -160,7 +161,11 @@ export default class KindlePlugin extends Plugin {
             .setIcon('trash')
             .onClick(async () => {
               const title = kindleFile.frontmatter.title;
-              const modal = new ConfirmDeleteModal(this.app, title);
+              const modal = new ConfirmDeleteModal(
+                this.app,
+                title,
+                !!kindleFile.frontmatter.highlightLayout
+              );
               const confirmed = await modal.confirm();
 
               if (!confirmed) {
