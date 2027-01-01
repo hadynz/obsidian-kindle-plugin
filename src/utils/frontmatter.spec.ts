@@ -136,3 +136,25 @@ it.each(['---\nProse\n---\nBody', '---\nProse', '---\n# Title', '---example\nBod
     expect(readFrontmatter(result).content).toBe(body);
   }
 );
+
+it('preserves dates as text, multiline endings and a body without a final newline', () => {
+  const original =
+    '\uFEFF--- \r\npublished: 2024-02-29\r\nsummary: |+\r\n  text\r\n\r\n---\r\nBody';
+  const merged = mergeFrontmatter(original, { 'kindle-title': 'Book' });
+  expect(readFrontmatter(merged)).toEqual({
+    data: { published: '2024-02-29', summary: 'text\n\n', 'kindle-title': 'Book' },
+    content: 'Body',
+  });
+});
+
+it('rejects malformed YAML before replacing any existing properties', () => {
+  expect(() => mergeFrontmatter('---\ntags: [unclosed\n---\nBody', { count: 1 })).toThrow();
+});
+
+it('leaves non-YAML language blocks in the note body', () => {
+  const body = '---javascript\n({ title: "Example" })\n---\nBody';
+  expect(readFrontmatter(mergeFrontmatter(body, { count: 1 }))).toEqual({
+    data: { count: 1 },
+    content: body,
+  });
+});

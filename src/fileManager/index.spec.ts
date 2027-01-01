@@ -11,6 +11,7 @@ import FileManager from './index';
 jest.mock(
   'obsidian',
   () => ({
+    ...jest.requireActual<typeof import('obsidian')>('obsidian'),
     normalizePath: (path: string) => path,
     TFile: class {},
     TFolder: class {},
