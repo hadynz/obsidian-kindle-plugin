@@ -1,3 +1,5 @@
+import { get } from 'svelte/store';
+
 import type FileManager from '~/fileManager';
 import type { Book, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
@@ -86,7 +88,8 @@ describe('SyncManager metadata downloads', () => {
       expect.stringContaining('A highlight'),
       1,
       [expect.stringMatching(/^H1-/)],
-      false
+      false,
+      expect.objectContaining({ highlightsFolder: '/' })
     );
   });
 
@@ -94,24 +97,54 @@ describe('SyncManager metadata downloads', () => {
     settingsStore.actions.setFileTemplate('{{ publisher }}\n{{highlights}}');
     settingsStore.actions.setFileNameTemplate('{{ publicationDate }}-{{title}}');
     await manager.syncBook(book, highlights, files);
-    expect(download).toHaveBeenCalledWith(book);
+    expect(download).toHaveBeenCalledWith(
+      book,
+      expect.objectContaining({ hostname: 'amazon.com' })
+    );
     expect(createFile).toHaveBeenCalledWith(
       book,
       metadata,
       expect.stringContaining(metadata.publisher),
       1,
       [expect.stringMatching(/^H1-/)],
-      false
+      false,
+      expect.objectContaining({ highlightsFolder: '/' })
     );
-    expect(getRenderers().fileNameRenderer.render(book, metadata)).toBe(
+    expect(getRenderers(get(settingsStore)).fileNameRenderer.render(book, metadata)).toBe(
       '2024-01-01-Example.md'
     );
+  });
+
+  it('keeps the original destination and templates across a delayed metadata read', async () => {
+    settingsStore.actions.setFileTemplate('{{ publisher }} - {{ highlights }}');
+    download.mockImplementationOnce(() => {
+      settingsStore.actions.setFileTemplate('Changed');
+      settingsStore.actions.setHighlightsFolder('Elsewhere');
+      return Promise.resolve(metadata);
+    });
+    try {
+      await manager.syncBook(book, highlights, files);
+      expect(createFile).toHaveBeenCalledWith(
+        book,
+        metadata,
+        expect.stringContaining('Example Publisher'),
+        1,
+        expect.any(Array),
+        false,
+        expect.objectContaining({ highlightsFolder: '/' })
+      );
+    } finally {
+      settingsStore.actions.setHighlightsFolder('/');
+    }
   });
 
   it('downloads when only the filename requires metadata', async () => {
     settingsStore.actions.setFileNameTemplate('{{ publicationDate }}-{{title}}');
     await manager.syncBook(book, highlights, files);
-    expect(download).toHaveBeenCalledWith(book);
+    expect(download).toHaveBeenCalledWith(
+      book,
+      expect.objectContaining({ hostname: 'amazon.com' })
+    );
   });
 
   it('uses the active layout and ignores disabled custom templates', async () => {

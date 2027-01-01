@@ -1,6 +1,3 @@
-import { get } from 'svelte/store';
-
-import { settingsStore } from '~/store';
 import type { Settings, TemplateKey } from '~/store/settingsStore';
 
 import bookTemplate from './templates/bookTemplate.njk';
@@ -31,7 +28,7 @@ export function resolveTemplates(settings: RenderSettings): Record<TemplateKey, 
   };
 }
 
-export function getRenderers(settings: RenderSettings = get(settingsStore)): {
+export function getRenderers(settings: RenderSettings): {
   fileNameRenderer: FileNameRenderer;
   fileRenderer: FileRenderer;
   highlightRenderer: HighlightRenderer;

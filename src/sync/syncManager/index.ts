@@ -11,6 +11,7 @@ import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
 
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
+import { captureImportSettings, ImportSettings } from '../importSettings';
 import { BookOutcome, destination, SyncRun } from '../outcomes';
 
 import { BookIndex } from './bookIndex';
@@ -24,10 +25,15 @@ export default class SyncManager {
     this.fileManager = fileManager;
   }
 
-  public async indexVault(remoteBooks: Book[]): Promise<BookIndex<KindleFile>> {
-    const notes = remoteBooks.length ? await this.fileManager.scanForSync() : [];
+  public async indexVault(
+    remoteBooks: Book[],
+    options = captureImportSettings()
+  ): Promise<BookIndex<KindleFile>> {
+    const notes = remoteBooks.length
+      ? await this.fileManager.scanForSync(options.highlightsFolder)
+      : [];
     const index = new BookIndex(notes, (file) => file.book, remoteBooks);
-    const { bookMatches, highlightsFolder } = get(settingsStore);
+    const { bookMatches, highlightsFolder } = options;
     useSavedMatches(
       index,
       notes,
@@ -38,12 +44,13 @@ export default class SyncManager {
 
   public async planAmazonSync(
     remoteBooks: Book[],
-    run?: SyncRun
+    run?: SyncRun,
+    options = captureImportSettings()
   ): Promise<{ books: Book[]; files: BookIndex<KindleFile> }> {
-    const { lastSyncBySource, ignoredBooks, amazonChecks } = get(settingsStore);
+    const { lastSyncBySource, amazonChecks } = get(settingsStore);
     // All editions participate in matching, even when a title is ignored.
-    const files = await this.indexVault(remoteBooks);
-    const ignored = ignoredTitle(ignoredBooks);
+    const files = await this.indexVault(remoteBooks, options);
+    const ignored = ignoredTitle(options.ignoredBooks);
     const included = remoteBooks.filter((book) => {
       if (!ignored(book.title)) return true;
       const row = run?.results.get(book);
@@ -82,7 +89,8 @@ export default class SyncManager {
     book: Book,
     highlights: Highlight[],
     files: BookIndex<KindleFile>,
-    outcome?: BookOutcome
+    outcome?: BookOutcome,
+    options = captureImportSettings()
   ): Promise<number> {
     if (!highlights.length) return 0;
     const result = files.match(book);
@@ -94,7 +102,7 @@ export default class SyncManager {
       const candidates = files.sameAuthorAcrossSources(book);
       if (candidates.length) await this.checkOverlap(highlights, candidates);
       if (syncCancellation.isCancelled) return 0;
-      const created = await this.createBook(book, highlights);
+      const created = await this.createBook(book, highlights, options);
       if (outcome && created) outcome.destination = { path: created.path, via: 'created' };
       return highlights.length;
     }
@@ -104,7 +112,8 @@ export default class SyncManager {
         { ...file, book: book.asin ? book : file.book },
         file.book,
         highlights,
-        !book.asin
+        !book.asin,
+        options
       );
       return additions.length;
     }
@@ -114,7 +123,8 @@ export default class SyncManager {
       { ...file, book: identity },
       identity,
       highlights,
-      !book.asin
+      !book.asin,
+      options
     );
     if (diffs.length && book.asin && !file.book.asin && !syncCancellation.isCancelled) {
       files.promotedToAmazon(file, book.asin);
@@ -150,14 +160,15 @@ export default class SyncManager {
     file: KindleFile,
     remoteBook: Book,
     remoteHighlights: Highlight[],
-    byLocation = false
+    byLocation = false,
+    options = captureImportSettings()
   ): Promise<DiffResult[]> {
     const diffManager = await DiffManager.create(this.fileManager, file);
 
     const diffs = diffManager.diff(remoteHighlights, byLocation);
 
     if (diffs.length > 0 && !syncCancellation.isCancelled) {
-      await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs);
+      await diffManager.applyDiffs(remoteBook, remoteHighlights, diffs, options);
     }
 
     return diffs;
@@ -168,17 +179,22 @@ export default class SyncManager {
   }
 
   public applyMatches(choices: Choice[]): Promise<Outcome[]> {
+    const options = captureImportSettings();
     return applyChoices(this.fileManager, choices, async (match) => {
-      const file = await this.createBook(match.book, match.highlights, match.folder);
+      const file = await this.createBook(match.book, match.highlights, options, match.folder);
       return file.path;
     });
   }
 
-  private async createBook(book: Book, highlights: Highlight[], separateFolder?: string) {
-    const metadata = await this.syncMetadata(book);
+  private async createBook(
+    book: Book,
+    highlights: Highlight[],
+    settings: ImportSettings,
+    separateFolder?: string
+  ) {
+    const metadata = await this.syncMetadata(book, settings);
     if (syncCancellation.isCancelled) return;
 
-    const settings = get(settingsStore);
     const identified = withBlockIds(highlights);
     const content = getRenderers(settings).fileRenderer.render({
       book,
@@ -195,19 +211,19 @@ export default class SyncManager {
       content,
       highlights.length,
       settings.includeBlockIds ? undefined : identified.map((h) => h.id),
-      separate
+      separate,
+      settings
     );
   }
 
-  private async syncMetadata(book: Book): Promise<BookMetadata> {
+  private async syncMetadata(book: Book, settings: ImportSettings): Promise<BookMetadata> {
     let metadata: BookMetadata;
 
     try {
-      const settings = get(settingsStore);
       if (!settings.downloadBookMetadata || !book.asin) return;
       const { fileTemplate, fileNameTemplate } = resolveTemplates(settings);
       if (templatesRequireBookMetadata(fileTemplate, fileNameTemplate)) {
-        metadata = await scrapeBookMetadata(book);
+        metadata = await scrapeBookMetadata(book, settings.region);
       }
     } catch (error) {
       console.error(`Couldn't download metadata for ${book.title}`, error);

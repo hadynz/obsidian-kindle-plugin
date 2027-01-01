@@ -1,3 +1,5 @@
+import { get } from 'svelte/store';
+
 import type FileManager from '~/fileManager';
 import type { Book, Highlight, KindleFile } from '~/models';
 import { settingsStore } from '~/store';
@@ -202,7 +204,10 @@ it('renders the same output when passages arrive out of order and keeps their id
   settingsStore.actions.setIncludeBlockIds(true);
   settingsStore.actions.setAppearance({ style: 'Marked', separator: 'Dots', breaks: true });
   const render = (rows: Highlight[]) =>
-    getRenderers().fileRenderer.render({ book, highlights: withBlockIds(rows) });
+    getRenderers(get(settingsStore)).fileRenderer.render({
+      book,
+      highlights: withBlockIds(rows),
+    });
   let contents = render([highlight]);
   const manager = {
     readFile: () => Promise.resolve(contents),

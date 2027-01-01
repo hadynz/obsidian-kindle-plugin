@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 
 import type { Book, BookMetadata, KindleFile } from '~/models';
 import { settingsStore } from '~/store';
+import { captureImportSettings } from '~/sync/importSettings';
 import { syncCancellation } from '~/sync/syncCancellation';
 import { mergeFrontmatter } from '~/utils';
 import { legacyKey } from '~/utils/bookIdentity';
@@ -58,8 +59,8 @@ export default class FileManager {
     return text;
   }
 
-  public markdownFiles(): TFile[] {
-    const folder = normalizePath(get(settingsStore).highlightsFolder);
+  public markdownFiles(destination = get(settingsStore).highlightsFolder): TFile[] {
+    const folder = normalizePath(destination);
     const root = folder === '/' || folder === '';
     const start = root ? this.vault.getRoot() : this.vault.getAbstractFileByPath(folder);
     if (!start) return [];
@@ -92,9 +93,9 @@ export default class FileManager {
 
   // Bound simultaneous cloud reads. An unreadable file must never be
   // mistaken for an absent note when planning new files.
-  public async scanForSync(): Promise<KindleFile[]> {
+  public async scanForSync(destination?: string): Promise<KindleFile[]> {
     const notes: KindleFile[] = [];
-    const files = this.markdownFiles();
+    const files = this.markdownFiles(destination);
     const batchSize = 8;
     for (let i = 0; i < files.length; i += batchSize) {
       if (syncCancellation.isCancelled) break;
@@ -131,9 +132,10 @@ export default class FileManager {
     content: string,
     highlightsCount: number,
     ids?: string[],
-    separate = false
+    separate = false,
+    settings = captureImportSettings()
   ): Promise<TFile> {
-    const original = normalizePath(bookFilePath(book, metadata));
+    const original = normalizePath(bookFilePath(book, metadata, settings));
     let path = original;
     // Only an explicit Keep separate may choose an unused alternative.
     if (separate) {

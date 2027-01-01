@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 
-import { AmazonAccount, currentAmazonRegion } from '~/amazonRegion';
+import type { AmazonAccount } from '~/amazonRegion';
 import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile } from '~/models';
@@ -10,6 +10,7 @@ import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
 import { syncCancellation } from '~/sync/syncCancellation';
 
+import { captureImportSettings, ImportSettings } from '../importSettings';
 import { SyncRun } from '../outcomes';
 import type { BookIndex } from '../syncManager/bookIndex';
 import { annotationDay, BookChecks } from '../syncManager/diffBooks';
@@ -29,15 +30,11 @@ export default class SyncAmazon {
       return;
     }
 
-    const region = currentAmazonRegion();
+    const options = captureImportSettings();
+    const { region } = options;
     const task = syncCancellation.start('amazon');
     const targets = retryAsins && new Set(retryAsins);
-    const run = new SyncRun(
-      'amazon',
-      get(settingsStore).highlightsFolder,
-      region.hostname,
-      !!targets
-    );
+    const run = new SyncRun('amazon', options.highlightsFolder, region.hostname, !!targets);
     try {
       ee.emit('syncSessionStart', 'amazon', run);
       if (!(await this.login(region)) || task.cancelled()) return;
@@ -51,7 +48,8 @@ export default class SyncAmazon {
 
       const { books: planned, files } = await this.syncManager.planAmazonSync(
         remoteBooks,
-        run
+        run,
+        options
       );
       // Match against the complete library before narrowing a retry to failed books.
       const books = targets ? planned.filter((book) => targets.has(book.asin)) : planned;
@@ -70,7 +68,7 @@ export default class SyncAmazon {
       }
       let failed: number;
       try {
-        failed = await this.syncBooks(books, files, checks, run, region);
+        failed = await this.syncBooks(books, files, checks, run, options);
       } finally {
         if (!syncCancellation.isClosed)
           settingsStore.actions.saveAmazonChecks(previous, checks);
@@ -93,7 +91,8 @@ export default class SyncAmazon {
       return;
     }
 
-    const region = currentAmazonRegion();
+    const options = captureImportSettings();
+    const { region } = options;
     const task = syncCancellation.start('amazon');
     try {
       ee.emit('resyncBook', file);
@@ -106,7 +105,13 @@ export default class SyncAmazon {
         region
       );
       if (task.cancelled()) return;
-      const diffs = await this.syncManager.resyncBook(file, file.book, highlights);
+      const diffs = await this.syncManager.resyncBook(
+        file,
+        file.book,
+        highlights,
+        false,
+        options
+      );
       if (!task.cancelled()) ee.emit('resyncComplete', file, diffs.length);
     } catch (error) {
       if (!task.cancelled())
@@ -132,8 +137,9 @@ export default class SyncAmazon {
     files: BookIndex<KindleFile>,
     checks: BookChecks,
     run: SyncRun,
-    region: AmazonAccount
+    options: ImportSettings
   ): Promise<number> {
+    const { region } = options;
     let failed = 0;
     for (const [index, book] of books.entries()) {
       if (syncCancellation.isCancelled) {
@@ -160,7 +166,13 @@ export default class SyncAmazon {
         );
         if (syncCancellation.isCancelled) break;
         outcome.found = highlights.length;
-        const added = await this.syncManager.syncBook(book, highlights, files, outcome);
+        const added = await this.syncManager.syncBook(
+          book,
+          highlights,
+          files,
+          outcome,
+          options
+        );
         if (syncCancellation.isCancelled) break;
 
         const annotated = annotationDay(book.lastAnnotatedDate);

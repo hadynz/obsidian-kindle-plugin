@@ -205,14 +205,16 @@ describe('Amazon check history', () => {
       dated,
       [],
       files,
-      expect.objectContaining({ book: dated })
+      expect.objectContaining({ book: dated }),
+      expect.objectContaining({ highlightsFolder: '/' })
     );
     expect(manager.syncBook).toHaveBeenNthCalledWith(
       2,
       later,
       [],
       files,
-      expect.objectContaining({ book: later })
+      expect.objectContaining({ book: later }),
+      expect.objectContaining({ highlightsFolder: '/' })
     );
     expect(get(store).status).toBe('sync:complete');
     expect(get(store).erroredJobs).toEqual([
@@ -307,7 +309,8 @@ it('matches the whole library but fetches only the books requested for retry', a
   ]);
   expect(manager.planAmazonSync).toHaveBeenCalledWith(
     [other, book],
-    expect.objectContaining({ retry: true })
+    expect.objectContaining({ retry: true }),
+    expect.objectContaining({ highlightsFolder: '/' })
   );
   expect(mockRows).toHaveBeenCalledTimes(1);
   expect(mockRows).toHaveBeenCalledWith(

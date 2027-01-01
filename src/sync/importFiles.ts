@@ -1,11 +1,9 @@
-import { get } from 'svelte/store';
-
 import { ee } from '~/eventEmitter';
 import { ignoredTitle } from '~/ignoredBooks';
 import type { BookHighlight, SyncMode } from '~/models';
-import { settingsStore } from '~/store';
 
 import { BookMatchError } from './syncManager/matches';
+import { captureImportSettings } from './importSettings';
 import { SyncRun } from './outcomes';
 import { syncCancellation } from './syncCancellation';
 import type SyncManager from './syncManager';
@@ -24,10 +22,11 @@ export async function importFiles(
     return;
   }
 
-  const ignored = ignoredTitle(get(settingsStore).ignoredBooks);
+  const options = captureImportSettings();
+  const ignored = ignoredTitle(options.ignoredBooks);
   const task = syncCancellation.start(mode);
 
-  const run = new SyncRun(mode, get(settingsStore).highlightsFolder);
+  const run = new SyncRun(mode, options.highlightsFolder);
   try {
     ee.emit('syncSessionStart', mode, run);
 
@@ -43,7 +42,8 @@ export async function importFiles(
 
     // Ignored books still count when checking for ambiguous title matches.
     const files = await manager.indexVault(
-      included.length ? bookHighlights.map(({ book }) => book) : []
+      included.length ? bookHighlights.map(({ book }) => book) : [],
+      options
     );
     for (const [index, { book, highlights }] of included.entries()) {
       if (task.cancelled()) {
@@ -52,7 +52,13 @@ export async function importFiles(
 
       ee.emit('syncBook', book, index);
       try {
-        const added = await manager.syncBook(book, highlights, files, run.record(book));
+        const added = await manager.syncBook(
+          book,
+          highlights,
+          files,
+          run.record(book),
+          options
+        );
         if (task.cancelled()) break;
         syncCancellation.incrementSynced();
         run.saved(book, highlights, added);
