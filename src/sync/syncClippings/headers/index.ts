@@ -1,5 +1,5 @@
-import { chinese } from './chinese';
-import { german } from './german';
+import { chinese } from '~/languages/chinese';
+import { german } from '~/languages/german';
 
 type HeaderRules = {
   normalizeLabels?: (labels: string) => string;

@@ -13,4 +13,4 @@ function normalizeLabels(labels: string): string {
   return labels.replace(labelPattern, (label) => translations[label.toLowerCase()]);
 }
 
-export const german = { normalizeLabels };
+export const german = { normalizeLabels, page: 'Seite', location: 'Position' };

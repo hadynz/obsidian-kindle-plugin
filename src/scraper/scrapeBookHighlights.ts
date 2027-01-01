@@ -1,4 +1,7 @@
+import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
+import { english } from '~/languages/english';
+import { german } from '~/languages/german';
 import type { Book, Highlight } from '~/models';
 import { br2ln, hash } from '~/utils';
 
@@ -15,18 +18,30 @@ export const mapTextToColor = (highlightClasses: string): Highlight['color'] => 
   return matches ? (matches[1] as Highlight['color']) : null;
 };
 
+const labels = [english, german];
+const pageLabel = new RegExp(
+  '^(?:' +
+    labels.map((l) => l.page).join('|') +
+    ")(?:\\s*:\\s*|\\s+)(\\d[\\d.,'\\s–-]*|[ivxlcdm]+)$",
+  'i'
+);
+const locationLabel = new RegExp(
+  '^(?:' + labels.map((l) => l.location).join('|') + ')\\b',
+  'i'
+);
+
 // A header can include both "Page 14" and "Location 133". The hidden
 // location remains the source for Kindle links and annotation identity.
 function annotationPage(header: string, location: string): string | null {
   const fields = header.split(/[|·>]/).map((field) => field.trim());
   for (const field of fields) {
-    const page = /^(?:Page|Seite)(?:\s*:\s*|\s+)(\d[\d.,'\s–-]*|[ivxlcdm]+)$/i.exec(field);
+    const page = pageLabel.exec(field);
     if (page) return page[1].trim() || null;
   }
   // Preserve the existing fallback for other notebook languages, without
   // mistaking a location label or the colon in a chapter title for a page.
   const last = fields[fields.length - 1];
-  if (/^(?:Location|Position)\b/i.test(last) || !last.includes(':')) return null;
+  if (locationLabel.test(last) || !last.includes(':')) return null;
   const label = last.slice(last.lastIndexOf(':') + 1).trim();
   if (/^[\d.,'\s]+$/.test(label) && label.replace(/\D/g, '') === location) return null;
   return label || null;
@@ -79,7 +94,8 @@ function parseHighlights(dom: Document) {
 const scrapeBookHighlights = async (
   book: Book,
   isCancelled?: () => boolean,
-  onSkipped?: (count: number) => void
+  onSkipped?: (count: number) => void,
+  region = currentAmazonRegion()
 ): Promise<Highlight[]> => {
   const results: Highlight[] = [];
   const seen = new Set<string>();
@@ -90,7 +106,8 @@ const scrapeBookHighlights = async (
     if (isCancelled?.()) return [];
     ee.emit('syncLog', `Reading highlights from page ${seen.size + 1}…`);
     const dom = await notebookPage(
-      `?asin=${encodeURIComponent(book.asin)}&contentLimitState=${state}&token=${token}`
+      `?asin=${encodeURIComponent(book.asin)}&contentLimitState=${state}&token=${token}`,
+      region
     );
     token = cursor(dom, 'annotations-next-page-start');
     state = cursor(dom, 'content-limit-state');
