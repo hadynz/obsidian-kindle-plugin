@@ -1,6 +1,6 @@
 # Contributing to Kindle Highlights
 
-For bug reports, include your Obsidian version, plugin version, operating system and the steps to reproduce the problem. For imports, say whether you used Amazon or My Clippings. Remove personal notes, account identifiers, cookies and sign-in details from examples and logs.
+For bug reports, include your Obsidian version, plugin version, operating system and the steps to reproduce the problem. For imports, say whether you used Amazon, My Clippings or a Kindle HTML export. Remove personal notes, account identifiers, cookies and sign-in details from examples and logs.
 
 ## Running the checks
 
