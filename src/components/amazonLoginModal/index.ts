@@ -3,6 +3,7 @@ import { BrowserWindow, remote } from 'electron';
 import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 import type { AmazonAccount } from '~/models';
+import { amazonPartition } from '~/scraper/session';
 import { settingsStore } from '~/store';
 
 const { BrowserWindow: RemoteBrowserWindow } = remote;
@@ -33,7 +34,7 @@ export default class AmazonLoginModal {
       width: 450,
       height: 730,
       webPreferences: {
-        partition: 'persist:kindle-highlights',
+        partition: amazonPartition,
       },
       show: false,
     });

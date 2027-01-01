@@ -1,44 +1,26 @@
 import { BrowserWindow, remote } from 'electron';
 
-import { ee } from '~/eventEmitter';
-
 import { parseHtml } from './parseHtml';
+import { amazonPartition } from './session';
 
 const { BrowserWindow: RemoteBrowserWindow } = remote;
 
-type DomResult = {
-  dom: Document;
-  didNavigateUrl: string;
-};
-
-type LoadRemoteDomOptions = {
-  log?: boolean;
-  label?: string;
-};
-
-export const loadRemoteDom = async (
-  targetUrl: string,
-  timeout = 0,
-  options: LoadRemoteDomOptions = {}
-): Promise<DomResult> => {
-  const shouldLog = options.log !== false;
-  const labelPrefix = options.label ? `${options.label}: ` : '';
-
+export const loadRemoteDom = async (targetUrl: string, timeout = 0): Promise<Document> => {
   const popup: BrowserWindow = new RemoteBrowserWindow({
     width: 1000,
     height: 600,
     webPreferences: {
       webSecurity: false,
       nodeIntegration: false,
-      partition: 'persist:kindle-highlights',
+      partition: amazonPartition,
     },
     show: false,
   });
 
-  // Product metadata and logout still need a rendered page. Never leave a
+  // Product metadata still needs a rendered page. Never leave a
   // hidden window or a sync waiting indefinitely after a navigation failure.
   let deadline: number;
-  const load = async (): Promise<DomResult> => {
+  const load = async (): Promise<Document> => {
     await popup.loadURL(targetUrl);
     if (timeout > 0) {
       await new Promise((resolve) => window.setTimeout(resolve, timeout));
@@ -47,8 +29,7 @@ export const loadRemoteDom = async (
     const html = (await popup.webContents.executeJavaScript(
       'document.body.innerHTML'
     )) as string;
-    if (shouldLog) ee.emit('syncLog', `${labelPrefix}Page ready`);
-    return { dom: parseHtml(html), didNavigateUrl: popup.webContents.getURL() };
+    return parseHtml(html);
   };
 
   try {

@@ -1,9 +1,18 @@
 /** @jest-environment jsdom */
+import { loadRemoteDom } from './loadRemoteDom';
 import { parseHtml } from './parseHtml';
 import { parseBookMetadata } from './scrapeBookMetadata';
-import { parseSignoutLink } from './scrapeLogoutUrl';
 
-jest.mock('electron', () => ({ remote: {} }));
+const mockPopup = jest.fn<Record<string, unknown>, [unknown]>();
+jest.mock('electron', () => ({
+  remote: {
+    BrowserWindow: class {
+      constructor(options: unknown) {
+        return mockPopup(options);
+      }
+    },
+  },
+}));
 
 const product = (data: string) => `
   <div id="rich_product_information"><ol class="a-carousel">
@@ -41,8 +50,22 @@ it.each([
   expect(parseBookMetadata(parseHtml(product(data))).isbn).toBe(isbn);
 });
 
-it('keeps the relative sign-out link and rejects a missing link', () => {
-  const doc = parseHtml('<a id="settings-link-logout" href="/logout?a=1&amp;b=2">Exit</a>');
-  expect(parseSignoutLink(doc)).toBe('/logout?a=1&b=2');
-  expect(() => parseSignoutLink(parseHtml(''))).toThrow('Could not parse logout link');
+it('opens product metadata in the Kindle partition and closes the window even on failure', async () => {
+  const popup = {
+    loadURL: jest
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(Error('offline')),
+    webContents: { executeJavaScript: jest.fn().mockResolvedValue('<h1>Example</h1>') },
+    isDestroyed: () => false,
+    destroy: jest.fn(),
+  };
+  mockPopup.mockReturnValue(popup);
+  const url = 'https://amazon.com/dp/TEST';
+  expect((await loadRemoteDom(url)).querySelector('h1').textContent).toBe('Example');
+  expect(mockPopup.mock.calls[0][0]).toMatchObject({
+    webPreferences: { partition: 'persist:kindle-highlights' },
+  });
+  await expect(loadRemoteDom(url)).rejects.toThrow('offline');
+  expect(popup.destroy).toHaveBeenCalledTimes(2);
 });

@@ -11,13 +11,12 @@ import type KindlePlugin from '~/.';
 import { AmazonRegions, orderedAmazonRegions } from '~/amazonRegion';
 import { openFolderPicker } from '~/components/folderPicker';
 import { isVaultFolder } from '~/components/folderPicker/folders';
-import { ee } from '~/eventEmitter';
 import type FileManager from '~/fileManager';
 import type { AmazonAccountRegion } from '~/models';
 import type { Appearance } from '~/rendering/appearance';
-import { clearSessionData } from '~/scraper';
 import { settingsStore } from '~/store';
 import type { TemplateKey } from '~/store/settingsStore';
+import { signOut } from '~/sync/syncAmazon/signOut';
 import { syncCancellation } from '~/sync/syncCancellation';
 
 import { BookMatchesModal } from './bookMatches';
@@ -351,16 +350,8 @@ export class SettingsTab extends PluginSettingTab {
                 .onClick(async () => {
                   if (syncCancellation.isActive) return;
                   b.setDisabled(true).setButtonText('Signing out…');
-                  ee.emit('startLogout');
-                  try {
-                    await clearSessionData();
-                    actions.logout();
-                    ee.emit('logoutSuccess');
-                  } catch {
-                    b.setDisabled(false).setButtonText('Sign out');
-                    ee.emit('logoutFailure');
-                  }
-                  this.refreshVisibility('Amazon region');
+                  if (await signOut()) this.refreshVisibility('Amazon region');
+                  else b.setDisabled(false).setButtonText('Sign out');
                 })
             );
           },

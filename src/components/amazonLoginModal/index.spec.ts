@@ -5,10 +5,10 @@ import { settingsStore } from '~/store';
 
 import AmazonLoginModal from '.';
 
-const mockCreateWindow = jest.fn<TestWindow, []>();
+const mockCreateWindow = jest.fn<TestWindow, [unknown]>();
 jest.mock('electron', () => ({
   remote: {
-    BrowserWindow: jest.fn(() => mockCreateWindow()),
+    BrowserWindow: jest.fn((options: unknown) => mockCreateWindow(options)),
     getCurrentWindow: jest.fn(),
   },
 }));
@@ -68,6 +68,11 @@ function expectCleanup(): void {
 it('preserves in-window login and reports success even when loadURL never settles', async () => {
   window.webContents.on('will-navigate', jest.fn());
   const login = new AmazonLoginModal().doLogin();
+  expect(mockCreateWindow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      webPreferences: { partition: 'persist:kindle-highlights' },
+    })
+  );
   expect(window.webContents.listenerCount('will-navigate')).toBe(0);
   expect(window.loadURL).toHaveBeenCalledWith(notebookUrl);
   window.emit('ready-to-show');

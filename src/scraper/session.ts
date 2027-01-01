@@ -1,25 +1,9 @@
-import { BrowserWindow, remote } from 'electron';
-const { BrowserWindow: RemoteBrowserWindow } = remote;
+import { remote } from 'electron';
 
-const clearSessionData = (): Promise<boolean> => {
-    const window: BrowserWindow = new RemoteBrowserWindow({
-        width: 1000,
-        height: 600,
-        webPreferences: {
-            webSecurity: false,
-            nodeIntegration: false,
-            partition: 'persist:kindle-highlights',
-        },
-        show: false,
-    });
+// Keep this partition stable across upgrades. Login, metadata, notebook
+// requests and sign-out must all see the same isolated browser storage.
+export const amazonPartition = 'persist:kindle-highlights';
 
-    return window.webContents.session.clearStorageData()
-        .then(() => {
-            return Promise.resolve(true);
-        }).catch(() => {
-            return Promise.resolve(false);
-        });
+export function amazonSession(): Electron.Session {
+  return remote.session.fromPartition(amazonPartition);
 }
-
-
-export default clearSessionData;
