@@ -7,10 +7,10 @@ import { getRenderers, resolveTemplates } from '~/rendering';
 import { scrapeBookMetadata } from '~/scraper';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
+import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
 
 import type { DiffResult } from '../diffManager';
 import { DiffManager } from '../diffManager';
-import { startLocation, withBlockIds } from '../diffManager/helpers';
 import { BookOutcome, destination, SyncRun } from '../outcomes';
 
 import { BookIndex } from './bookIndex';

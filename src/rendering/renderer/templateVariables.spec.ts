@@ -1,3 +1,8 @@
+import {
+  fileNameTemplateVariables,
+  fileTemplateVariables,
+  highlightTemplateVariables,
+} from './templateVariables';
 import { AuthorsTemplateVariables, authorsTemplateVariables } from './templateVariables';
 
 describe('authorsTemplateVariables', () => {
@@ -38,4 +43,26 @@ describe('authorsTemplateVariables', () => {
       secondAuthorLastName: 'Dominguez',
     });
   });
+});
+
+it('leaves a missing annotation date empty across days and template types', () => {
+  const entry = { title: 'Example', id: '1', author: 'Author' };
+  jest.useFakeTimers();
+  try {
+    for (const day of ['2026-01-01', '2026-01-03']) {
+      jest.setSystemTime(new Date(day));
+      for (const lastAnnotatedDate of [undefined, new Date(NaN)]) {
+        const book = { ...entry, lastAnnotatedDate };
+        expect(fileNameTemplateVariables(book, {}).lastAnnotatedDate).toBeUndefined();
+        expect(
+          fileTemplateVariables({ book, highlights: [] }, '').lastAnnotatedDate
+        ).toBeUndefined();
+        expect(
+          highlightTemplateVariables({ id: '1', text: 'Quote' }, book).lastAnnotatedDate
+        ).toBeUndefined();
+      }
+    }
+  } finally {
+    jest.useRealTimers();
+  }
 });

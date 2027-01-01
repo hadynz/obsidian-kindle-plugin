@@ -4,8 +4,8 @@ import { ignoredTitle } from '~/ignoredBooks';
 import type { BookHighlight } from '~/models';
 import { getRenderers } from '~/rendering';
 import type { Settings, TemplateKey } from '~/store/settingsStore';
-import { withBlockIds } from '~/sync/diffManager/helpers';
 import { hash } from '~/utils';
+import { withBlockIds } from '~/utils/highlightIdentity';
 
 import { button } from './ui';
 

@@ -1,6 +1,6 @@
 import { Book, groupToBooks, readMyClippingsFile } from '@hadynz/kindle-clippings';
 
-import { authorKey } from '../syncManager/bookIndex';
+import { authorKey } from '~/utils/bookIdentity';
 
 type Rows = ReturnType<typeof readMyClippingsFile>;
 

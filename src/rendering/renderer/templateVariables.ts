@@ -13,6 +13,7 @@ export type AuthorsTemplateVariables = {
 };
 
 type CommonTemplateVariables = AuthorsTemplateVariables & {
+  lastAnnotatedDate?: string;
   title: string;
   longTitle: string;
 };
@@ -22,20 +23,18 @@ type FileNameTemplateVariables = CommonTemplateVariables & {
   isbn?: string;
   shortTitle: string; // TODO: Eventually deprecate
   publicationDate?: string;
-  lastAnnotatedDate?: string;
 };
 
 type FileTemplateVariables = CommonTemplateVariables & {
   asin?: string;
   url?: string;
   imageUrl?: string;
-  lastAnnotatedDate?: string;
   appLink?: string;
   isbn?: string;
-  pages: string;
-  publicationDate: string;
-  publisher: string;
-  authorUrl: string;
+  pages?: string;
+  publicationDate?: string;
+  publisher?: string;
+  authorUrl?: string;
   highlightsCount: number;
   highlights: string;
 };
@@ -49,6 +48,12 @@ type HighlightTemplateVariables = CommonTemplateVariables & {
   color?: 'pink' | 'blue' | 'yellow' | 'orange';
   createdDate?: Date;
   appLink?: string;
+};
+
+export type TemplateFields = {
+  fileTemplate: keyof FileTemplateVariables;
+  fileNameTemplate: keyof FileNameTemplateVariables;
+  highlightTemplate: keyof HighlightTemplateVariables;
 };
 
 export const authorsTemplateVariables = (author: string): AuthorsTemplateVariables => {
@@ -77,7 +82,10 @@ export const commonTemplateVariables = (book: Partial<Book>): FileNameTemplateVa
     title: shortenTitle(book.title),
     shortTitle: shortenTitle(book.title),
     longTitle: book.title,
-    lastAnnotatedDate: window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD').toString(),
+    lastAnnotatedDate:
+      book.lastAnnotatedDate && Number.isFinite(book.lastAnnotatedDate.getTime())
+        ? window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD')
+        : undefined,
     ...authorsTemplateVariables(book.author),
   };
 };
@@ -116,9 +124,6 @@ export const fileTemplateVariables = (
     asin: book.asin,
     url: book.url,
     imageUrl: book.imageUrl,
-    lastAnnotatedDate: book.lastAnnotatedDate
-      ? window.moment(book.lastAnnotatedDate).format('YYYY-MM-DD').toString()
-      : undefined,
     appLink: generateAppLink(book.asin),
     isbn: metadata?.isbn,
     pages: metadata?.pages,

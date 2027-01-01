@@ -1,6 +1,5 @@
 import type { Book } from '~/models';
-
-import { sourceKey } from './bookIndex';
+import { sourceKey } from '~/utils/bookIdentity';
 
 export type BookCheck = {
   annotated: string;

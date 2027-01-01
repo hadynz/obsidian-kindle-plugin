@@ -2,7 +2,7 @@ import type FileManager from '~/fileManager';
 import type { Book, Highlight, KindleFile } from '~/models';
 import { settingsStore } from '~/store';
 import { DiffManager } from '~/sync/diffManager';
-import { withBlockIds } from '~/sync/diffManager/helpers';
+import { withBlockIds } from '~/utils/highlightIdentity';
 
 import { Appearance, defaultAppearance, legacyAppearance } from './appearance';
 import { getRenderers, resolveTemplates } from './';

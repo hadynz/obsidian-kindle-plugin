@@ -4,10 +4,10 @@ import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile, SyncMode } from '~/models';
 import type { SyncRun } from '~/sync/outcomes';
 import { syncCancellation } from '~/sync/syncCancellation';
-import { sourceKey } from '~/sync/syncManager/bookIndex';
 import type { PendingMatch } from '~/sync/syncManager/matches';
 import type { Outcome } from '~/sync/syncManager/review';
 import { shortenTitle } from '~/utils';
+import { sourceKey } from '~/utils/bookIdentity';
 
 type JobError = {
   book: Book;

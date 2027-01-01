@@ -4,11 +4,12 @@ import type FileManager from '~/fileManager';
 import { frontMatterToBook } from '~/fileManager/mappers';
 import type { Book, Highlight, KindleFile } from '~/models';
 import { getRenderers } from '~/rendering';
-import { HighlightIdBlockRefPrefix } from '~/rendering/renderer';
 import { settingsStore } from '~/store';
 import { sb, StringBuffer } from '~/utils';
+import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
+import { renderedReference } from '~/utils/kindleId';
 
-import { diffLists, startLocation, withBlockIds } from './helpers';
+import { diffLists } from './helpers';
 
 export type RenderedHighlight = {
   line: number;
@@ -85,11 +86,8 @@ export class DiffManager {
   }
 
   private parseRenderedHighlights(): RenderedHighlight[] {
-    const needle = HighlightIdBlockRefPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const endsWithRegex = new RegExp(`(?:^|\\s)${needle}([\\w-]+)\\s*$`);
-
     return this.fileBuffer
-      .match(endsWithRegex)
+      .match(renderedReference)
       .filter((lem) => lem.match != null)
       .map((lem) => {
         const location = /[?&]location=(\d+)|location:\s*\[?([\d–—-]+)/i.exec(lem.content);

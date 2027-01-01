@@ -4,8 +4,8 @@ import { get } from 'svelte/store';
 import type { Book, BookMetadata, KindleFile } from '~/models';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
-import { legacyKey } from '~/sync/syncManager/bookIndex';
 import { mergeFrontmatter } from '~/utils';
+import { legacyKey } from '~/utils/bookIdentity';
 
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
 import { migrateProperties, parseNote, toKindleFile } from './properties';

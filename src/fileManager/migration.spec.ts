@@ -1,7 +1,7 @@
 import type { App, CachedMetadata, TFile } from 'obsidian';
 
-import { withBlockIds } from '~/sync/diffManager/helpers';
 import { hash } from '~/utils';
+import { withBlockIds } from '~/utils/highlightIdentity';
 
 import { convert } from './conversion';
 import FileManager from './index';

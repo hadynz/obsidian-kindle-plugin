@@ -3,14 +3,13 @@ import dateFilter from 'nunjucks-date-filter';
 
 import type { Book, Highlight } from '~/models';
 import highlightTemplateWrapper from '~/rendering/templates/highlightTemplateWrapper.njk';
+import { HighlightIdBlockRefPrefix } from '~/utils/kindleId';
 
 import type { Appearance } from '../appearance';
 import { BlockReferenceExtension } from '../nunjucks.extensions';
 
 import { highlightTemplateVariables } from './templateVariables';
 import { trimMultipleLines } from './utils';
-
-export const HighlightIdBlockRefPrefix = '^ref-';
 
 dateFilter.setDefaultFormat('DD-MM-YYYY');
 

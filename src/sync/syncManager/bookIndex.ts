@@ -1,29 +1,5 @@
 import type { Book } from '~/models';
-
-// A title checksum is only useful alongside the title itself.
-export const legacyKey = (book: Book): string =>
-  JSON.stringify([String(book.id), book.title?.toLowerCase()]);
-
-const typography = (value?: string): string =>
-  (value ?? '')
-    .normalize('NFC')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[‐‑–—]/g, '-');
-
-const titleKey = (book: Book): string =>
-  typography(book.title).replace(/ \(kindle edition\)$/, '');
-
-// Preserve middle names and multi-author credits.
-export const authorKey = (author?: string): string =>
-  typography(author).replace(/^([^\s,;]+), ([^\s,;]+)$/, '$2 $1');
-
-export const sourceKey = (book: Book): string =>
-  book.asin ? 'asin:' + book.asin : JSON.stringify([legacyKey(book), authorKey(book.author)]);
-
+import { authorKey, legacyKey, sourceKey,titleKey } from '~/utils/bookIdentity';
 // These looser comparisons can only nominate a note for review. A prefix
 // alone (Dune / Dune Messiah) is not a subtitle.
 const words = (value: string) => value.replace(/[\p{P}\s]+/gu, ' ').trim();

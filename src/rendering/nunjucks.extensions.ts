@@ -1,8 +1,7 @@
 import nunjucks from 'nunjucks';
 
 import { sb } from '~/utils';
-
-import { HighlightIdBlockRefPrefix } from './renderer';
+import { HighlightIdBlockRefPrefix } from '~/utils/kindleId';
 
 type Parser = nunjucks.parser.Parser;
 type Nodes = typeof nunjucks.nodes;
