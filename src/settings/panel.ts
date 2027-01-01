@@ -6,7 +6,8 @@ import type { TemplateKey } from '~/store/settingsStore';
 
 import { labels, TemplateEditor } from './editor';
 import type { Row } from './navigation';
-import { Preview, renderSample } from './preview';
+import { Preview } from './preview';
+import { renderSample } from './renderSample';
 import { button } from './ui';
 
 const viewType = 'kindle-settings-preview';
