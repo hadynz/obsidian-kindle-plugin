@@ -71,7 +71,7 @@ export function notesPage(
           s.setDesc(
             ids()
               ? 'New books use links to individual highlights and keep them in reading order.'
-              : 'Enable links and reading order for new books. When off, sync appends highlights. Back up the plugin’s tracking folder with your vault.'
+              : 'Enable links to individual highlights in new books. When off, back up the plugin’s tracking folder with your vault.'
           );
         describe();
         s.addToggle((t) => {

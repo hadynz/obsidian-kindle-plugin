@@ -51,11 +51,17 @@ export default async function (o) {
   const initial = await read('Clean book');
   assert(!initial.includes('^ref-'));
   assert(initial.includes('kindle-tracking: local-'));
+  const updated = first + entry('Clean book', '35', 'A second discovery.');
+  await o.closeModals();
+  await sync(updated);
+  const ordered = await read('Clean book');
+  assert.match(ordered, /A second discovery\.[\s\S]+A sentence worth keeping\./);
+  assert(!ordered.includes('^ref-'));
   await toggle();
   await o.evaluate(`const f=app.vault.getMarkdownFiles()[0];
     await app.vault.modify(f, (await app.vault.read(f)).replace('A sentence worth keeping.', 'My personal rewrite.') + '\\nMy journal entry.\\n');
     await app.vault.rename(f, 'Renamed.md')`);
-  await sync(first + opening + linked);
+  await sync(updated + opening + linked);
   const clean = await read('Renamed');
   assert(!clean.includes('^ref-') && !clean.includes('A sentence worth keeping.'));
   assert(clean.includes('My personal rewrite.'));
@@ -63,7 +69,7 @@ export default async function (o) {
   assert((await read('Linked book')).includes('^ref-'));
   await toggle();
   const all =
-    first + opening + linked + entry('Linked book', '2', 'Earlier in the linked book.');
+    updated + opening + linked + entry('Linked book', '2', 'Earlier in the linked book.');
   await sync(all);
   assert.equal(await read('Renamed'), clean);
   const refs = await read('Linked book');
@@ -97,6 +103,6 @@ export default async function (o) {
   await sync(more);
   assert.equal(await read('Renamed'), recovered);
   console.log(
-    'Clean default, mixed modes, rename, edits, append, missing history and recovery passed'
+    'Clean default, reading order, mixed modes, rename, edits, append, missing history and recovery passed'
   );
 }

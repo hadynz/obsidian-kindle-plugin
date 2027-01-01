@@ -126,10 +126,13 @@ export default async function (o) {
   await sync(rows);
   assert.equal(await read('The Long Walk'), convertedWalk);
   assert.equal(await read('Quiet Mornings'), converted);
-  await sync(rows + entry('Quiet Mornings', '2', 'Earlier in the book.'));
+  const updated = rows + entry('Quiet Mornings', '2', 'Earlier in the book.');
+  await sync(updated);
   const amended = await read('Quiet Mornings');
   assert(!amended.includes('^ref-'));
-  assert(amended.indexOf('Earlier in the book.') > amended.indexOf('We stayed'));
+  assert.match(amended, /Earlier in the book\.[\s\S]+The library was empty[\s\S]+We stayed/);
+  await sync(updated);
+  assert.equal(await read('Quiet Mornings'), amended);
   await review();
   await click('Review backups');
   await o.expect('Restore 1 note');
@@ -140,6 +143,6 @@ export default async function (o) {
   assert.equal(await read('The Long Walk'), walk);
   await o.closeModals();
   console.log(
-    'Settings, preview, linked note, backup, repeated sync, append and protected restore passed'
+    'Settings, preview, linked note, backup, repeated sync, reading order and protected restore passed'
   );
 }

@@ -69,7 +69,7 @@ export class MigrationModal extends Modal {
     root.createEl('p', {
       text: undo
         ? 'Restore original notes from backup. Only unchanged notes in their original locations can be restored.'
-        : 'Move IDs into the plugin’s tracking folder. Future syncs append new highlights to these notes. Your setting for new books stays the same.',
+        : 'Move IDs into the plugin’s tracking folder. Future syncs may append new highlights if the note has changed. Your setting for new books stays the same.',
     });
     if (!rows.length) {
       root.createEl('p', {

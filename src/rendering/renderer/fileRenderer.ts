@@ -37,6 +37,10 @@ export default class FileRenderer {
       .map((h) => this.highlightRenderer.render(h, book))
       .join('\n');
 
+    return this.renderWithHighlights(entry, renderedHighlights);
+  }
+
+  public renderWithHighlights(entry: BookHighlight, renderedHighlights: string): string {
     const templateVariables = fileTemplateVariables(entry, renderedHighlights);
 
     return this.nunjucks.renderString(this.fileTemplate, templateVariables);

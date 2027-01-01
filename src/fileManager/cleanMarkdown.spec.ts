@@ -50,6 +50,7 @@ beforeEach(() => {
   settingsStore.actions.setIncludeBlockIds(false);
   settingsStore.actions.setDownloadBookMetadata(false);
   settingsStore.actions.setHighlightTemplate(undefined);
+  settingsStore.actions.setFileTemplate(undefined);
 });
 
 it('tracks repeats, standalone notes and partial exports without storing their text', async () => {
@@ -80,6 +81,103 @@ it('tracks repeats, standalone notes and partial exports without storing their t
   );
   expect(records[0].text).not.toContain('^ref-');
   expect(await sync([earlier, ...rows])).toBe(0);
+});
+
+describe('reading order without block IDs', () => {
+  const middle = { ...passage, location: '70-72', note: 'An attached note' };
+  const later = { ...passage, location: '120', text: 'Later passage' };
+  const between = { ...earlier, location: '90', text: 'Between passages' };
+
+  it.each([book, { ...book, asin: undefined }])(
+    'matches a fresh import across multiple updates and keeps personal properties (%#)',
+    async (source) => {
+      const { sync, records, vault } = setup();
+      await sync([middle, later], source);
+      records[0].text = records[0].text.replace('---\n', '---\nstatus: reading\n');
+      settingsStore.actions.setIncludeBlockIds(true);
+      expect(await sync([earlier, middle, between, later], source)).toBe(2);
+      const all = [earlier, note, middle, between, later];
+      expect(await sync(all, source)).toBe(1);
+      expect(await sync(all, source)).toBe(0);
+      expect(vault.process).toHaveBeenCalledTimes(2);
+      settingsStore.actions.setIncludeBlockIds(false);
+      const fresh = setup();
+      await fresh.sync(all, source);
+      expect(records[0].text).toContain('status: reading');
+      expect(records[0].text.replace('status: reading\n', '')).toBe(fresh.records[0].text);
+    }
+  );
+
+  it('repairs previously appended passages on a complete update, preserving repeats', async () => {
+    const { sync, records } = setup();
+    await sync([middle, middle, later]);
+    expect(await sync([earlier])).toBe(1);
+    expect(records[0].text.indexOf(earlier.text)).toBeGreaterThan(
+      records[0].text.indexOf(later.text)
+    );
+    const all = [earlier, middle, middle, between, later];
+    expect(await sync(all)).toBe(1);
+    const fresh = setup();
+    await fresh.sync(all);
+    expect(records[0].text).toBe(fresh.records[0].text);
+  });
+
+  it('keeps custom template text around the highlights', async () => {
+    settingsStore.actions.setFileTemplate('# {{ title }}\n{{ highlights }}\n## Reflections');
+    settingsStore.actions.setHighlightTemplate('> {{ text }}\n{{ note }}');
+    const { sync, records } = setup();
+    await sync([middle]);
+    await sync([middle, later]);
+    await sync([earlier, middle, later]);
+    expect(records[0].text).toContain(
+      '> Chapter one\n\n> A private passage\nAn attached note\n> Later passage\n\n## Reflections'
+    );
+  });
+
+  it('orders numeric locations even when the source is unsorted and keeps ties stable', async () => {
+    const { sync, records } = setup();
+    await sync([later]);
+    const tied = { ...middle, text: 'Another passage' };
+    await sync([later, middle, earlier, tied]);
+    const fresh = setup();
+    await fresh.sync([earlier, middle, tied, later]);
+    expect(records[0].text).toBe(fresh.records[0].text);
+  });
+
+  it('does not mistake a matching title for a missing highlights section', async () => {
+    settingsStore.actions.setFileTemplate('# {{ title }}');
+    settingsStore.actions.setHighlightTemplate('{{ text }}');
+    const { sync, records } = setup();
+    const title = { ...passage, text: book.title };
+    await sync([title]);
+    await sync([earlier, title]);
+    expect(records[0].text).toContain('# A Book\nChapter one');
+  });
+
+  it.each(['rewrite', 'deletion', 'journal', 'template', 'changed annotation', 'no location'])(
+    'only appends when there is a %s',
+    async (reason) => {
+      const { sync, records } = setup();
+      const existing = reason === 'no location' ? { ...middle, location: undefined } : middle;
+      await sync([existing, later]);
+      if (reason === 'rewrite')
+        records[0].text = records[0].text.replace(middle.text, 'My version');
+      if (reason === 'deletion') records[0].text = records[0].text.replace(later.text, '');
+      if (reason === 'journal') records[0].text += '\nJournal entry';
+      if (reason === 'template') settingsStore.actions.setHighlightTemplate('> {{ text }}');
+      const original = records[0].text.split('## Highlights')[1];
+      const rows = [
+        earlier,
+        reason === 'changed annotation' ? { ...existing, note: 'Updated' } : existing,
+        later,
+      ];
+      expect(await sync(rows)).toBe(1);
+      const body = records[0].text.split('## Highlights')[1];
+      expect(body.startsWith(original + '\n')).toBe(true);
+      expect(body.slice(original.length)).toContain(earlier.text);
+      expect(await sync(rows)).toBe(0);
+    }
+  );
 });
 
 it('keeps inline books in reading order when the new-book setting is off', async () => {

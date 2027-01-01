@@ -87,7 +87,7 @@ Filename and book layout changes apply to new notes. Highlight formatting applie
 
 **Include block IDs** is off by default for new installations. Changing it in **Notes and highlights** affects books you import for the first time. Existing books keep their tracking method.
 
-- **Off** keeps generated IDs out of the text. Later imports append new highlights at the end, even if they appear earlier in the book. Editing or deleting a passage locally keeps it from being imported again.
+- **Off** keeps generated IDs out of the text. When a sync adds highlights, it puts them in reading order if the import includes every previous passage, each has a Kindle location and the note body still matches the template. This can also put previously appended passages back in order. If the plugin can’t verify the order or the text, it adds new highlights at the end. Your edits and deletions stay intact.
 - **On** adds an Obsidian block ID to each passage. You can link to the passage from another note. These IDs also let the plugin insert new highlights in reading order when it has suitable positions. **Hide block IDs in Live Preview** reveals an ID when you edit its line. Source mode always shows the IDs.
 
 ### Back up your import history
@@ -101,7 +101,7 @@ Keep `.obsidian/plugins/obsidian-kindle-plugin/tracking/` with your vault backup
 Open **Settings → Kindle Highlights → Notes and highlights → Review notes** or run **Remove or restore Kindle block IDs** from the command palette. This local check looks for links in Markdown, Canvas and Bases files across the vault.
 
 1. Expand **Preview** to inspect a sample. The plugin skips a note if it finds a link to one of its block IDs or cannot verify the IDs. Check any links from outside the vault yourself.
-2. Deselect books you want to keep as they are. Choose **Convert** to back up the selected notes and move their IDs into local tracking. New highlights will be appended. Your preference for new books stays the same.
+2. Deselect books you want to keep as they are. Choose **Convert** to back up the selected notes and move their IDs into local tracking. Your preference for new books stays the same.
 3. To undo a conversion, open **Review backups → Restore**. Automatic restore requires an unchanged converted note at its original path. If you edited, moved or synced the note, recover the original text manually from the backup.
 
 **Migration backups contain the full text of your original notes, including personal writing.** Each JSON file in the plugin’s `migration-backups` folder records the `path` and `original` text. The files stay there until you remove them or uninstall the plugin. Keep the separate `tracking` folder for future imports.
