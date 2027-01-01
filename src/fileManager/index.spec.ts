@@ -81,6 +81,7 @@ it('skips non-Markdown entries and keeps the root selection shallow', async () =
 it('updates a renamed ASIN-only note with a cold cache and preserves owner edits', async () => {
   const { files, vault, sync } = setup(note('kindle-asin: A'), note('kindle-asin: B'));
   const plan = await sync.planAmazonSync([book]);
+  expect(plan.files.find(book).book.id).toBeUndefined();
   await sync.syncBook(book, highlights, plan.files);
   expect(vault.getAbstractFileByPath).toHaveBeenCalledWith('Books');
   expect(vault.create).not.toHaveBeenCalled();

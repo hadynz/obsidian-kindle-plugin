@@ -1,7 +1,8 @@
 import type { TFile } from 'obsidian';
 
 export type Book = {
-  id: string;
+  // Existing Amazon notes can have only an ASIN.
+  id?: string;
   title: string;
   author: string;
   asin?: string;
@@ -14,9 +15,9 @@ export type Highlight = {
   id: string;
   text: string;
   location?: string;
-  page?: string;
-  note?: string;
-  color?: 'pink' | 'blue' | 'yellow' | 'orange';
+  page?: string | null;
+  note?: string | null;
+  color?: 'pink' | 'blue' | 'yellow' | 'orange' | null;
   createdDate?: Date;
 };
 
@@ -40,13 +41,13 @@ export type { AmazonAccount, AmazonAccountRegion } from './amazonRegion';
 
 export type KindleFrontmatter = {
   tracking?: string;
-  bookId: string;
+  bookId?: string;
   title: string;
   author: string;
-  asin: string;
-  lastAnnotatedDate?: string; // Not set for My Clipping annotations
-  bookImageUrl: string;
-  highlightsCount: number;
+  asin?: string;
+  lastAnnotatedDate?: string | null; // Not set for My Clipping annotations
+  bookImageUrl?: string;
+  highlightsCount?: number;
 };
 
 export type KindleFile = {

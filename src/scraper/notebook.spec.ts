@@ -365,3 +365,8 @@ it('uses one explicit marketplace for pagination and links', async () => {
     'https://lesen.amazon.de/notebook?library=list&token=abc',
   ]);
 });
+
+it('never opens an Amazon highlight URL for a local book without an ASIN', async () => {
+  await expect(scrapeHighlights({ ...book, asin: undefined })).rejects.toThrow('identifier');
+  expect(mockFetch).not.toHaveBeenCalled();
+});

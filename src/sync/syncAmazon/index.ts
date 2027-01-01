@@ -52,7 +52,9 @@ export default class SyncAmazon {
         options
       );
       // Match against the complete library before narrowing a retry to failed books.
-      const books = targets ? planned.filter((book) => targets.has(book.asin)) : planned;
+      const books = targets
+        ? planned.filter((book) => book.asin && targets.has(book.asin))
+        : planned;
       if (targets && (!targets.size || targets.size !== books.length)) {
         throw new Error('The Kindle library changed. Run a full sync to check all books.');
       }
@@ -146,8 +148,9 @@ export default class SyncAmazon {
         break;
       }
 
+      if (!book.asin) throw new Error('Missing Amazon book identifier.');
       const outcome = run.record(book);
-      let highlights: Highlight[];
+      let highlights: Highlight[] = [];
       try {
         // Never let an earlier successful check hide a failed or interrupted retry.
         checks[book.asin] = null;

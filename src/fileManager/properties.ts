@@ -74,6 +74,7 @@ export function migrateProperties(file: TFile, text: string): string | undefined
 
   // Reuse sync's identity validation, including its conflicting ASIN check.
   const note = toKindleFile(file, data);
+  if (!note) throw new Error('Missing Kindle identity.');
   const legacy = nested as Partial<KindleFrontmatter>;
   if (legacy.bookId != null && String(legacy.bookId) !== note.frontmatter.bookId)
     throw new Error('Conflicting Kindle book IDs.');

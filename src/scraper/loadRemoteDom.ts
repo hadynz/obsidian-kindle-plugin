@@ -21,9 +21,9 @@ export const loadRemoteDom = async (targetUrl: string, timeout = 0): Promise<Doc
 
   // Product metadata still needs a rendered page. Never leave a
   // hidden window or a sync waiting indefinitely after a navigation failure.
-  let deadline: number;
-  let delay: number;
-  let cancel: () => void;
+  let deadline: number | undefined;
+  let delay: number | undefined;
+  let cancel: (() => void) | undefined;
   const load = async (): Promise<Document> => {
     await popup.loadURL(targetUrl);
     if (timeout > 0) {
@@ -48,7 +48,7 @@ export const loadRemoteDom = async (targetUrl: string, timeout = 0): Promise<Doc
       }),
     ]);
   } finally {
-    ee.off('syncCancelRequested', cancel);
+    if (cancel) ee.off('syncCancelRequested', cancel);
     window.clearTimeout(delay);
     window.clearTimeout(deadline);
     if (!popup.isDestroyed()) popup.destroy();

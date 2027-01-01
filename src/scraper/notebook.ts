@@ -92,8 +92,8 @@ export async function notebookPage(
   query = '',
   region = currentAmazonRegion()
 ): Promise<Document> {
-  let deadline: number;
-  let cancel: () => void;
+  let deadline: number | undefined;
+  let cancel: (() => void) | undefined;
   try {
     const dom = await Promise.race([
       request(region.notebookUrl + query),
@@ -116,6 +116,6 @@ export async function notebookPage(
     );
   } finally {
     window.clearTimeout(deadline);
-    ee.off('syncCancelRequested', cancel);
+    if (cancel) ee.off('syncCancelRequested', cancel);
   }
 }

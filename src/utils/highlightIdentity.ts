@@ -37,7 +37,7 @@ export function orderByLocation<T>(rows: T[], read: (row: T) => number | undefin
   const positions = rows.map(read);
   const sorted = rows
     .map((row, index) => ({ row, location: positions[index] }))
-    .filter((item) => item.location != null)
+    .filter((item): item is { row: T; location: number } => item.location != null)
     .sort((a, b) => a.location - b.location);
   let next = 0;
   return rows.map((row, index) => (positions[index] == null ? row : sorted[next++].row));

@@ -29,7 +29,7 @@ const parseDetailsList = (dom: Document): Omit<BookMetadata, 'authorUrl'> => {
   };
 };
 
-const parseIsbn = (dom: Document): string | null => {
+const parseIsbn = (dom: Document): string => {
   const popover = dom
     .querySelector('#rich_product_information ol.a-carousel span[data-action=a-popover]')
     ?.getAttribute('data-a-popover');
@@ -51,7 +51,7 @@ const parseIsbn = (dom: Document): string | null => {
   );
 };
 
-const parseAuthorUrl = (dom: Document, region: AmazonAccount): string | null => {
+const parseAuthorUrl = (dom: Document, region: AmazonAccount): string => {
   const domainURL = `https://${region.hostname}`;
   const href = dom
     .querySelector('a.a-size-base.a-link-normal.a-text-normal')
@@ -76,6 +76,7 @@ const scrapeBookMetadata = async (
   book: Book,
   region = currentAmazonRegion()
 ): Promise<BookMetadata> => {
+  if (!book.asin) throw new Error('Missing Amazon book identifier.');
   const dom = await loadRemoteDom(region.productUrl(book.asin), 1000);
   return parseBookMetadata(dom, region);
 };

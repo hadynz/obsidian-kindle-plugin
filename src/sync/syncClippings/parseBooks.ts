@@ -44,7 +44,7 @@ const toBookHighlight = (book: Book): BookHighlight => {
     book: {
       id: hash(book.title),
       title: book.title,
-      author: book.author,
+      author: book.author ?? '',
     },
     highlights: orderByLocation(book.annotations, (entry) => entry.location?.from)
       .filter(
@@ -107,10 +107,15 @@ export function* parseBooks(
     if (!rows.length) throw new Error(message);
     onWarning(message);
   }
-  return groupClippings(rows, (book, first) => lines.set(book, lines.get(first))).map(
+  function sourceLine(row: ParsedBlock | Book): number {
+    const line = lines.get(row);
+    if (line === undefined) throw new Error('Missing source line for a clipping.');
+    return line;
+  }
+  return groupClippings(rows, (book, first) => lines.set(book, sourceLine(first))).map(
     (book) => {
       const item = toBookHighlight(book);
-      onBook?.(item, lines.get(book));
+      onBook?.(item, sourceLine(book));
       return item;
     }
   );
