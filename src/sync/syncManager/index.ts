@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 
 import type FileManager from '~/fileManager';
+import { ignoredTitle } from '~/ignoredBooks';
 import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
 import { getRenderers, resolveTemplates } from '~/rendering';
 import { scrapeBookMetadata } from '~/scraper';
@@ -42,9 +43,9 @@ export default class SyncManager {
     const { lastSyncBySource, ignoredBooks, amazonChecks } = get(settingsStore);
     // All editions participate in matching, even when a title is ignored.
     const files = await this.indexVault(remoteBooks);
-    const ignored = (ignoredBooks ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const ignored = ignoredTitle(ignoredBooks);
     const included = remoteBooks.filter((book) => {
-      if (!ignored.some((pattern) => book.title.toLowerCase().includes(pattern))) return true;
+      if (!ignored(book.title)) return true;
       const row = run?.results.get(book);
       if (row) row.status = 'ignored';
       return false;

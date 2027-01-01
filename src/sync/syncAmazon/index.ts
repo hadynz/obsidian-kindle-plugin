@@ -30,14 +30,14 @@ export default class SyncAmazon {
     }
 
     const task = syncCancellation.start('amazon');
+    const targets = retryAsins && new Set(retryAsins);
+    const run = new SyncRun(
+      'amazon',
+      get(settingsStore).highlightsFolder,
+      currentAmazonRegion().hostname,
+      !!targets
+    );
     try {
-      const targets = retryAsins && new Set(retryAsins);
-      const run = new SyncRun(
-        'amazon',
-        get(settingsStore).highlightsFolder,
-        currentAmazonRegion().hostname,
-        !!targets
-      );
       ee.emit('syncSessionStart', 'amazon', run);
       if (!(await this.login()) || task.cancelled()) return;
 
@@ -77,11 +77,11 @@ export default class SyncAmazon {
       if (task.cancelled()) return;
       if (get(settingsStore).amazonChecks !== checks)
         throw new Error('Amazon sync settings changed. Run a full sync again.');
-      if (failed) ee.emit('syncSessionPartial');
-      else ee.emit('syncSessionSuccess', run);
+      run.finish(failed > 0);
     } catch (error) {
-      if (!task.cancelled()) ee.emit('syncSessionFailure', String(error));
+      if (!task.cancelled()) run.stop(String(error));
     } finally {
+      run.cancelled = task.cancelled();
       task.finish();
     }
   }
@@ -168,7 +168,7 @@ export default class SyncAmazon {
           };
         }
         syncCancellation.incrementSynced();
-        ee.emit('syncBookSuccess', book, highlights, added);
+        run.saved(book, highlights, added);
 
         if (index < books.length - 1) {
           await new Promise((resolve) => window.setTimeout(resolve, 100));
@@ -181,17 +181,16 @@ export default class SyncAmazon {
         }
         failed++;
         if (error instanceof BookMatchError) {
-          ee.emit('syncBookReview', {
+          run.review({
             book,
             highlights,
             reason: error.reason,
             candidates: error.candidates,
-            folder: get(settingsStore).highlightsFolder,
+            folder: run.folder,
           });
           continue;
         }
-        ee.emit(
-          'syncBookFailure',
+        run.rejected(
           book,
           error instanceof BookExportLimitError ? error.reason : String(error)
         );
