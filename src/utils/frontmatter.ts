@@ -28,18 +28,7 @@ export function readFrontmatter(text: string): { data: Frontmatter; content: str
 export function writeFrontmatter(content: string, data: Frontmatter): string {
   // stringifyYaml includes the final newline. Trimming it would also strip
   // significant line breaks from a final block scalar with the |+ indicator.
-  const header = `---\n${stringifyYaml(data)}---\n`;
-  try {
-    const parsed = readFrontmatter(header);
-    if (
-      !parsed.content &&
-      Object.keys(data).every((key) => Object.prototype.hasOwnProperty.call(parsed.data, key))
-    )
-      return header + content;
-  } catch {
-    // YAML errors can include private note text. Keep it out of sync logs.
-  }
-  throw new Error('Could not verify note properties. The note was not saved.');
+  return `---\n${stringifyYaml(data)}---\n${content}`;
 }
 
 export const mergeFrontmatter = (

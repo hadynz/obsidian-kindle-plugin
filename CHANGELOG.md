@@ -13,10 +13,9 @@ You can now keep each passage in its own Markdown note. Turn on **One note per h
 
 When you add a highlight from an earlier chapter, notes without block IDs can now put it in reading order. Sync still adds new highlights at the end if the import is incomplete, locations are missing or the plugin can’t reproduce the existing note exactly.
 
-### Sync fixes
+### Amazon sync
 
-- Amazon sync now continues through empty library pages, so books that appear later in the Kindle notebook are included. This fixes a sync failure reported on Amazon Japan.
-- Sync checks that generated properties are readable before saving a note. If validation fails, the note stays unchanged.
+Amazon sync now continues through empty library pages, so books that appear later in the Kindle notebook are included. This fixes a sync failure reported on Amazon Japan.
 
 ## 3.9.0
 

@@ -91,26 +91,6 @@ it('updates a renamed ASIN-only note with a cold cache and preserves owner edits
   expect(files[1].text).toEqual(note('kindle-asin: B'));
 });
 
-it.each([
-  "kindle-sync:\nbookId: '43980 title: 'Inverting The Pyramid: The History of Soccer Tactics author: Jonathan Wilson\nasin: B0CPF8DMWC\n",
-  'kindle-title: Example kindle-asin A\n',
-])('stops before writing malformed or incomplete properties (#407, case %#)', async (yaml) => {
-  const original = note('kindle-asin: A');
-  const { files, vault, sync } = setup(original);
-  const index = await sync.indexVault([book]);
-  const obsidian = jest.requireMock<typeof import('obsidian')>('obsidian');
-  const writer = jest.spyOn(obsidian, 'stringifyYaml').mockReturnValueOnce(yaml);
-  try {
-    await expect(sync.syncBook(book, highlights, index)).rejects.toThrow(
-      'verify note properties'
-    );
-    expect(vault.process).not.toHaveBeenCalled();
-    expect(files[0].text).toBe(original);
-  } finally {
-    writer.mockRestore();
-  }
-});
-
 it('scans all scoped notes once and reads nested IDs and YAML dates', async () => {
   const legacy = note(
     'kindle-sync:\n  bookId: 1\n  title: Example\n  lastAnnotatedDate: 2021-01-01'
