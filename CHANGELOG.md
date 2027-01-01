@@ -5,6 +5,7 @@ Older versions are on the [releases page](https://github.com/hadynz/obsidian-kin
 
 ## Unreleased
 
+- The focus outline now follows the rounded corners of **Source** and **Save to** in the sync window.
 - Choose **Kindle HTML export** in the Source menu to import multiple Kindle notebooks at once. Overlapping exports of the same book are combined. If a file cannot be read, you can still import the others. Thanks to @ceselder for the original importer proposal.
 
 ## 3.6.1
