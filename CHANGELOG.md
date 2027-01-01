@@ -3,11 +3,13 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
-## Unreleased
+## 3.6.1
 
-- Amazon sync now counts unavailable highlights even when an attached note can be saved. Image-only highlights no longer interrupt the rest of the book.
-- Amazon imports now keep page numbers separate from Kindle locations when both appear in the same annotation header. Kindle links still use the location.
-- German My Clippings imports now recognise personal notes and pair them with the matching highlight, even when the note appears first. Existing Markdown stays unchanged.
+- Amazon sync keeps attached notes and continues with the rest of the book when a highlight contains only an image. Sync results count unavailable highlights even when their notes were saved. Open the original in Kindle to see missing images or tables.
+- Amazon imports keep page numbers separate from Kindle locations when both appear in an annotation header. Kindle links still use the location.
+- German My Clippings imports now pair personal notes with their highlights, even when the note comes first. Existing Markdown stays unchanged.
+- **Restore Chinese line breaks** now recognises spaces and tabs after 。！？…」』）】. Thanks to @ProudBenzene for the punctuation rule.
+- The plugin now uses Obsidian’s built-in HTML parser to read Amazon pages. This removes six flagged packages from the production dependency tree.
 
 ## 3.6.0
 
