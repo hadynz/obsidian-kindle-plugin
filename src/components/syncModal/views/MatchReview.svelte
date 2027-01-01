@@ -138,7 +138,13 @@
       <div class="entry">
         <span class="cover" use:setIcon={'book-open'} />
         <div>
-          <small>Incoming · {incoming.asin ? 'Amazon Kindle' : 'My Clippings'}</small>
+          <small
+            >Incoming · {incoming.asin
+              ? 'Amazon Kindle'
+              : row.match.mode === 'kindle-html'
+              ? 'Kindle HTML'
+              : 'My Clippings'}</small
+          >
           <strong>{incoming.title}</strong>
           <small
             >{incoming.author || 'Unknown author'} · {count(

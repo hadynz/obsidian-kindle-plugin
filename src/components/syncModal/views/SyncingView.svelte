@@ -6,6 +6,7 @@
   import SyncLog from './SyncLog.svelte';
   $: cancelling = $store.status === 'sync:cancelling';
   $: amazon = $store.syncMode === 'amazon';
+  $: html = $store.syncMode === 'kindle-html';
   $: added = $store.highlightsAdded ?? 0;
   $: checked =
     ($store.syncedCount ?? 0) + $store.erroredJobs.length + ($store.reviewCount ?? 0);
@@ -16,7 +17,12 @@
     activity = `Connecting to ${currentAmazonRegion().hostname}…`;
   else if ($store.currentJob) activity = $store.currentJob.book.title;
   else if ($store.status === 'sync:fetching-books') activity = 'Checking your Kindle library…';
-  else activity = amazon ? 'Opening your Kindle notebook…' : 'Reading your clippings…';
+  else
+    activity = amazon
+      ? 'Opening your Kindle notebook…'
+      : html
+      ? 'Reading HTML files…'
+      : 'Reading your clippings…';
 </script>
 
 <div class="result">
@@ -25,9 +31,17 @@
       {#key cancelling}<span use:setIcon={cancelling ? 'x' : 'refresh-cw'} />{/key}
     </span>
     <h2>
-      {cancelling ? 'Cancelling sync' : amazon ? 'Syncing highlights' : 'Importing clippings'}
+      {cancelling
+        ? 'Cancelling sync'
+        : amazon
+        ? 'Syncing highlights'
+        : html
+        ? 'Importing highlights'
+        : 'Importing clippings'}
     </h2>
-    <p>{amazon ? 'Amazon Kindle Notebook' : 'My Clippings.txt'}</p>
+    <p>
+      {amazon ? 'Amazon Kindle Notebook' : html ? 'Kindle HTML export' : 'My Clippings.txt'}
+    </p>
   </div>
   <div class="progress">
     {#if total}

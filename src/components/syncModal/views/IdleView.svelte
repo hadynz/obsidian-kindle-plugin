@@ -30,6 +30,7 @@
     <select bind:value={selectedMode}>
       <option value="amazon">Amazon Kindle</option>
       <option value="my-clippings">My Clippings.txt</option>
+      <option value="kindle-html">Kindle HTML export</option>
     </select>
     <span use:setIcon={'chevron-down'} />
   </label>
@@ -56,6 +57,9 @@
   {#if amazon}
     <span use:setIcon={'refresh-cw'} />
     {$fileStore.fileCount ? 'Sync highlights' : 'Import highlights'}
+  {:else if selectedMode === 'kindle-html'}
+    <span use:setIcon={'files'} />
+    Choose HTML files
   {:else}
     <span use:setIcon={'file-text'} />
     {$settingsStore.rememberClippings && $settingsStore.clippingsPath

@@ -1,8 +1,9 @@
-import type { Book, Highlight, KindleFile } from '~/models';
+import type { Book, Highlight, KindleFile, SyncMode } from '~/models';
 
 import { BookIndex, sourceKey } from './bookIndex';
 
 export type PendingMatch = {
+  mode?: SyncMode;
   book: Book;
   highlights: Highlight[];
   reason?: BookMatchError['reason'];

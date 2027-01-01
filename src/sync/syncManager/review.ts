@@ -95,7 +95,9 @@ export async function applyChoices(
 ): Promise<Outcome[]> {
   if (!choices.length) return [];
   if (syncCancellation.isActive) throw new Error('Wait for the current sync to finish.');
-  syncCancellation.start(choices[0].match.book.asin ? 'amazon' : 'my-clippings');
+  syncCancellation.start(
+    choices[0].match.mode ?? (choices[0].match.book.asin ? 'amazon' : 'my-clippings')
+  );
   const results: Outcome[] = [];
   try {
     const notes = await files.scanForSync();

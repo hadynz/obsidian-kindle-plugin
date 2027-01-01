@@ -95,6 +95,8 @@ export function missingHint(run: SyncRun): string {
     return 'This retry only includes the selected books. Run a full sync to search the entire notebook.';
   if (run.error || run.cancelled)
     return 'Sync stopped early. Try a full sync to see every book.';
+  if (run.mode === 'kindle-html')
+    return 'Check that you selected the right Kindle HTML exports. Look for skipped files in Sync details.';
   return run.mode === 'amazon'
     ? 'Check that the book appears in Kindle Notebook for this Amazon account and region. Only books listed there can appear here.'
     : 'Check the title in My Clippings.txt and look for skipped lines in the summary. Entries without a readable book title may be missing.';

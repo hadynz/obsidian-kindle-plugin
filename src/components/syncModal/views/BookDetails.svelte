@@ -51,7 +51,13 @@
 {/if}
 <dl>
   <dt>Source</dt>
-  <dd>{run.mode === 'amazon' ? 'Kindle Notebook · ' + run.region : 'My Clippings.txt'}</dd>
+  <dd>
+    {run.mode === 'amazon'
+      ? 'Kindle Notebook · ' + run.region
+      : run.mode === 'kindle-html'
+      ? 'Kindle HTML export'
+      : 'My Clippings.txt'}
+  </dd>
   {#if row.notebookPage}<dt>First seen</dt>
     <dd>Notebook page {row.notebookPage.toLocaleString()}</dd>{/if}
   {#if row.firstLine}<dt>First entry</dt>
