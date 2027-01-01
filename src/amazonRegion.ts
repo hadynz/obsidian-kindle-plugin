@@ -10,10 +10,9 @@ type DateParser = (text: string) => Date;
 function marketplace(
   name: string,
   hostname: string,
-  reader: string,
+  kindleReaderUrl: string,
   ...preferred: DateParser[]
 ) {
-  const kindleReaderUrl = 'https://' + reader + '.' + hostname;
   const parsers = [...preferred, english.notebookDate];
   return {
     name,
@@ -33,16 +32,21 @@ function marketplace(
 }
 
 export const AmazonRegions = {
-  global: marketplace('Global', 'amazon.com', 'read'),
-  india: marketplace('India', 'amazon.in', 'read'),
-  japan: marketplace('Japan', 'amazon.co.jp', 'read', japaneseNotebookDate),
-  spain: marketplace('Spain', 'amazon.es', 'leer'),
-  germany: marketplace('Germany/Swiss/Austria', 'amazon.de', 'lesen'),
-  italy: marketplace('Italy', 'amazon.it', 'leggi'),
-  UK: marketplace('UK', 'amazon.co.uk', 'read'),
-  france: marketplace('France', 'amazon.fr', 'lire', french.notebookDate),
-  netherlands: marketplace('The Netherlands', 'amazon.nl', 'lezen'),
-  canada: marketplace('Canada', 'amazon.ca', 'read'),
+  global: marketplace('Global', 'amazon.com', 'https://read.amazon.com'),
+  india: marketplace('India', 'amazon.in', 'https://read.amazon.in'),
+  japan: marketplace(
+    'Japan',
+    'amazon.co.jp',
+    'https://read.amazon.co.jp',
+    japaneseNotebookDate
+  ),
+  spain: marketplace('Spain', 'amazon.es', 'https://leer.amazon.es'),
+  germany: marketplace('Germany/Swiss/Austria', 'amazon.de', 'https://lesen.amazon.de'),
+  italy: marketplace('Italy', 'amazon.it', 'https://leggi.amazon.it'),
+  UK: marketplace('UK', 'amazon.co.uk', 'https://read.amazon.co.uk'),
+  france: marketplace('France', 'amazon.fr', 'https://lire.amazon.fr', french.notebookDate),
+  netherlands: marketplace('The Netherlands', 'amazon.nl', 'https://lezen.amazon.nl'),
+  canada: marketplace('Canada', 'amazon.ca', 'https://read.amazon.ca'),
 };
 export type AmazonAccount = ReturnType<typeof marketplace>;
 export type AmazonAccountRegion = keyof typeof AmazonRegions;

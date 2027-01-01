@@ -1,10 +1,12 @@
-import { type MetadataCache, TFile, TFolder, type Vault } from 'obsidian';
+import { type MetadataCache, TFile, type Vault } from 'obsidian';
 import { get } from 'svelte/store';
 
 import type { Book, Highlight } from '~/models';
 import { settingsStore } from '~/store';
 import { SyncRun } from '~/sync/outcomes';
 import SyncManager from '~/sync/syncManager';
+
+import { MemoryVault } from '../../tests/memoryVault';
 
 import FileManager from './index';
 
@@ -25,33 +27,7 @@ const earlier: Highlight = { text: 'Chapter one', id: '14', location: '2' };
 const note: Highlight = { text: '', note: 'Private standalone note', id: '15', location: '5' };
 
 function setup() {
-  const snapshots = new Map<string, string>();
-  const records: { path: string; text: string }[] = [];
-  const adapter = {
-    exists: (path: string) => Promise.resolve(snapshots.has(path)),
-    mkdir: jest.fn(),
-    read: jest.fn((path: string) => Promise.resolve(snapshots.get(path))),
-    write: jest.fn((path: string, data: string) => {
-      snapshots.set(path, data);
-      return Promise.resolve();
-    }),
-  };
-  const folder = Object.assign(new TFolder(), { children: records });
-  const vault = {
-    adapter,
-    getAbstractFileByPath: (path: string) =>
-      path === 'Books' ? folder : records.find((file) => file.path === path),
-    read: (file: { text: string }) => Promise.resolve(file.text),
-    create: jest.fn((path: string, text: string) => {
-      records.push(Object.assign(new TFile(), { path, text, extension: 'md' }));
-      return Promise.resolve(records[records.length - 1]);
-    }),
-    process: jest.fn((file: { text: string }, update: (text: string) => string) => {
-      file.text = update(file.text);
-      return Promise.resolve();
-    }),
-  };
-  const cache = { getFileCache: jest.fn(() => null) };
+  const { files: records, snapshots, adapter, vault, cache } = new MemoryVault();
   // Construct a new manager for each import so no in-memory state can mask a lost write.
   const manager = () =>
     new SyncManager(

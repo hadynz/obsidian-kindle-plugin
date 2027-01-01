@@ -21,7 +21,7 @@ Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/shelf.m
 
 ## Settings navigation
 
-`src/settings/index.ts` defines Library, Sync, Notes and highlights, and Templates as native Obsidian settings pages. Obsidian 1.13 and later handle navigation and search. On earlier versions, `LegacyPages` in `src/settings/navigation.ts` renders the same definitions with a Back button. Each section contains rows only. The three template editors share one page. `PreviewPanel` in `src/settings/panel.ts` follows the active page and renders either inline or in an Obsidian pop-out. Closing settings detaches the preview view. Drafts are validated even when the preview is closed. The preview uses sample data, the same renderers as sync and Obsidian's Markdown renderer. Each template has its own in-memory draft. Only saving activates a draft. Switching to the built-in format moves the saved code to `inactiveTemplates`, which is ignored by rendering and metadata checks.
+The settings tab assembles Library, Sync, Notes and highlights, and Templates from `src/settings/pages/`. Draft validation lives in `src/settings/renderSample.ts` and works independently of the preview window. Obsidian 1.13 and later handle navigation and search. On earlier versions, `LegacyPages` in `src/settings/navigation.ts` renders the same definitions with a Back button. Each section contains rows only. The three template editors share one page. `PreviewPanel` in `src/settings/panel.ts` follows the active page and renders either inline or in an Obsidian pop-out. Closing settings detaches the preview view. Drafts are validated even when the preview is closed. The preview uses sample data, the same renderers as sync and Obsidian's Markdown renderer. Each template has its own in-memory draft. Only saving activates a draft. Switching to the built-in format moves the saved code to `inactiveTemplates`, which is ignored by rendering and metadata checks.
 
 `src/store/settingsStore.ts` selects the previous layouts for vaults with saved settings but no appearance preferences. Filename cleanup, book layout and highlight style can change independently. Existing custom highlight templates retain their whitespace rules until edited. `src/rendering/appearance.ts` builds the simple layouts and recognises balanced ASCII and full-width parentheses.
 
@@ -113,6 +113,8 @@ Within a selection, group by the existing `sourceKey` and merge overlapping snap
 
 The importer parses each delimited entry separately. Unreadable entries show a count and starting line numbers. A partial run leaves the previous success date unchanged. If all records are unreadable, the import fails before scanning the vault.
 
+My Clippings reads the selected file asynchronously and yields every 500 lines during parsing. Passage deduplication compares only rows at the same starting location and of the same type. A sweep of the sorted ranges finds unambiguous notes, then processes them in file order. HTML and clippings share stable ordering for located highlights while leaving unlocated rows in their original slots.
+
 Only the metadata line goes through `normalizeHeader` in `src/sync/syncClippings/headers/index.ts`. It separates the timestamp at the last pipe and normalises numeric ranges in the labels. Each field uses the first language rule that changes it. Titles and clipping bodies stay unchanged.
 
 To support another language, add a module alongside `german.ts` and `chinese.ts` and register it in `rules`. Implement `normalizeLabels` or `normalizeDate` as needed. Leave unfamiliar inputs unchanged and use `Location` for explicit positions. Test the new format alongside existing ones in the same file. The usual matching rules pair a note with a single containing location range even if the note appears first.
@@ -120,6 +122,8 @@ To support another language, add a module alongside `german.ts` and `chinese.ts`
 Incoming highlights with numeric locations are ordered by starting location. For books with block IDs, the importer can insert before a later known location even when a device export omits passages already in the note. Existing Markdown stays in place, including manually rearranged passages. Unlocated rows retain their relative order. New Kindle links use the start of a range and require an ASIN.
 
 ### Offline sync check
+
+Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/session.mjs` to verify sign-out with a synthetic cookie, import dates and the signed-in settings row. The scenario uses a disposable vault and needs no account.
 
 Run `npm run build` and then `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/notebook.mjs` on a machine with Obsidian and Xvfb. The test points only the disposable vault's plugin copy at a local notebook and turns off product metadata. It exercises cancellation and retry, both levels of pagination, repeat request counts, a date change with identical highlights, the first highlight in an empty notebook, expired authentication, an export limit on the second page and a targeted retry, image-only highlights with and without a note, unavailable metadata, duplicate notes and preservation of personal text and properties. Live Amazon behavior needs a separate check.
 

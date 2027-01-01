@@ -20,8 +20,10 @@ export async function prepare(plugin) {
   root = 'http://127.0.0.1:' + server.address().port;
   const file = path.join(plugin, 'main.js');
   const bundle = fs.readFileSync(file, 'utf8');
-  assert(bundle.includes('https://read.amazon.com/notebook'));
-  fs.writeFileSync(file, bundle.replaceAll('https://read.amazon.com', root));
+  // The marketplace table stores reader origins and derives the notebook path.
+  const reader = 'https://read.amazon.com';
+  assert(bundle.includes(reader));
+  fs.writeFileSync(file, bundle.replaceAll(reader, root));
   fs.writeFileSync(
     path.join(plugin, 'data.json'),
     JSON.stringify({ downloadBookMetadata: false })

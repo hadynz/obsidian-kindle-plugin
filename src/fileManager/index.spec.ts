@@ -1,8 +1,10 @@
-import { MetadataCache, TFile, TFolder, Vault } from 'obsidian';
+import { MetadataCache, TFile, Vault } from 'obsidian';
 
 import type { Highlight } from '~/models';
 import { syncCancellation } from '~/sync/syncCancellation';
 import SyncManager from '~/sync/syncManager';
+
+import { MemoryVault } from '../../tests/memoryVault';
 
 import FileManager from './index';
 
@@ -47,24 +49,7 @@ Old ^ref-old
 Personal notes`;
 
 function setup(...texts: string[]) {
-  const files = texts.map((text, i) =>
-    Object.assign(new TFile(), { path: `Books/${i}.md`, text, extension: 'md' })
-  );
-  const folder = (children: (TFile | TFolder)[]): TFolder =>
-    Object.assign(new TFolder(), { children });
-  const books = folder(files);
-  const vault = {
-    read: jest.fn((file: { text: string }) => Promise.resolve(file.text)),
-    getAbstractFileByPath: jest.fn((path: string) =>
-      path === 'Books' ? books : files.find((file) => file.path === path)
-    ),
-    create: jest.fn(),
-    process: jest.fn((file: { text: string }, update: (text: string) => string) => {
-      file.text = update(file.text);
-      return Promise.resolve(file.text);
-    }),
-  };
-  const cache = { getFileCache: jest.fn(() => null) };
+  const { files, books, folder, vault, cache } = new MemoryVault(...texts);
   const manager = new FileManager(
     vault as unknown as Vault,
     cache as unknown as MetadataCache
