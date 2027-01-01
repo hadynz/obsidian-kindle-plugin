@@ -3,7 +3,7 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
-## Unreleased
+## 3.10.0
 
 ### One note per highlight
 
@@ -12,6 +12,11 @@ You can now keep each passage in its own Markdown note. Turn on **One note per h
 ### Highlight order
 
 When you add a highlight from an earlier chapter, notes without block IDs can now put it in reading order. Sync still adds new highlights at the end if the import is incomplete, locations are missing or the plugin can’t reproduce the existing note exactly.
+
+### Sync fixes
+
+- Amazon sync now continues through empty library pages, so books that appear later in the Kindle notebook are included. This fixes a sync failure reported on Amazon Japan.
+- Sync now recognises an older note format where several Kindle properties ran together. If prompted, back up your Kindle folder, run **Kindle Highlights: Migrate properties to new format** from the command palette, then sync again. This command converts legacy properties throughout the folder and leaves your note text intact.
 
 ## 3.9.0
 
