@@ -7,6 +7,7 @@ import { sb, StringBuffer } from '~/utils';
 import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
 import { renderedReference } from '~/utils/kindleId';
 
+import { orderCleanNote } from './cleanNote';
 import { diffLists } from './helpers';
 
 export type RenderedHighlight = {
@@ -107,6 +108,25 @@ export class DiffManager {
     diffs: DiffResult[],
     settings = captureImportSettings()
   ): Promise<void> {
+    if (this.tracked && remoteHighlights.length === this.tracked.size + diffs.length) {
+      const ordered = orderCleanNote(
+        this.fileBuffer.toString(),
+        this.kindleFile.book,
+        this.tracked,
+        remoteHighlights,
+        settings
+      );
+      if (ordered) {
+        return this.fileManager.updateFile(
+          this.kindleFile,
+          remoteBook,
+          ordered.content,
+          ordered.ids.length,
+          ordered.ids
+        );
+      }
+    }
+
     // An existing note keeps its own mode even if the new-book preference changed.
     const { highlightRenderer } = getRenderers({
       ...settings,
