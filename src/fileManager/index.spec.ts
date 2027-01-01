@@ -3,6 +3,7 @@ import { MetadataCache, TFile, Vault } from 'obsidian';
 import type { Highlight } from '~/models';
 import { syncCancellation } from '~/sync/syncCancellation';
 import SyncManager from '~/sync/syncManager';
+import { readFrontmatter } from '~/utils/frontmatter';
 
 import { MemoryVault } from '../../tests/memoryVault';
 
@@ -196,6 +197,122 @@ it('does not rely on a stale author when matching a device title to an Amazon no
   );
   expect(vault.create).not.toHaveBeenCalled();
   expect(vault.process).not.toHaveBeenCalled();
+});
+
+const damaged = `---
+kindle-sync:
+bookId: '43980 title: 'Inverting The Pyramid: The History of Soccer Tactics author: Jonathan Wilson
+asin: B0CPF8DMWC
+lastAnnotatedDate: '2025-11-27 bookImageUrl: 'https://m.media-amazon.com/images/I/71t+s14+QzL._SY160.jpg highlightsCount: 3
+---
+# My reading notes
+Old ^ref-old
+Personal notes`.replace(/\n/g, '\r\n');
+
+it.each([null, { sections: [{ type: 'yaml' }] }])(
+  'identifies a damaged legacy note and repairs it only on explicit migration (#407, cache %j)',
+  async (metadata) => {
+    const { files, cache, manager, sync, vault } = setup(damaged);
+    cache.getFileCache.mockReturnValue(metadata);
+    const remote = {
+      ...book,
+      asin: 'B0CPF8DMWC',
+      title: 'Inverting The Pyramid: The History of Soccer Tactics',
+      author: 'Jonathan Wilson',
+      id: '43980',
+      lastAnnotatedDate: new Date(2025, 10, 28),
+    };
+    const plan = await sync.planAmazonSync([remote]);
+    expect(plan.files.find(remote)?.file).toBe(files[0]);
+    await expect(sync.syncBook(remote, highlights, plan.files)).rejects.toThrow(
+      'Migrate properties to new format'
+    );
+    expect(vault.create).not.toHaveBeenCalled();
+    expect(vault.process).not.toHaveBeenCalled();
+    expect(files[0].text).toBe(damaged);
+
+    expect(await manager.migrateToFlatProperties()).toEqual({
+      migrated: 1,
+      failed: 0,
+      errors: [],
+    });
+    const repaired = readFrontmatter(files[0].text);
+    expect(repaired.content).toBe(damaged.slice(damaged.indexOf('# My reading notes')));
+    expect(repaired.data).toEqual({
+      'kindle-bookId': '43980',
+      'kindle-title': 'Inverting The Pyramid: The History of Soccer Tactics',
+      'kindle-author': 'Jonathan Wilson',
+      'kindle-asin': remote.asin,
+      'kindle-lastAnnotatedDate': '2025-11-27',
+      'kindle-bookImageUrl': 'https://m.media-amazon.com/images/I/71t+s14+QzL._SY160.jpg',
+      'kindle-highlightsCount': 3,
+    });
+    expect((await manager.migrateToFlatProperties()).migrated).toBe(0);
+    const next = await sync.planAmazonSync([remote]);
+    expect(await sync.syncBook(remote, highlights, next.files)).toBe(1);
+    expect(vault.create).not.toHaveBeenCalled();
+    expect(files[0].text).toContain('Personal notes');
+    expect(files[0].text).toContain('New ^ref-new');
+    expect(readFrontmatter(files[0].text).data).toMatchObject({
+      'kindle-title': remote.title,
+      'kindle-asin': remote.asin,
+      'kindle-lastAnnotatedDate': '2025-11-28',
+    });
+  }
+);
+
+it('does not treat a mention in the body of an unrelated broken note as Kindle properties', async () => {
+  const { cache, manager } = setup('---\ntags: [broken\n---\nNotes on kindle-sync');
+  cache.getFileCache.mockReturnValue({ sections: [{ type: 'yaml' }] });
+  expect(await manager.scanForSync()).toEqual([]);
+  expect(await manager.migrateToFlatProperties()).toEqual({
+    migrated: 0,
+    failed: 0,
+    errors: [],
+  });
+});
+
+it('round trips a legacy title with a colon alongside new flat properties (#407)', async () => {
+  const title = 'Inverting The Pyramid: The History of Soccer Tactics';
+  const nested = {
+    bookId: '43980',
+    title,
+    author: 'Jonathan Wilson',
+    asin: 'B0CPF8DMWC',
+    lastAnnotatedDate: '2025-11-27',
+    highlightsCount: 1,
+  };
+  const input = note(
+    "kindle-sync:\n  bookId: '43980'\n  title: >-\n    " +
+      title +
+      "\n  author: Jonathan Wilson\n  asin: B0CPF8DMWC\n  lastAnnotatedDate: '2025-11-27'\n  highlightsCount: 1"
+  );
+  const { files, sync } = setup(input);
+  const remote = { id: nested.bookId, title, author: nested.author, asin: nested.asin };
+  const index = await sync.indexVault([remote]);
+  expect(await sync.syncBook(remote, highlights, index)).toBe(1);
+  expect(readFrontmatter(files[0].text).data).toMatchObject({
+    'kindle-sync': nested,
+    'kindle-title': title,
+    'kindle-asin': remote.asin,
+    'kindle-highlightsCount': 2,
+    rating: 4,
+  });
+});
+
+it('leaves ambiguous legacy damage and other properties untouched', async () => {
+  const originals = [
+    damaged.replace('43980', '43981'),
+    damaged.replace('asin:', 'kindle-asin: OTHER\nasin:'),
+    damaged.replace('Jonathan Wilson', 'Jonathan Wilson author: Someone'),
+    damaged.replace('highlightsCount: 3', 'highlightsCount: 3\nowner: personal'),
+    damaged.replace('B0CPF8DMWC', 'broken'),
+    damaged.replace('2025-11-27', '2025-11-31'),
+  ];
+  const { files, manager, vault } = setup(...originals);
+  expect((await manager.migrateToFlatProperties()).migrated).toBe(0);
+  expect(vault.process).not.toHaveBeenCalled();
+  expect(files.map((f) => f.text)).toEqual(originals);
 });
 
 it('preserves newer flat fields when retiring nested Kindle properties', async () => {

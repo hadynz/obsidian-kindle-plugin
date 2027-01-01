@@ -13,16 +13,24 @@ function sanitize(properties: Frontmatter): Frontmatter {
 
 // Only parse the opening YAML block. Keep the rest of the note byte for byte,
 // even when the body begins with another Markdown rule.
-export function readFrontmatter(text: string): { data: Frontmatter; content: string } {
+export function splitFrontmatter(text: string): { yaml: string; content: string } | undefined {
   const start = /^\uFEFF?---[ \t]*\r?\n/.exec(text);
-  if (!start) return { data: {}, content: text };
+  if (!start) return;
   const end = /\n---[ \t]*(?:\r?\n|$)/.exec(text);
-  if (!end) return { data: {}, content: text };
-  const yaml = text.slice(start[0].length, end.index + 1);
-  const data: unknown = parseYaml(yaml) ?? {};
+  if (!end) return;
+  return {
+    yaml: text.slice(start[0].length, end.index + 1),
+    content: text.slice(end.index + end[0].length),
+  };
+}
+
+export function readFrontmatter(text: string): { data: Frontmatter; content: string } {
+  const block = splitFrontmatter(text);
+  if (!block) return { data: {}, content: text };
+  const data: unknown = parseYaml(block.yaml) ?? {};
   // A template can start with a horizontal rule followed by ordinary prose.
   if (typeof data !== 'object' || Array.isArray(data)) return { data: {}, content: text };
-  return { data: data as Frontmatter, content: text.slice(end.index + end[0].length) };
+  return { data: data as Frontmatter, content: block.content };
 }
 
 export function writeFrontmatter(content: string, data: Frontmatter): string {

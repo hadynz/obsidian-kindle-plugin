@@ -1,4 +1,12 @@
-import { MetadataCache, normalizePath, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
+import {
+  CachedMetadata,
+  MetadataCache,
+  normalizePath,
+  TAbstractFile,
+  TFile,
+  TFolder,
+  Vault,
+} from 'obsidian';
 import { get } from 'svelte/store';
 
 import type { Book, BookMetadata, Highlight, HighlightLayout, KindleFile } from '~/models';
@@ -11,11 +19,18 @@ import { mergeFrontmatter, readFrontmatter } from '~/utils';
 import { legacyKey } from '~/utils/bookIdentity';
 
 import { validateLinkPath, writeHighlights } from './individual';
+import { recoverLegacyProperties } from './legacyProperties';
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
 import { migrateProperties, parseNote, toKindleFile } from './properties';
 import { TrackingStore } from './tracking';
 
 const PropertyPrefix = 'kindle-';
+
+// Obsidian indexes an invalid property block as a YAML section without
+// frontmatter. Only read those notes and cache misses from disk.
+function unparsedYaml(cache: CachedMetadata): boolean {
+  return !cache.frontmatter && cache.sections?.[0]?.type === 'yaml';
+}
 
 export default class FileManager {
   private originals = new WeakMap<KindleFile, string>();
@@ -89,11 +104,16 @@ export default class FileManager {
   private async inspectNote(file: TFile): Promise<KindleFile | undefined> {
     try {
       const cache = this.metadataCache.getFileCache(file);
-      if (cache) return toKindleFile(file, cache.frontmatter);
+      if (cache && !unparsedYaml(cache)) return toKindleFile(file, cache.frontmatter);
     } catch {
       // Verify incomplete or inconsistent metadata against the note itself.
     }
-    return parseNote(file, await this.readNote(file));
+    const text = await this.readNote(file);
+    const recovered = recoverLegacyProperties(text);
+    // Reserve the damaged note's ASIN even after a rename. Do not trust
+    // its date to skip sync or allow a write before explicit migration.
+    if (recovered) return toKindleFile(file, { 'kindle-asin': recovered.properties.asin });
+    return parseNote(file, text);
   }
 
   // Bound simultaneous cloud reads. An unreadable file must never be
@@ -290,7 +310,7 @@ export default class FileManager {
       const path = file.path;
       try {
         const cache = this.metadataCache.getFileCache(file);
-        if (cache && !cache.frontmatter?.['kindle-sync']) continue;
+        if (cache && !cache.frontmatter?.['kindle-sync'] && !unparsedYaml(cache)) continue;
         const original = await this.readNote(file);
         const next = migrateProperties(file, original);
         if (next === undefined) continue;
