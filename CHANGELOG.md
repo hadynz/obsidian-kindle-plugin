@@ -3,13 +3,23 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
-## Unreleased
+## 3.8.0
 
-- My Clippings reads files asynchronously and lets you cancel while processing a large file.
-- Templates leave an unknown annotation date blank. Existing files keep their names. The legacy book layout now shows the publication date when available.
+### My Clippings file access
+
+**If you use Remember the last file, select `My Clippings.txt` once more after upgrading.** Your next import will ask you to choose the file so Obsidian can grant read access. The plugin now remembers your selection on this device without storing the full path. Choose **Settings → Kindle Highlights → Sync → Forget file** to clear it.
+
+- One-time imports read only the file you choose. The plugin no longer uses Node’s filesystem module.
+- You can cancel while the plugin processes a large clippings file.
+
+### Sync and notes
+
+- Each source keeps its own last successful import date. **Settings → Sync** shows the last full Amazon sync after you complete one on this version. File imports, retries and single-book resyncs leave that date unchanged.
+- Changes to the destination, templates and formatting take effect on the next import. An import already in progress keeps the settings it started with.
 - Disabling the plugin cancels pending startup and sync work, including a waiting Amazon window.
-- Amazon sign-out now reports a failure if Obsidian cannot clear the session. You can retry without losing your sync history.
-- Each import source remembers its last successful import separately. Importing HTML or My Clippings, retrying selected books or resyncing one note no longer advances the last full Amazon sync date.
+- If Obsidian cannot clear your Amazon session, the plugin tells you so you can retry signing out without losing your sync history.
+- Templates leave unknown annotation dates blank. Existing filenames stay the same. The legacy book layout now shows the publication date when available.
+- The plugin now uses Obsidian’s built-in YAML tools to read and write note properties.
 
 ## 3.7.1
 
