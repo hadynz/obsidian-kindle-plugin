@@ -25,11 +25,12 @@
     "check:obsidian": "node scripts/obsidian-review/check.mjs",
     "test": "npm run check:obsidian && jest",
     "test-verbose": "npm test -- --verbose",
+    "test:coverage": "npm run test-verbose -- --coverage && node scripts/report-coverage.mjs",
     "test-watch": "jest --watch",
     "dev": "NODE_ENV=development webpack && cp ./dist/main.js* .",
     "build": "npm run check:obsidian && npm run build:plugin",
     "build:plugin": "NODE_ENV=production webpack && node scripts/obsidian-review/artifacts.mjs",
-    "verify": "node scripts/release.mjs check && npm run lint:project && node --test scripts/obsidian-review/*.test.mjs && npm run test-verbose && npm run build:plugin",
+    "verify": "node scripts/release.mjs check && npm run lint:project && node --test scripts/obsidian-review/*.test.mjs && npm run test:coverage && npm run build:plugin",
     "prepare": "husky install"
   },
   "dependencies": {

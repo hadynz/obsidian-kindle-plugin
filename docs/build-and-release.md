@@ -12,6 +12,12 @@ Run `npm ci` from the repository root using Node 24. The private npm workspace a
 | `npm test`               | Directory checks followed by Jest. Use `npm run test-verbose` for detail.                                                                       |
 | `npm run build`          | Directory checks followed by webpack and checks of the files in `dist/`.                                                                        |
 
+## Test coverage
+
+`npm run test:coverage` runs the directory check and Jest with coverage. Open `coverage/index.html` for the file breakdown. Both workflows run this through `npm run verify` and include the totals in the GitHub Actions job summary. An empty report fails verification.
+
+Coverage includes production TypeScript under `src/`, even files the tests never import. It excludes declarations, tests, Svelte templates and the separate desktop scenarios. Use the Obsidian checks below for host behaviour.
+
 ## Community directory review
 
 The checker prints errors, warnings and recommendations with file locations. GitHub Actions also shows counts by rule in the job summary. Errors always fail the check, including parser failures and restricted ESLint disables.
