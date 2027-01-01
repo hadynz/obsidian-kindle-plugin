@@ -1,11 +1,28 @@
 import type { TFile } from 'obsidian';
 
-import type { KindleFile, KindleFrontmatter } from '~/models';
+import type { HighlightLayout, KindleFile, KindleFrontmatter } from '~/models';
 import { readFrontmatter, writeFrontmatter } from '~/utils/frontmatter';
 
 import { frontMatterToBook } from './mappers';
 
 const SyncingStateKey = 'kindle-sync';
+
+function highlightLayout(data: Record<string, unknown>): HighlightLayout | undefined {
+  const filename = data['kindle-highlightLayout'];
+  const folder = data['kindle-highlightFolder'];
+  if (filename === undefined && folder === undefined) return;
+  // The stored folder is one component, never an arbitrary vault path.
+  if (
+    (filename !== 'book' && filename !== 'location') ||
+    typeof folder !== 'string' ||
+    !folder ||
+    folder.startsWith('.') ||
+    /[\\/:#^|[\]\r\n]/.test(folder) ||
+    !data['kindle-tracking']
+  )
+    throw new Error('Invalid individual highlight properties.');
+  return { filename, folder };
+}
 
 // Older plugin versions left a nested block alongside newer flat properties.
 // Prefer the flat values, retaining the legacy ASIN if it is the only one.
@@ -26,6 +43,7 @@ export function toKindleFile(
   const bookId = data['kindle-bookId'] ?? nested?.bookId;
   const date = data['kindle-lastAnnotatedDate'] ?? nested?.lastAnnotatedDate;
   const frontmatter: KindleFrontmatter = {
+    highlightLayout: highlightLayout(data),
     tracking: 'kindle-tracking' in data ? String(data['kindle-tracking']) : undefined,
     bookId: bookId == null ? undefined : String(bookId),
     asin: flatAsin || nestedAsin || undefined,

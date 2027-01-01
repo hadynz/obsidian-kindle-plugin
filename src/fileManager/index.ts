@@ -1,13 +1,16 @@
 import { MetadataCache, normalizePath, TAbstractFile, TFile, TFolder, Vault } from 'obsidian';
 import { get } from 'svelte/store';
 
-import type { Book, BookMetadata, KindleFile } from '~/models';
+import type { Book, BookMetadata, Highlight, HighlightLayout, KindleFile } from '~/models';
+import { getRenderers } from '~/rendering';
+import { baseEmbed } from '~/rendering/individual';
 import { settingsStore } from '~/store';
-import { captureImportSettings } from '~/sync/importSettings';
+import { captureImportSettings, ImportSettings } from '~/sync/importSettings';
 import { syncCancellation } from '~/sync/syncCancellation';
-import { mergeFrontmatter } from '~/utils';
+import { mergeFrontmatter, readFrontmatter } from '~/utils';
 import { legacyKey } from '~/utils/bookIdentity';
 
+import { validateLinkPath, writeHighlights } from './individual';
 import { bookFilePath, bookToFrontMatter, frontMatterToBook } from './mappers';
 import { migrateProperties, parseNote, toKindleFile } from './properties';
 import { TrackingStore } from './tracking';
@@ -22,7 +25,8 @@ export default class FileManager {
   constructor(
     private vault: Vault,
     private metadataCache: MetadataCache,
-    pluginDirectory?: string
+    pluginDirectory?: string,
+    private basesEnabled: () => boolean = () => false
   ) {
     this.tracking = new TrackingStore(vault.adapter, pluginDirectory);
   }
@@ -130,7 +134,7 @@ export default class FileManager {
   public async createFile(
     book: Book,
     metadata: BookMetadata | undefined,
-    content: string,
+    content: string | Highlight[],
     highlightsCount: number,
     ids?: string[],
     separate = false,
@@ -148,12 +152,35 @@ export default class FileManager {
     }
     const cancelled = syncCancellation.capture();
     if (cancelled()) return;
+    let body: string;
+    let layout: HighlightLayout | undefined;
+    if (typeof content === 'string') body = content;
+    else {
+      if (!this.basesEnabled())
+        throw new Error(
+          'Enable the Bases core plugin or choose one note per book in Kindle Highlights settings.'
+        );
+      validateLinkPath(path);
+      const folder = path.slice(path.lastIndexOf('/') + 1, -3);
+      layout = { folder, filename: settings.highlightFilename };
+      const embed = baseEmbed(settings.highlightsFolder);
+      body = getRenderers(settings).fileRenderer.renderWithHighlights(
+        { book, highlights: content, metadata },
+        embed
+      );
+      if (!readFrontmatter(body).content.includes(embed))
+        throw new Error(
+          'Include {{ highlights }} in the book template to show the highlight table.'
+        );
+    }
     const tracking = ids && (await this.tracking.stage(book, ids));
     if (cancelled()) return;
-    return this.vault.create(
-      path,
-      this.generateBookContent(book, content, highlightsCount, tracking)
-    );
+    const next = this.generateBookContent(book, body, highlightsCount, tracking, layout);
+    if (layout && typeof content !== 'string') {
+      await writeHighlights(this.vault, path, layout, book, content, settings, cancelled);
+      if (cancelled()) return;
+    }
+    return this.vault.create(path, next);
   }
 
   public unchanged(file: KindleFile, text: string): boolean {
@@ -165,17 +192,32 @@ export default class FileManager {
     remoteBook: Book,
     content: string,
     highlightsCount: number,
-    ids?: string[]
+    ids?: string[],
+    additions?: { rows: Highlight[]; settings: ImportSettings }
   ): Promise<void> {
     const { file } = kindleFile;
+    const path = file.path;
     const cancelled = syncCancellation.capture();
     if (cancelled()) return;
     const tracking = ids && (await this.tracking.stage(remoteBook, ids));
     if (cancelled()) return;
     const next = this.generateBookContent(remoteBook, content, highlightsCount, tracking);
+    if (file.path !== path) throw new Error('Book moved during sync. Sync again.');
+    if (additions && kindleFile.frontmatter.highlightLayout) {
+      await writeHighlights(
+        this.vault,
+        path,
+        kindleFile.frontmatter.highlightLayout,
+        kindleFile.book,
+        additions.rows,
+        additions.settings,
+        cancelled
+      );
+      if (cancelled()) return;
+    }
     const update = (current: string): string => {
       if (cancelled()) throw new Error('Sync cancelled.');
-      if (this.originals.get(kindleFile) !== current) {
+      if (file.path !== path || this.originals.get(kindleFile) !== current) {
         throw new Error(`${file.path} changed during sync. Sync again.`);
       }
       return next;
@@ -199,7 +241,8 @@ export default class FileManager {
     book: Book,
     content: string,
     highlightsCount: number,
-    tracking?: string
+    tracking?: string,
+    layout?: HighlightLayout
   ): string {
     const frontmatter = bookToFrontMatter(book, highlightsCount);
 
@@ -212,6 +255,10 @@ export default class FileManager {
     };
 
     if (tracking) flatProperties['kindle-tracking'] = tracking;
+    if (layout) {
+      flatProperties['kindle-highlightLayout'] = layout.filename;
+      flatProperties['kindle-highlightFolder'] = layout.folder;
+    }
 
     // Only add optional fields if they exist
     if (frontmatter.asin) {

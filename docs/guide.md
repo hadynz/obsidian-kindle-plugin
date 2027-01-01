@@ -50,6 +50,17 @@ Bases finds book notes by their Kindle properties across your vault, including o
 
 If the library option is missing, use Obsidian 1.9.10 or newer and enable **Settings → Core plugins → Bases**. You can still sync without Bases.
 
+## Keep individual highlights in separate notes
+
+By default, each book gets one Markdown note. To link, tag and annotate passages individually, enable **Settings → Core plugins → Bases** and turn on **Kindle Highlights → Notes and highlights → One note per highlight**. Choose **Book + location** or **Location only** for the filenames. Use **Preview** to see a sample book and highlight before syncing.
+
+This applies to new books across Amazon, My Clippings and Kindle HTML. A book with 100 highlights creates 101 Markdown notes. Existing books keep their layout and naming choice, even if you change the setting later.
+
+- Open the book note to browse its highlights in location order. Click a passage to open its note, edit the tags or add your own writing under **My thoughts**. Link to other books and passages freely. Only the **book** property determines which table contains the passage.
+- Individual notes live under `Highlights/<book note name>/` in the destination. For missing locations, filenames use the page number or “Highlight”. Repeated names get a numbered suffix. An attached Kindle comment stays with its passage.
+- The book template’s `{{ highlights }}` field embeds the shared `Book highlights.base`. The highlight template formats each new passage. The **passage** property supplies the text in the table. Editing the note body leaves that property unchanged.
+- Sync adds unseen passages and leaves existing highlight files alone, including your edits and deletions. Keep the book’s Kindle properties and [local tracking history](#back-up-your-import-history) intact. **Ignore and delete this book** leaves the individual files in your vault.
+
 ## Check a sync result
 
 Select a group such as **Updated** or **Unchanged**, or search by title, author, ASIN or note path. Select a book to see how the plugin chose its note, how many highlights it found and how many it added. **Open note** takes you to the Markdown file.

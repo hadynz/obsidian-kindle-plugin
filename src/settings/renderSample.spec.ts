@@ -55,3 +55,23 @@ it('validates drafts without changing the settings used for sync', () => {
   ).toContain('text');
   expect(settings.fileTemplate).toBe(saved);
 });
+
+it('previews the book table and a linked sample highlight without importing files', () => {
+  const settings = {
+    ...get(settingsStore),
+    individualHighlights: true,
+    includeBlockIds: true,
+    highlightsFolder: 'Reading',
+  };
+  const { entry } = samples[0];
+  const result = renderSample(entry, settings);
+  expect(result.error).toBe('');
+  expect(result.md).toContain('![[Reading/Book highlights.base]]');
+  expect(result.md).not.toContain(entry.highlights[0].text);
+  expect(result.highlight.filename).toContain('/The Way of Kings 842.md');
+  expect(result.highlight.md).toContain('[[Reading/Brandon Sanderson – The Way of Kings]]');
+  expect(result.highlight.md).toContain(entry.highlights[0].text);
+  expect(result.highlight.md).not.toContain('^ref-');
+  const alternate = renderSample(entry, { ...settings, highlightFilename: 'location' });
+  expect(alternate.highlight.filename).toContain('/Loc. 842.md');
+});

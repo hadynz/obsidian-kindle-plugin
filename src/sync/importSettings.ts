@@ -11,6 +11,8 @@ export type ImportSettings = Pick<
   | 'highlightsFolder'
   | 'downloadBookMetadata'
   | 'appearance'
+  | 'individualHighlights'
+  | 'highlightFilename'
   | 'includeBlockIds'
   | 'ignoredBooks'
   | 'bookMatches'
@@ -27,6 +29,8 @@ export function captureImportSettings(): ImportSettings {
     bookMatches: [...(s.bookMatches ?? [])],
     appearance: { ...s.appearance },
     downloadBookMetadata: s.downloadBookMetadata,
+    individualHighlights: s.individualHighlights,
+    highlightFilename: s.highlightFilename,
     includeBlockIds: s.includeBlockIds,
     fileTemplate: s.fileTemplate,
     fileNameTemplate: s.fileNameTemplate,

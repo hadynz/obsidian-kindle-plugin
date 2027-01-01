@@ -73,6 +73,14 @@ New Obsidian block references retain the old checksum as a prefix. The suffix in
 
 My Clippings keeps standalone notes, including extra notes on the same passage. Amazon and My Clippings can share a note when title typography or the trailing “(Kindle Edition)” label differs and the authors agree. Distinct subtitles remain separate. Ambiguous editions stop the update, and importing device highlights into an Amazon note retains its ASIN.
 
+### Individual highlight files
+
+New books can opt into individual Markdown files with a shared `Book highlights.base`. The parent keeps its normal book identity and local tracking revision, plus `kindle-highlightLayout` (filename style) and `kindle-highlightFolder` (a single folder name). Children carry `kindle-highlightId` and a wikilink in `book`. They have no book identity properties, so library and sync scans ignore them. The Base compares that link with the embedding note. Other links in a passage cannot change its membership.
+
+The writer stages the ID list first, creates the missing files, then commits the parent note and tracking pointer. A failed run can leave individual files on disk. A retry checks the target filenames for the same book link and highlight ID before choosing a numbered alternative. Existing files are never overwritten. The preview uses the same renderer and substitutes a row count for the embed in Live Preview.
+
+Run `node scripts/obsidian/run.mjs out scripts/obsidian/individual.mjs` after building to exercise both layouts, a settings change, cross-book links, manual edits and repeat imports.
+
 ### Per-book sync results
 
 `SyncRun` holds the most recent library import in memory. It records the source, selected folder and one outcome per discovered book. The Amazon planner distinguishes a skipped download from a completed download with zero additions. A retry records only its requested books. My Clippings records the first valid source line per group before filtering ignored titles. Unreadable entries stay in the run warning because their book identity may be unknown.

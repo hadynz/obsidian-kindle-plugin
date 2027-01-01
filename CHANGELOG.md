@@ -5,6 +5,10 @@ Older versions are on the [releases page](https://github.com/hadynz/obsidian-kin
 
 ## Unreleased
 
+### One note per highlight
+
+You can now keep each passage in its own Markdown note. Turn on **One note per highlight** under **Notes and highlights** to create linked passages and a table in each new book using Obsidian Bases. Existing books keep their layout.
+
 ### Highlight order
 
 When you add a highlight from an earlier chapter, notes without block IDs can now put it in reading order. Sync still adds new highlights at the end if the import is incomplete, locations are missing or the plugin can’t reproduce the existing note exactly.

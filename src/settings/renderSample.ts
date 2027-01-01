@@ -1,9 +1,20 @@
 import type { BookHighlight } from '~/models';
 import { getRenderers } from '~/rendering';
+import {
+  baseEmbed,
+  highlightStem,
+  individualRenderer,
+  renderIndividual,
+} from '~/rendering/individual';
 import type { Settings, TemplateKey } from '~/store/settingsStore';
 import { HighlightIdBlockRefPrefix } from '~/utils/kindleId';
 
-export type Sample = { error: string; filename?: string; md?: string };
+export type Sample = {
+  error: string;
+  filename?: string;
+  md?: string;
+  highlight?: { filename: string; md: string };
+};
 
 // Validate drafts even when the preview is closed.
 export function renderSample(
@@ -39,6 +50,29 @@ export function renderSample(
     )
       throw Error('Include {{ text }} so sync can identify each highlight.');
 
+    if (settings.individualHighlights && highlights.length) {
+      const folder = settings.highlightsFolder === '/' ? '' : settings.highlightsFolder + '/';
+      const note = fileRenderer.renderWithHighlights(
+        { ...entry, metadata: details },
+        baseEmbed(settings.highlightsFolder)
+      );
+      const first = highlights[0];
+      const stem = highlightStem(
+        first,
+        book.title,
+        settings.highlightFilename,
+        settings.appearance.cleanup
+      );
+      return {
+        filename,
+        md: note,
+        error: '',
+        highlight: {
+          filename: 'Highlights/' + filename.slice(0, -3) + '/' + stem + '.md',
+          md: renderIndividual(book, folder + filename, first, individualRenderer(settings)),
+        },
+      };
+    }
     return { filename, md, error: '' };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };

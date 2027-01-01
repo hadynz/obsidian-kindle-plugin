@@ -2,7 +2,7 @@ import { get, writable } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
 import { ee } from '~/eventEmitter';
-import type { AmazonAccountRegion, SyncMode } from '~/models';
+import type { AmazonAccountRegion, HighlightFilename, SyncMode } from '~/models';
 import { Appearance, defaultAppearance, legacyAppearance } from '~/rendering/appearance';
 import type { BookChecks } from '~/sync/syncManager/diffBooks';
 import type { SavedMatch } from '~/sync/syncManager/matches';
@@ -15,6 +15,8 @@ export type Settings = {
   appearance: Appearance;
   inactiveTemplates: Partial<Record<TemplateKey, string>>;
   createLibraryOnFirstBook: boolean;
+  individualHighlights: boolean;
+  highlightFilename: HighlightFilename;
   includeBlockIds: boolean;
   hideBlockIds: boolean;
   rememberClippings: boolean;
@@ -58,6 +60,8 @@ const DEFAULT_SETTINGS: Settings = {
   appearance: defaultAppearance,
   inactiveTemplates: {},
   createLibraryOnFirstBook: false,
+  individualHighlights: false,
+  highlightFilename: 'book',
   includeBlockIds: false,
   hideBlockIds: true,
   rememberClippings: false,
@@ -113,6 +117,8 @@ const createSettingsStore = () => {
       // Only a fresh install opts in. Keep the pending setup across restarts
       // if the reader changes settings before the first import.
       createLibraryOnFirstBook: previous?.createLibraryOnFirstBook ?? previous == null,
+      individualHighlights: previous?.individualHighlights === true,
+      highlightFilename: previous?.highlightFilename === 'location' ? 'location' : 'book',
       // Before 3.2 every vault used inline IDs, even when Live Preview hid them.
       includeBlockIds: previous?.includeBlockIds ?? previous != null,
       appearance,
@@ -309,6 +315,10 @@ const createSettingsStore = () => {
       setAppearance,
       setClippingsFile,
       setRememberClippings,
+      setIndividualHighlights: (individualHighlights: boolean) =>
+        store.update((state) => ({ ...state, individualHighlights })),
+      setHighlightFilename: (highlightFilename: HighlightFilename) =>
+        store.update((state) => ({ ...state, highlightFilename })),
       setIncludeBlockIds: (includeBlockIds: boolean) =>
         store.update((state) => ({ ...state, includeBlockIds })),
       setHideBlockIds: (hideBlockIds: boolean) =>

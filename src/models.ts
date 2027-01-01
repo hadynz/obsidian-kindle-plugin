@@ -39,7 +39,11 @@ export type SyncMode = 'amazon' | 'my-clippings' | 'kindle-html';
 
 export type { AmazonAccount, AmazonAccountRegion } from './amazonRegion';
 
+export type HighlightFilename = 'book' | 'location';
+export type HighlightLayout = { filename: HighlightFilename; folder: string };
+
 export type KindleFrontmatter = {
+  highlightLayout?: HighlightLayout;
   tracking?: string;
   bookId?: string;
   title: string;
