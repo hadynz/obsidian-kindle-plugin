@@ -35,6 +35,21 @@ Save the HTML notebook exports from your Kindle app on your computer. Choose **K
 - An unreadable file is skipped in full. The other files still import. Check **Sync details** for the filename and reason.
 - To add new passages, export again and select the updated files. The plugin does not watch the files for changes.
 
+## Browse your Kindle library
+
+On a new installation, the first book you save creates `Kindle Library.base` in your highlights folder if [Obsidian Bases](https://obsidian.md/help/bases) is enabled. If you already use Kindle Highlights, choose **Settings → Kindle Highlights → Library → Create library**. You can use it straight away without importing your books again.
+
+Open the file and select a view from the menu at the top.
+
+- **All books** links to each book note and shows the author, highlight count and last highlight date.
+- **Bookshelf** shows cards with covers when available. Opening this view can load cover images from Amazon.
+- **Recently highlighted** lists books with a known highlight date, newest first.
+- **Most highlighted** sorts books by highlight count.
+
+Bases finds book notes by their Kindle properties across your vault, including older notes and books you move. Change the views or add your own. The plugin leaves the file alone after creation, even if you rename, move or delete it. **Create library** always looks in the current highlights folder and can create another copy if you moved the original.
+
+If the library option is missing, use Obsidian 1.9.10 or newer and enable **Settings → Core plugins → Bases**. You can still sync without Bases.
+
 ## Check a sync result
 
 Select a group such as **Updated** or **Unchanged**, or search by title, author, ASIN or note path. Select a book to see how the plugin chose its note, how many highlights it found and how many it added. **Open note** takes you to the Markdown file.

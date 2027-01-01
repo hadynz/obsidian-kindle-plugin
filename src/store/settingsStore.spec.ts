@@ -45,6 +45,22 @@ it('gives a new vault simple defaults and preserves the output of an existing va
   });
 });
 
+it('only schedules library setup for new installs and remembers the decision across reloads', async () => {
+  await load({});
+  expect(get(settingsStore).createLibraryOnFirstBook).toBe(false);
+  const fresh = await load(null);
+  actions.setHighlightsFolder('Books');
+  await Promise.resolve();
+  const [pending] = fresh.saveData.mock.calls[0];
+  const restart = await load(pending);
+  expect(get(settingsStore).createLibraryOnFirstBook).toBe(true);
+  actions.finishLibrarySetup();
+  await Promise.resolve();
+  const [done] = restart.saveData.mock.calls[0];
+  await load(done);
+  expect(get(settingsStore).createLibraryOnFirstBook).toBe(false);
+});
+
 it('preserves the Live Preview preference independently of the new book default', async () => {
   await load({ appearance: defaultAppearance, hideBlockIds: false });
   expect(get(settingsStore)).toMatchObject({ includeBlockIds: true, hideBlockIds: false });

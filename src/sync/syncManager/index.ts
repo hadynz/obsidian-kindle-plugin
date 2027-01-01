@@ -21,9 +21,10 @@ import { templatesRequireBookMetadata } from './metadataTemplates';
 import { applyChoices, Choice, compare, Comparison, Outcome } from './review';
 
 export default class SyncManager {
-  constructor(private fileManager: FileManager) {
-    this.fileManager = fileManager;
-  }
+  constructor(
+    private fileManager: FileManager,
+    private onBookCreated?: (folder: string) => Promise<void>
+  ) {}
 
   public async indexVault(
     remoteBooks: Book[],
@@ -207,7 +208,7 @@ export default class SyncManager {
     const separate = separateFolder !== undefined;
     if (separate && get(settingsStore).highlightsFolder !== separateFolder)
       throw new Error('The highlights folder changed. Sync again.');
-    return this.fileManager.createFile(
+    const file = await this.fileManager.createFile(
       book,
       metadata,
       content,
@@ -216,6 +217,8 @@ export default class SyncManager {
       separate,
       settings
     );
+    if (file && this.onBookCreated) await this.onBookCreated(settings.highlightsFolder);
+    return file;
   }
 
   private async syncMetadata(

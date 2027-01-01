@@ -14,6 +14,7 @@ export type TemplateKey = 'fileNameTemplate' | 'fileTemplate' | 'highlightTempla
 export type Settings = {
   appearance: Appearance;
   inactiveTemplates: Partial<Record<TemplateKey, string>>;
+  createLibraryOnFirstBook: boolean;
   includeBlockIds: boolean;
   hideBlockIds: boolean;
   rememberClippings: boolean;
@@ -56,6 +57,7 @@ export function withTemplate(state: Settings, key: TemplateKey, value?: string):
 const DEFAULT_SETTINGS: Settings = {
   appearance: defaultAppearance,
   inactiveTemplates: {},
+  createLibraryOnFirstBook: false,
   includeBlockIds: false,
   hideBlockIds: true,
   rememberClippings: false,
@@ -108,6 +110,9 @@ const createSettingsStore = () => {
 
     const settings: Settings = {
       ...data,
+      // Only a fresh install opts in. Keep the pending setup across restarts
+      // if the reader changes settings before the first import.
+      createLibraryOnFirstBook: previous?.createLibraryOnFirstBook ?? previous == null,
       // Before 3.2 every vault used inline IDs, even when Live Preview hid them.
       includeBlockIds: previous?.includeBlockIds ?? previous != null,
       appearance,
@@ -292,6 +297,8 @@ const createSettingsStore = () => {
     subscribe: store.subscribe,
     initialize,
     actions: {
+      finishLibrarySetup: () =>
+        store.update((state) => ({ ...state, createLibraryOnFirstBook: false })),
       dismissReread: () => store.update((state) => ({ ...state, rereadDismissed: true })),
       saveAmazonChecks,
       setBookMatch,
