@@ -13,7 +13,7 @@ it.each([true, false])(
     const settings = {
       ...get(settingsStore),
       includeBlockIds,
-      downloadBookMetadata: true,
+      metadata: { ...get(settingsStore).metadata, amazon: true },
       inactiveTemplates: { fileTemplate: 'not active' },
     };
     const { fileRenderer, fileNameRenderer } = getRenderers(settings);

@@ -7,10 +7,21 @@ import { scrapeBookMetadata } from '~/scraper';
 import { settingsStore } from '~/store';
 
 import { BookIndex } from './bookIndex';
-import { templatesRequireBookMetadata } from './metadataTemplates';
+import { templateProviders } from './metadataTemplates';
 import SyncManager from './';
 
 jest.mock('~/scraper', () => ({ scrapeBookMetadata: jest.fn() }));
+
+const templatesRequireBookMetadata = (note?: string, file?: string) =>
+  templateProviders(note, file).amazon;
+it('selects providers by template fields', () => {
+  expect(templateProviders('{{ genres }} {{ description }}')).toEqual({
+    apple: true,
+    amazon: false,
+  });
+  expect(templateProviders('{{ publicationYear }}')).toEqual({ apple: true, amazon: true });
+  expect(templateProviders('{{ publisher }}')).toEqual({ apple: false, amazon: true });
+});
 
 const minimalNote = '# {{title}}\n{{highlights}}';
 
@@ -74,7 +85,7 @@ describe('SyncManager metadata downloads', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     download.mockResolvedValue(metadata);
-    settingsStore.actions.setDownloadBookMetadata(true);
+    settingsStore.actions.setMetadata({ amazon: true });
     settingsStore.actions.setFileTemplate(minimalNote);
     settingsStore.actions.setFileNameTemplate(undefined);
   });
@@ -103,7 +114,7 @@ describe('SyncManager metadata downloads', () => {
     );
     expect(createFile).toHaveBeenCalledWith(
       book,
-      metadata,
+      { ...metadata, publicationYear: 2024 },
       expect.stringContaining(metadata.publisher),
       1,
       [expect.stringMatching(/^H1-/)],
@@ -126,7 +137,7 @@ describe('SyncManager metadata downloads', () => {
       await manager.syncBook(book, highlights, files);
       expect(createFile).toHaveBeenCalledWith(
         book,
-        metadata,
+        { ...metadata, publicationYear: 2024 },
         expect.stringContaining('Example Publisher'),
         1,
         expect.any(Array),
@@ -163,9 +174,9 @@ describe('SyncManager metadata downloads', () => {
 
   it('respects the existing download setting and ASIN requirement', async () => {
     settingsStore.actions.setFileTemplate('{{ publisher }}\n{{highlights}}');
-    settingsStore.actions.setDownloadBookMetadata(false);
+    settingsStore.actions.setMetadata({ amazon: false });
     await manager.syncBook(book, highlights, files);
-    settingsStore.actions.setDownloadBookMetadata(true);
+    settingsStore.actions.setMetadata({ amazon: true });
     await manager.syncBook({ ...book, asin: undefined }, highlights, files);
     expect(download).not.toHaveBeenCalled();
     expect(createFile).toHaveBeenCalledTimes(2);

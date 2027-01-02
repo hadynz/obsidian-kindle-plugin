@@ -1,7 +1,7 @@
 import { nodes, parser } from 'nunjucks';
 
 import { DefaultFileNameTemplate, DefaultFileTemplate } from '~/rendering';
-import { fileNameFields, noteFields } from '~/rendering/fields';
+import { appleFields, fileNameFields, noteFields } from '~/rendering/fields';
 import { TrimAllEmptyLinesExtension } from '~/rendering/nunjucks.extensions';
 
 function referencesMetadata(value: unknown, fields: string[]): boolean {
@@ -37,19 +37,22 @@ function templateRequiresMetadata(template: string, fields: string[]): boolean {
 }
 
 // One pair of templates typically serves the entire library.
-let last: { note: string; filename: string; required: boolean } | undefined;
+type RequiredProviders = { apple: boolean; amazon: boolean };
+let last: { note: string; filename: string; required: RequiredProviders } | undefined;
 
-export function templatesRequireBookMetadata(
+export function templateProviders(
   fileTemplate?: string,
   fileNameTemplate?: string
-): boolean {
+): RequiredProviders {
   const note = fileTemplate || DefaultFileTemplate;
   const filename = fileNameTemplate || DefaultFileNameTemplate;
   if (!last || last.note !== note || last.filename !== filename) {
-    const required =
+    const apple = templateRequiresMetadata(note, appleFields);
+    const amazon =
       templateRequiresMetadata(note, noteFields) ||
       templateRequiresMetadata(filename, fileNameFields);
-    last = { note, filename, required };
+    const year = !amazon && apple && templateRequiresMetadata(note, ['publicationYear']);
+    last = { note, filename, required: { apple, amazon: amazon || year } };
   }
   return last.required;
 }

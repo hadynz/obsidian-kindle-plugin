@@ -20,7 +20,7 @@ export function renderSample(
   try {
     const { fileNameRenderer, fileRenderer } = getRenderers(settings);
     const { book, metadata, highlights } = entry;
-    const details = settings.downloadBookMetadata ? metadata : undefined;
+    const details = settings.metadata.amazon ? metadata : undefined;
     const filename = fileNameRenderer.render(book, details);
     const bookPath = 'Books/' + filename;
     const md = fileRenderer.render({ ...entry, metadata: details });

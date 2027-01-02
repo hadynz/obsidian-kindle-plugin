@@ -48,7 +48,7 @@ function setup() {
 beforeEach(() => {
   settingsStore.actions.setHighlightsFolder('Books');
   settingsStore.actions.setIncludeBlockIds(false);
-  settingsStore.actions.setDownloadBookMetadata(false);
+  settingsStore.actions.setMetadata({ amazon: false });
   settingsStore.actions.setHighlightTemplate(undefined);
   settingsStore.actions.setFileTemplate(undefined);
 });

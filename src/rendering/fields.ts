@@ -3,6 +3,14 @@ import type { TemplateKey } from '~/store/settingsStore';
 
 import type { TemplateFields } from './renderer/templateVariables';
 
+export const appleFields: (keyof BookMetadata & TemplateFields['fileTemplate'])[] = [
+  'genres',
+  'rating',
+  'ratingCount',
+  'description',
+  'publicationYear',
+  'appleBooksUrl',
+];
 export const noteFields: (keyof BookMetadata & TemplateFields['fileTemplate'])[] = [
   'isbn',
   'pages',
@@ -52,6 +60,7 @@ export const variables: Tokens = {
     'highlightsCount',
     ...common,
     'appLink',
+    ...appleFields,
     'asin',
     'url',
     'imageUrl',

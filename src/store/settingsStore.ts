@@ -2,6 +2,7 @@ import { get, writable } from 'svelte/store';
 
 import type KindlePlugin from '~/.';
 import { ee } from '~/eventEmitter';
+import { MetadataOptions, metadataOptions } from '~/metadata/options';
 import type { AmazonAccountRegion, HighlightFilename, SyncMode } from '~/models';
 import { Appearance, defaultAppearance, legacyAppearance } from '~/rendering/appearance';
 import type { BookChecks } from '~/sync/syncManager/diffBooks';
@@ -42,7 +43,7 @@ export type Settings = {
   individualTemplate?: string;
   fileNameTemplate?: string;
   syncOnBoot: boolean;
-  downloadBookMetadata: boolean;
+  metadata: MetadataOptions;
   ignoredBooks: string[];
   rereadDismissed?: boolean;
 
@@ -81,7 +82,7 @@ const DEFAULT_SETTINGS: Settings = {
   hasStartedSync: false,
   isLoggedIn: false,
   syncOnBoot: false,
-  downloadBookMetadata: true,
+  metadata: metadataOptions({}),
   ignoredBooks: [],
 };
 
@@ -109,8 +110,11 @@ const createSettingsStore = () => {
 
   // Load settings data from disk into store
   const initialize = async (plugin: KindlePlugin): Promise<void> => {
-    const previous = (await plugin.loadData()) as Partial<Settings> | null;
-    const data = { ...DEFAULT_SETTINGS, ...previous };
+    const previous = (await plugin.loadData()) as
+      | (Partial<Settings> & { downloadBookMetadata?: boolean })
+      | null;
+    const data = { ...DEFAULT_SETTINGS, ...previous, metadata: metadataOptions(previous) };
+    delete data.downloadBookMetadata;
     // Older vaults implicitly used the original filename and note layouts.
     const appearance =
       previous && !previous.appearance
@@ -283,11 +287,8 @@ const createSettingsStore = () => {
     });
   };
 
-  const setDownloadBookMetadata = (value: boolean) => {
-    store.update((state) => {
-      state.downloadBookMetadata = value;
-      return state;
-    });
+  const setMetadata = (patch: Partial<MetadataOptions>) => {
+    store.update((state) => ({ ...state, metadata: { ...state.metadata, ...patch } }));
   };
 
   const setAmazonRegion = (value: AmazonAccountRegion) => {
@@ -335,7 +336,7 @@ const createSettingsStore = () => {
       setFileNameTemplate: (value?: string) => setTemplate('fileNameTemplate', value),
       setHighlightTemplate: (value?: string) => setTemplate('highlightTemplate', value),
       setSyncOnBoot,
-      setDownloadBookMetadata,
+      setMetadata,
       setAmazonRegion,
       setAmazonBooks: (amazonBooks: Settings['amazonBooks']) =>
         store.update((state) => ({ ...state, amazonBooks })),

@@ -71,7 +71,7 @@ beforeEach(() => {
   settingsStore.actions.setIndividualHighlights(true);
   settingsStore.actions.setHighlightFilename('book');
   settingsStore.actions.setIncludeBlockIds(true);
-  settingsStore.actions.setDownloadBookMetadata(false);
+  settingsStore.actions.setMetadata({ amazon: false });
   settingsStore.actions.setFileTemplate(undefined);
   settingsStore.actions.setHighlightTemplate(undefined);
   settingsStore.actions.setTemplate('individualTemplate');
