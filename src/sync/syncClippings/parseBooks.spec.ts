@@ -108,7 +108,22 @@ describe('German My Clippings metadata', () => {
   });
 });
 
-it('normalizes German, Chinese and English headers independently in the same file', () => {
+it('parses German labels with a Chinese timestamp without translating the note', () => {
+  const [book] = readClippings(
+    'Book\n- Meine Notiz auf Seite 3 | Position 8 – 9 | 添加于 2024年1月2日\nNotiz auf Seite 2'
+  );
+  expect(book.highlights).toMatchObject([
+    {
+      text: '',
+      note: 'Notiz auf Seite 2',
+      page: '3',
+      location: '8',
+      createdDate: new Date('2024-01-02T00:00:00Z'),
+    },
+  ]);
+});
+
+it('reads German, Chinese and English headers independently in the same file', () => {
   const [book] = readClippings(
     [
       'Book',

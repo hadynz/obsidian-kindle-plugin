@@ -1,8 +1,8 @@
-import type { Book, readMyClippingsFile } from '@hadynz/kindle-clippings';
+import type { Annotation, Book, Clipping } from '@hadynz/kindle-clippings';
 
 import { authorKey } from '~/utils/bookIdentity';
 
-type Rows = ReturnType<typeof readMyClippingsFile>;
+type Rows = Clipping[];
 
 // Group by title and normalized author before deduplicating ranges.
 export function groupClippings(
@@ -22,8 +22,6 @@ export function groupClippings(
     return books;
   });
 }
-
-type Annotation = Book['annotations'][number];
 
 // Preserve the original parser's last-edit-wins substring rule within
 // a location and type. Never compare passages at unrelated locations.

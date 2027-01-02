@@ -125,9 +125,9 @@ The importer parses each delimited entry separately. Unreadable entries show a c
 
 My Clippings reads the selected file asynchronously and yields every 500 lines during parsing. Passage deduplication compares only rows at the same starting location and of the same type. A sweep of the sorted ranges finds unambiguous notes, then processes them in file order. HTML and clippings share stable ordering for located highlights while leaving unlocated rows in their original slots.
 
-Only the metadata line goes through `normalizeHeader` in `src/sync/syncClippings/headers/index.ts`. It separates the timestamp at the last pipe and normalises numeric ranges in the labels. Each field uses the first language rule that changes it. Titles and clipping bodies stay unchanged.
+The plugin sends the original metadata line, title and body to the public `parseClipping` API in `@hadynz/kindle-clippings`. The library owns recognition of annotation types, pages, locations, ranges and dates. Add new My Clippings language rules and fixtures in that library. Keep integration tests here for mixed-language files, including cases where labels and dates use different languages.
 
-To support another language, add a module alongside `german.ts` and `chinese.ts` and register it in `rules`. Implement `normalizeLabels` or `normalizeDate` as needed. Leave unfamiliar inputs unchanged and use `Location` for explicit positions. Test the new format alongside existing ones in the same file. The usual matching rules pair a note with a single containing location range even if the note appears first.
+The plugin retains source line tracking, grouping, duplicate detection and pairing. A note can attach to a single containing location range even if it appears first.
 
 Incoming highlights with numeric locations are ordered by starting location. For books with block IDs, the importer can insert before a later known location even when a device export omits passages already in the note. Existing Markdown stays in place, including manually rearranged passages. Unlocated rows retain their relative order. New Kindle links use the start of a range and require an ASIN.
 
