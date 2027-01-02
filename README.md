@@ -10,7 +10,7 @@ Bring your Kindle highlights and personal notes into [Obsidian](https://obsidian
 
 <p align="center">
   <img src="docs/images/kindle-library.png" width="390" alt="Kindle Highlights in light mode with 12 books and 288 highlights, ready to sync into the Kindle folder">
-  <img src="docs/images/book-details.png" width="390" alt="Book details in dark mode for The Way of Kings, with 18 highlights already tracked and 3 added from a Kindle HTML export">
+  <img src="docs/images/book-details.png" width="390" alt="Book sync result in dark mode for The Way of Kings, with 18 highlights already tracked and 3 added from a Kindle HTML export">
 </p>
 
 > **Reading on iPhone?** We built **re:read** so you can revisit your Kindle and CrossPoint highlights on the go and export them to Obsidian or Notion. Bring your own AI key to ask questions across books, like _What do my favourite novels say about leadership?_ [Try re:read for iPhone →](https://hady.geek.nz/reread/?utm_source=github)
@@ -40,6 +40,8 @@ Open **Settings → Kindle Highlights** and choose **Preview**. Try a filename, 
 
 Changes to filenames and book layouts apply to new notes. Highlight formatting applies to new passages. The plugin leaves your existing writing in place.
 
+You can add genres, reader ratings and publication years to book notes. Save genres as a list, tags or links, then browse them in [Obsidian Bases](docs/guide.md#browse-your-kindle-library). [Choose metadata providers and properties](docs/guide.md#book-metadata).
+
 ## When you sync again
 
 - **Find a book.** Search the results by title, author, ASIN or note path. Each book shows where the highlights went and what changed. Choose **View last sync results** during the same session.
@@ -47,6 +49,8 @@ Changes to filenames and book layouts apply to new notes. Highlight formatting a
 - **Back up your import history.** New installations keep highlight IDs in `.obsidian/plugins/obsidian-kindle-plugin/tracking/` by default. Include that folder when backing up or moving your vault. [How tracking and block IDs work](docs/guide.md#how-kindle-highlights-remembers-imports).
 
 ## Privacy and support
+
+On new installations, **Apple Books** receives book titles and authors for metadata lookups, including file imports. You can turn it off before importing in **Settings → Kindle Highlights → Book metadata**. Upgrading keeps your Amazon preference and leaves Apple Books off.
 
 Amazon sync keeps a sign-in session in Obsidian. Other installed plugins may be able to access it. To end the session, choose **Settings → Kindle Highlights → Sync → Sign out**. [Network and file access](docs/guide.md#network-and-file-access)
 

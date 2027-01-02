@@ -31,6 +31,22 @@ function libraryContent(): string {
     'formula.Highlights',
     'formula.Last',
   ];
+  const metadataTable = () => ({
+    columnSize: {
+      'formula.Book': 180,
+      'formula.Author': 145,
+      'formula.Genres': 160,
+      'formula.Rating': 76,
+      'formula.Year': 85,
+    },
+    order: [
+      'formula.Book',
+      'formula.Author',
+      'formula.Genres',
+      'formula.Rating',
+      'formula.Year',
+    ],
+  });
   return stringifyYaml({
     filters: {
       and: [
@@ -45,10 +61,16 @@ function libraryContent(): string {
       Highlights: property('highlightsCount'),
       Last: property('lastAnnotatedDate'),
       Artwork: property('bookImageUrl'),
+      Genres:
+        'if(note["kindle-genres"] != null, list(note["kindle-genres"]), file.tags.filter(value.startsWith("#books/") || value.startsWith("books/")))',
+      Genre: 'if(formula.Genres.length > 0, formula.Genres[0], null)',
+      Rating: 'note["kindle-rating"]',
+      Year: 'note["kindle-publicationYear"]',
       Cover:
         'if(/^https:\\/\\/[a-zA-Z0-9.-]+\\.(media-amazon|images-amazon|ssl-images-amazon|amazon)\\.com\\//.matches(formula.Artwork), formula.Artwork, null)',
     },
     properties: {
+      'formula.Year': { displayName: 'Year' },
       'formula.Last': { displayName: 'Last highlighted' },
     },
     views: [
@@ -73,6 +95,33 @@ function libraryContent(): string {
         name: 'Most highlighted',
         order: columns(),
         sort: [{ property: 'formula.Highlights', direction: 'DESC' }],
+      },
+      {
+        type: 'table',
+        name: 'By author',
+        groupBy: { property: 'formula.Author', direction: 'ASC' },
+        ...metadataTable(),
+      },
+      {
+        type: 'table',
+        name: 'By genre',
+        filters: { and: ['formula.Genre != null'] },
+        groupBy: { property: 'formula.Genre', direction: 'ASC' },
+        ...metadataTable(),
+      },
+      {
+        type: 'table',
+        name: 'Highest rated',
+        filters: { and: ['formula.Rating != null'] },
+        sort: [{ property: 'formula.Rating', direction: 'DESC' }],
+        ...metadataTable(),
+      },
+      {
+        type: 'table',
+        name: 'Recently published',
+        filters: { and: ['formula.Year != null'] },
+        sort: [{ property: 'formula.Year', direction: 'DESC' }],
+        ...metadataTable(),
       },
     ],
   });
