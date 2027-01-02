@@ -1,14 +1,11 @@
-import { AmazonRegions, currentAmazonRegion } from '~/amazonRegion';
+import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
-import type { AmazonAccountRegion, Book } from '~/models';
+import type { Book } from '~/models';
 import { hash } from '~/utils';
 
 import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
 type AmazonBook = Book & { asin: string };
-
-export const parseToDateString = (date: string, key: AmazonAccountRegion): Date =>
-  AmazonRegions[key].notebookDate(date);
 
 export const parseAuthor = (scrapedAuthor: string): string => {
   return scrapedAuthor.replace(/.*: /, '')?.trim();

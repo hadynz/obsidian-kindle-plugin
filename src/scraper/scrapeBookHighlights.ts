@@ -1,9 +1,6 @@
 import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
-import { english } from '~/languages/english';
-import { german } from '~/languages/german';
-import type { PositionLabels } from '~/languages/notebook';
-import { polish } from '~/languages/polish';
+import { positionLabels } from '~/languages';
 import { Book, Highlight, highlightColors } from '~/models';
 import { br2ln, hash } from '~/utils';
 
@@ -22,15 +19,14 @@ export const mapTextToColor = (highlightClasses = ''): Highlight['color'] => {
   );
 };
 
-const labels: PositionLabels[] = [english, german, polish];
 const pageLabel = new RegExp(
   '^(?:' +
-    labels.map((l) => l.page).join('|') +
+    positionLabels.map((l) => l.page).join('|') +
     ")(?:\\s*:\\s*|\\s+)(\\d[\\d.,'\\s–-]*|[ivxlcdm]+)$",
   'i'
 );
 const locationLabel = new RegExp(
-  '^(?:' + labels.map((l) => l.location).join('|') + ')\\b',
+  '^(?:' + positionLabels.map((l) => l.location).join('|') + ')\\b',
   'i'
 );
 

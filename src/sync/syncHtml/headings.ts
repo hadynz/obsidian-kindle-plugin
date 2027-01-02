@@ -1,9 +1,6 @@
-import { english } from '~/languages/english';
-import { german } from '~/languages/german';
-import type { NotebookLabels } from '~/languages/notebook';
+import { notebookLabels } from '~/languages';
+import type { NotebookLabels } from '~/languages/types';
 import { HighlightColor, highlightColors } from '~/models';
-
-const languages: NotebookLabels[] = [english, german];
 
 export type Position = { location?: string; page?: string };
 export type ParsedHeading = Position &
@@ -38,7 +35,7 @@ function position(header: string, labels: NotebookLabels): Position {
 export function parseHeading(header: string): ParsedHeading {
   const prefix = /^(\p{L}+)(?=$|[\s(:·|>–—-])(?:\s*\(([^)]*)\))?/u.exec(header);
   const kind = prefix?.[1].toLowerCase();
-  for (const labels of languages) {
+  for (const labels of notebookLabels) {
     if (kind === labels.note.toLowerCase()) {
       return { kind: 'note', ...position(header, labels) };
     }
