@@ -132,7 +132,6 @@
     display: block;
     width: 100%;
     height: 6px;
-    accent-color: var(--interactive-accent);
   }
   .book {
     min-width: 0;

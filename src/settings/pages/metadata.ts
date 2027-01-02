@@ -1,4 +1,4 @@
-import { Modal, Setting, stringifyYaml } from 'obsidian';
+import { DropdownComponent, Modal, Setting, stringifyYaml } from 'obsidian';
 
 import { AmazonRegions } from '~/amazonRegion';
 import { metadata } from '~/metadata';
@@ -32,11 +32,11 @@ function property(field: MetadataField): Row {
   return row(
     fieldLabels[field],
     (s) => {
-      let disableFormat: ((disabled: boolean) => void) | undefined;
+      let format: DropdownComponent | undefined;
       s.setDesc(descriptions[field]);
       if (field === 'genres')
         s.addDropdown((d) => {
-          disableFormat = (disabled) => d.setDisabled(disabled);
+          format = d;
           d.selectEl.setAttribute('aria-label', 'Save genres as');
           d.addOption('property', 'Properties')
             .addOption('tags', 'Tags')
@@ -52,7 +52,7 @@ function property(field: MetadataField): Row {
         t.toggleEl.setAttribute('aria-label', fieldLabels[field]);
         t.setValue(options().fields[field]).onChange((value) => {
           actions.setMetadata({ fields: { ...options().fields, [field]: value } });
-          disableFormat?.(!value);
+          format?.setDisabled(!value);
         });
       });
     },
