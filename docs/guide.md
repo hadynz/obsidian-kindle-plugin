@@ -12,6 +12,8 @@ The plugin looks for existing notes in the selected folder and its subfolders. I
 
 Choose your store under **Settings → Kindle Highlights → Sync → Amazon region**. The setting shows the notebook URL for that region. Supported stores include the US, Canada, the UK, Germany, France, Italy, Spain, the Netherlands, India and Japan.
 
+For Poland, choose **Poland (amazon.pl)**. Kindle books and sign-in use Amazon.com, so you should see your highlights in [Kindle Notebook](https://read.amazon.com/notebook). If your Kindle books are registered to another store, choose that store instead.
+
 Select **Amazon Kindle** and sign in when prompted. The plugin reads the books and annotations available in Kindle Notebook. A book in your Kindle library may have no entry in the notebook. For personal documents, try one of the file imports below.
 
 Enable **Sync on startup** to check Amazon when Obsidian opens. To stop an import, choose **Cancel sync**. Notes already saved stay in your vault.

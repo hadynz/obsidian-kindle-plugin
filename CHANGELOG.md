@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.11.0
+
+### Kindle sync for Poland
+
+Choose **Poland (amazon.pl)** in **Settings → Kindle Highlights → Sync → Amazon region**. Sign-in, highlights and Kindle book details use Amazon.com. Sync recognises Polish dates, page numbers and locations, and still reads English notebook entries.
+
 ## 3.10.1
 
 ### Amazon sync
