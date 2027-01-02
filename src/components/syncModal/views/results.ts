@@ -26,6 +26,7 @@ type Summary = {
   rows: BookOutcome[];
   groups: { label: string; icon: string; status: BookStatus; rows: BookOutcome[] }[];
   added: number;
+  emptyNotes: number;
   unavailable: number;
   failures: BookOutcome[];
   warning: boolean;
@@ -42,6 +43,12 @@ export function summarise(run: SyncRun): Summary {
     }))
     .filter((group) => group.rows.length);
   const added = rows.reduce((n, row) => n + (row.added ?? 0), 0);
+  const emptyNotes = rows.filter(
+    (row) =>
+      row.status === 'updated' &&
+      row.found === 0 &&
+      (row.destination?.via === 'created' || row.destination?.via === 'separate')
+  ).length;
   const repaired = rows.filter((row) => row.repaired && row.status === 'updated').length;
   const unavailable = rows.reduce((n, row) => n + (row.unavailable ?? 0), 0);
   const failures = rows.filter((row) => row.status === 'failed');
@@ -53,12 +60,14 @@ export function summarise(run: SyncRun): Summary {
     ? 'Sync stopped'
     : added
     ? count(added, 'highlight') + ' added'
+    : emptyNotes
+    ? count(emptyNotes, 'book note') + ' created'
     : repaired
     ? count(repaired, 'note') + ' repaired'
     : warning || rows.some((row) => row.status !== 'unchanged') || !rows.length
     ? 'No highlights added'
     : 'All up to date';
-  return { rows, groups, added, unavailable, failures, warning, title };
+  return { rows, groups, added, emptyNotes, unavailable, failures, warning, title };
 }
 
 const normalise = (value: string) =>
@@ -83,6 +92,8 @@ export function explain(row: BookOutcome, run: SyncRun): string {
       : 'Sync stopped before this book finished.';
   if (row.status === 'failed') return 'This book could not be synced.';
   if (row.status === 'review') return 'Choose how to import this book in Review matches.';
+  if (row.status === 'updated' && row.found === 0)
+    return 'Created a book note without highlights. Future syncs will add new annotations here.';
   if (row.added) return count(row.added, 'highlight') + ' added to the note.';
   if (row.unavailable && !row.found)
     return 'Amazon did not provide any readable highlights or notes.';
@@ -101,6 +112,6 @@ export function missingHint(run: SyncRun): string {
   if (run.mode === 'kindle-html')
     return 'Check that you selected the right Kindle HTML exports. Look for skipped files in Sync details.';
   return run.mode === 'amazon'
-    ? 'Check that the book appears in Kindle Notebook for this Amazon account and region. Only books listed there can appear here.'
+    ? 'Check your Amazon account and region. To include ebooks outside Kindle Notebook, choose All books in my Kindle library under Sync settings.'
     : 'Check the title in My Clippings.txt and look for skipped lines in the summary. Entries without a readable book title may be missing.';
 }

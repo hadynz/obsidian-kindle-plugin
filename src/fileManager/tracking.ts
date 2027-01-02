@@ -29,7 +29,7 @@ export class TrackingStore {
       const ids: unknown = JSON.parse(raw);
       if (
         !Array.isArray(ids) ||
-        !ids.length ||
+        // A book imported before its first highlight has a valid empty snapshot.
         ids.length !== highlightsCount ||
         !ids.every((id: unknown): id is string => typeof id === 'string' && id.length > 0) ||
         new Set(ids).size !== ids.length ||
@@ -52,7 +52,7 @@ export class TrackingStore {
     const path = this.directory + '/' + key + '.json';
     const data = JSON.stringify(ids);
     try {
-      if (!this.directory || !ids.length || new Set(ids).size !== ids.length) throw Error();
+      if (!this.directory || new Set(ids).size !== ids.length) throw Error();
       if (!(await this.adapter.exists(this.directory)))
         await this.adapter.mkdir(this.directory);
       if ((await this.adapter.exists(path)) && (await this.adapter.read(path)) === data)

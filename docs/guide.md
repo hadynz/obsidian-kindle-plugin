@@ -16,7 +16,13 @@ Choose your store under **Settings → Kindle Highlights → Sync → Amazon reg
 
 For Poland, choose **Poland (amazon.pl)**. Kindle books and sign-in use Amazon.com, so you should see your highlights in [Kindle Notebook](https://read.amazon.com/notebook). If your Kindle books are registered to another store, choose that store instead.
 
-Select **Amazon Kindle** and sign in when prompted. The plugin reads the books and annotations available in Kindle Notebook. A book in your Kindle library may have no entry in the notebook. For personal documents, try one of the file imports below.
+Select **Amazon Kindle** and sign in when prompted. By default, **Books with highlights** imports the highlights and notes available in Kindle Notebook. For personal documents, try one of the file imports below.
+
+To include ebooks without highlights, open **Settings → Kindle Highlights → Sync → Books to import** and choose **All books in my Kindle library**. The next Amazon sync can create many book notes, including unread ebooks. The library search skips samples. Kindle Notebook still supplies any annotations from samples or books you’ve returned.
+
+You can write in a book note before making your first highlight. When the book appears in Kindle Notebook, sync adds the highlight to that book using its existing layout. Switching back to **Books with highlights** keeps the notes already in your vault.
+
+If Amazon can’t load the full library, sync continues with Kindle Notebook. Choose **Retry sync** to check the library again.
 
 Enable **Sync on startup** to check Amazon when Obsidian opens. To stop an import, choose **Cancel sync**. Notes already saved stay in your vault.
 
@@ -72,7 +78,7 @@ This applies to new books across Amazon, My Clippings and Kindle HTML. A book wi
 
 Select a group such as **Updated** or **Unchanged**, or search by title, author, ASIN or note path. Select a book to see how the plugin chose its note, how many highlights it found and how many it added. **Open note** takes you to the Markdown file.
 
-For Amazon, **First seen** identifies the notebook page where the book appeared. If the annotation date hasn’t changed, the plugin can skip the download. In that case you’ll see the reason instead of highlight counts. A retry shows only the books you retried.
+For Amazon, **First seen** identifies the notebook page where the book appeared. Books found only through the library show **Kindle library** as the source. If the annotation date hasn’t changed, the plugin can skip the download. In that case you’ll see the reason instead of highlight counts. A retry shows only the books you retried.
 
 For My Clippings, **First entry** gives the first line where the plugin recognised that book. If entries were skipped, the summary lists their starting lines.
 
@@ -93,7 +99,7 @@ Choose **Review choices**, check the summary, then select **Apply choices**. Cle
 Open **Settings → Kindle Highlights**. Settings search is available in Obsidian 1.13.0 and later.
 
 - **Library** controls the folder and filename. You can remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching ignores case and includes partial titles. You can also right-click a synced book to ignore it.
-- **Sync** controls the Amazon region, startup sync and remembered clippings file. **Download book details** fetches the ISBN, publisher and page count from Amazon product pages when a template needs them.
+- **Sync** controls the Amazon region, books to import, startup sync and remembered clippings file. **Download book details** fetches the ISBN, publisher and page count from Amazon product pages when a template needs them.
 - **Notes and highlights** controls the style and spacing of passages, personal notes, Kindle links, book details, Chinese line breaks and block IDs. For a blank line between passages, set **Between highlights** to **Space**.
 - **Templates** lets you customise filenames, book notes and individual highlights with [Nunjucks](https://mozilla.github.io/nunjucks/). Choose **Use template** to activate your draft. **Use built-in format** switches back to the standard controls. **Load saved template** reopens your custom draft.
 
@@ -138,7 +144,7 @@ If you [report an issue](https://github.com/hadynz/obsidian-kindle-plugin/issues
 
 ## Network and file access
 
-- **Amazon.** The plugin signs in to the selected regional store and reads Kindle Notebook. It can also load book covers and optional details from Amazon. Other plugins, including plugins in other vaults, may be able to access the Amazon session until it expires. Select **Settings → Kindle Highlights → Sync → Sign out** after importing, or use a file import. Read [Obsidian’s guidance on plugin security](https://obsidian.md/help/plugin-security).
+- **Amazon.** The plugin signs in to the selected regional store and reads Kindle Notebook. Choosing **All books in my Kindle library** also requests the ebook list from the regional Kindle reader. The plugin can also load book covers and optional details from Amazon. Other plugins, including plugins in other vaults, may be able to access the Amazon session until it expires. Select **Settings → Kindle Highlights → Sync → Sign out** after importing, or use a file import. Read [Obsidian’s guidance on plugin security](https://obsidian.md/help/plugin-security).
 - **Local files.** File imports read the files you choose, which can be outside your vault. If you enable **Remember the last file** for My Clippings, the plugin stores a file handle locally on that device. It requests read access only. The handle stays out of synced settings. The plugin searches your selected destination for existing notes.
 - **Logs and templates.** **Copy log** writes to your clipboard only when you choose it. The plugin does not read the clipboard. Templates compile locally. Only use templates you trust.
 - **re:read.** The sync window and settings link to the iPhone app’s website with `utm_source=obsidian`. The link contains no book, vault or account details.

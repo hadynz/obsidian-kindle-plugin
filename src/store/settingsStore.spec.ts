@@ -185,3 +185,14 @@ describe('source history', () => {
     expect(get(settingsStore).lastSyncDate).toBeUndefined();
   });
 });
+
+it('keeps library-wide imports opt-in for new and upgraded vaults and remembers the choice', async () => {
+  await load(null);
+  expect(get(settingsStore).amazonBooks).toBe('highlights');
+  const plugin = await load({ amazonRegion: 'UK' });
+  expect(get(settingsStore).amazonBooks).toBe('highlights');
+  actions.setAmazonBooks('all');
+  await Promise.resolve();
+  await load(plugin.saveData.mock.calls[0][0]);
+  expect(get(settingsStore).amazonBooks).toBe('all');
+});

@@ -50,9 +50,10 @@ export default class SyncModal extends Modal {
         app: this.app,
         manager: this.props.manager,
         onRetry: () => {
-          const { syncMode, erroredJobs } = get(store);
+          const { syncMode, erroredJobs, run } = get(store);
           if (syncMode === 'kindle-html') this.chooseHtml();
           else if (syncMode === 'my-clippings') this.props.onMyClippingsSync();
+          else if (run?.warning) this.props.onOnlineSync();
           else
             this.props.onOnlineSync(
               erroredJobs.flatMap(({ book }) => (book.asin ? [book.asin] : []))

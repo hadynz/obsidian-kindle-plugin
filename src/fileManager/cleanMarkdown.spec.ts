@@ -578,3 +578,33 @@ it.each([true, false])(
     expect(await sync([passage, earlier])).toBe(0);
   }
 );
+
+it('keeps a library-only note and personal edits when the first highlight arrives', async () => {
+  const { sync, records, manager } = setup();
+  const incoming: Book = { ...book, amazonSource: 'library' };
+  await sync([]);
+  expect(records).toHaveLength(0);
+  await sync([], incoming);
+  expect(records).toHaveLength(1);
+  expect(records[0].text).toContain('kindle-highlightsCount: 0');
+  records[0].text += '\nMy reading log\n';
+  const original = records[0].text;
+  expect((await manager().planAmazonSync([incoming])).books).toHaveLength(0);
+  expect(records[0].text).toBe(original);
+  expect(await sync([passage])).toBe(1);
+  expect(await sync([passage])).toBe(0);
+  expect(records).toHaveLength(1);
+  expect(records[0].text).toContain('My reading log');
+  expect(records[0].text).toContain('kindle-highlightsCount: 1');
+});
+
+it('does not mistake unavailable annotations for a book with no highlights', async () => {
+  const { manager, records } = setup();
+  const incoming: Book = { ...book, amazonSource: 'both' };
+  const session = manager();
+  const run = new SyncRun('amazon', 'Books');
+  const outcome = run.record(incoming);
+  outcome.unavailable = 1;
+  await session.syncBook(incoming, [], await session.indexVault([incoming]), outcome);
+  expect(records).toHaveLength(0);
+});

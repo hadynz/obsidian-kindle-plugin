@@ -30,6 +30,8 @@ Bring your Kindle highlights and personal notes into [Obsidian](https://obsidian
 | A Kindle e-reader                                                        | **My Clippings.txt**            | Connect it by USB and select `My Clippings.txt` from the device. This can include books you added yourself.                     |
 | Notebooks exported from a Kindle app                                     | **Kindle HTML export** (3.7.0+) | Select one or more `.html` or `.htm` files. Each file should contain one book with English **Highlight** and **Note** headings. |
 
+To import ebooks without highlights, choose **Settings → Kindle Highlights → Sync → Books to import → All books in my Kindle library**. This includes unread ebooks. [How library sync works](docs/guide.md#amazon-kindle).
+
 Both file imports work without an Amazon sign-in. If a personal document is missing from Kindle Notebook, try exporting it from your Kindle app or using your e-reader’s clippings file.
 
 ## Make the notes yours

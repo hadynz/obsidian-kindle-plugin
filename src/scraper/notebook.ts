@@ -56,7 +56,7 @@ export function cursor(dom: Document, field: string): string {
   return value;
 }
 
-async function request(url: string): Promise<Document> {
+async function request(url: string): Promise<string> {
   const session = amazonSession();
   if (!session.fetch)
     throw new NotebookError('Update the Obsidian desktop installer to sync with Amazon.');
@@ -72,31 +72,16 @@ async function request(url: string): Promise<Document> {
     throw new NotebookError(
       `Amazon could not load the notebook (HTTP ${response.status}). Try again later.`
     );
-  const dom = parseHtml(await response.text());
-  if (dom.querySelector('#captchacharacters, form[action*="validateCaptcha"]')) {
-    throw new NotebookError(
-      'Amazon requires a CAPTCHA. Open the Kindle notebook and try again.'
-    );
-  }
-  if (
-    dom.querySelector('input[type=password], form[name="signIn"], #ap_email, #ap_password')
-  ) {
-    throw new NotebookError(signIn);
-  }
-  return dom;
+  return response.text();
 }
 
-// Use the login window's cookie partition without opening a window per page.
-// The renderer can't pass an AbortSignal across Electron's remote bridge.
-export async function notebookPage(
-  query = '',
-  region = currentAmazonRegion()
-): Promise<Document> {
+// Both Kindle endpoints use the same login partition and cancellation deadline.
+export async function kindleResponse(url: string): Promise<string> {
   let deadline: number | undefined;
   let cancel: (() => void) | undefined;
   try {
-    const dom = await Promise.race([
-      request(region.notebookUrl + query),
+    return await Promise.race([
+      request(url),
       new Promise<never>((_, reject) => {
         cancel = () => reject(new NotebookError('Sync cancelled.'));
         ee.on('syncCancelRequested', cancel);
@@ -107,8 +92,6 @@ export async function notebookPage(
         );
       }),
     ]);
-    requireNotebook(!!dom.querySelector('#kp-notebook-check-validity') === !query);
-    return dom;
   } catch (error) {
     if (error instanceof NotebookError) throw error;
     throw new NotebookError(
@@ -118,4 +101,23 @@ export async function notebookPage(
     window.clearTimeout(deadline);
     if (cancel) ee.off('syncCancelRequested', cancel);
   }
+}
+
+export async function notebookPage(
+  query = '',
+  region = currentAmazonRegion()
+): Promise<Document> {
+  const dom = parseHtml(await kindleResponse(region.notebookUrl + query));
+  if (dom.querySelector('#captchacharacters, form[action*="validateCaptcha"]')) {
+    throw new NotebookError(
+      'Amazon requires a CAPTCHA. Open the Kindle notebook and try again.'
+    );
+  }
+  if (
+    dom.querySelector('input[type=password], form[name="signIn"], #ap_email, #ap_password')
+  ) {
+    throw new NotebookError(signIn);
+  }
+  requireNotebook(!!dom.querySelector('#kp-notebook-check-validity') === !query);
+  return dom;
 }

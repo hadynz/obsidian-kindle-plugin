@@ -4,7 +4,7 @@ import type { AmazonAccount } from '~/amazonRegion';
 import AmazonLoginModal from '~/components/amazonLoginModal';
 import { ee } from '~/eventEmitter';
 import type { Book, Highlight, KindleFile } from '~/models';
-import { scrapeBooks, scrapeHighlightsForBook } from '~/scraper';
+import { kindleLibrary, scrapeBooks, scrapeHighlightsForBook } from '~/scraper';
 import { BookExportLimitError, NotebookError } from '~/scraper/notebook';
 import { settingsStore } from '~/store';
 import type { SyncManager } from '~/sync';
@@ -46,6 +46,25 @@ export default class SyncAmazon {
       }, region);
       if (task.cancelled()) return;
 
+      let warning: string | undefined;
+      if (options.amazonBooks === 'all') {
+        try {
+          const library = await kindleLibrary(region, task.cancelled);
+          if (task.cancelled()) return;
+          // Notebook wins overlaps and retains annotations from returned books.
+          for (const book of remoteBooks)
+            book.amazonSource = library.delete(book.asin) ? 'both' : 'notebook';
+          for (const book of library.values()) {
+            remoteBooks.push(book);
+            if (!targets || targets.has(book.asin)) run.record(book);
+          }
+        } catch {
+          if (task.cancelled()) return;
+          warning =
+            'Could not load the full Kindle library. Only Kindle Notebook was checked. Retry sync to include books without highlights.';
+        }
+      }
+
       const { books: planned, files } = await this.syncManager.planAmazonSync(
         remoteBooks,
         run,
@@ -64,7 +83,8 @@ export default class SyncAmazon {
       // Keep only entries in this complete notebook. Flush once per run, also
       // when interrupted, so already finished books need not be fetched again.
       const checks: BookChecks = Object.create(null) as BookChecks;
-      for (const { asin } of remoteBooks) {
+      for (const { asin, amazonSource } of remoteBooks) {
+        if (amazonSource === 'library') continue;
         if (Object.prototype.hasOwnProperty.call(previous, asin))
           checks[asin] = previous[asin];
       }
@@ -78,7 +98,7 @@ export default class SyncAmazon {
       if (task.cancelled()) return;
       if (get(settingsStore).amazonChecks !== checks)
         throw new Error('Amazon sync settings changed. Run a full sync again.');
-      run.finish(failed > 0);
+      run.finish(failed > 0, warning);
     } catch (error) {
       if (!task.cancelled()) run.stop(String(error));
     } finally {
@@ -153,20 +173,22 @@ export default class SyncAmazon {
       let highlights: Highlight[] = [];
       try {
         // Never let an earlier successful check hide a failed or interrupted retry.
-        checks[book.asin] = null;
+        const libraryOnly = book.amazonSource === 'library';
+        if (!libraryOnly) checks[book.asin] = null;
         ee.emit('syncBook', book, index);
         const checked = new Date().toISOString().slice(0, 10);
         let skipped = false;
 
-        highlights = await scrapeHighlightsForBook(
-          book,
-          () => syncCancellation.isCancelled,
-          (count) => {
-            outcome.unavailable = count;
-            skipped = true;
-          },
-          region
-        );
+        if (!libraryOnly)
+          highlights = await scrapeHighlightsForBook(
+            book,
+            () => syncCancellation.isCancelled,
+            (count) => {
+              outcome.unavailable = count;
+              skipped = true;
+            },
+            region
+          );
         if (syncCancellation.isCancelled) break;
         outcome.found = highlights.length;
         const added = await this.syncManager.syncBook(
@@ -182,7 +204,7 @@ export default class SyncAmazon {
         if (annotated && !skipped) {
           // No-op checks deliberately leave old note properties alone.
           const local =
-            added || outcome.repaired
+            added || outcome.repaired || outcome.destination?.via === 'created'
               ? annotated
               : annotationDay(files.find(book)?.book?.lastAnnotatedDate);
           checks[book.asin] = {
@@ -195,7 +217,7 @@ export default class SyncAmazon {
         syncCancellation.incrementSynced();
         run.saved(book, highlights, added);
 
-        if (index < books.length - 1) {
+        if (!libraryOnly && index < books.length - 1) {
           await new Promise((resolve) => window.setTimeout(resolve, 100));
         }
       } catch (error) {

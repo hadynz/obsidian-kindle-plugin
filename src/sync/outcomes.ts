@@ -122,13 +122,14 @@ export class SyncRun {
     this.totals.syncedCount++;
     this.totals.highlightsAdded += added;
     this.totals.highlightsSynced += found;
-    row.status = added || row.repaired ? 'updated' : 'unchanged';
+    if (target) row.destination = target;
+    const created = row.destination?.via === 'created' || row.destination?.via === 'separate';
+    row.status = added || row.repaired || created ? 'updated' : 'unchanged';
     row.found = found;
     row.added = added;
     row.reason = row.repaired
       ? 'Repaired the Kindle properties in the existing note.'
       : undefined;
-    if (target) row.destination = target;
   }
 
   fail(book: Book, reason: string): void {

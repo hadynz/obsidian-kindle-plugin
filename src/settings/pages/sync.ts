@@ -76,6 +76,24 @@ export function syncPage(
             });
         });
       }),
+      row('Books to import', (s) => {
+        s.settingEl.addClass('ks-region');
+        s.setDesc(
+          'Include unread ebooks and books without highlights by choosing the whole library. Switching back keeps existing notes.'
+        );
+        s.addDropdown((d) => {
+          d.selectEl.setAttribute('aria-label', 'Books to import');
+          d.addOption('highlights', 'Books with highlights')
+            .addOption('all', 'All books in my Kindle library')
+            .setValue(state().amazonBooks)
+            .setDisabled(syncCancellation.isActive)
+            .onChange((value) => {
+              if (!syncCancellation.isActive && (value === 'all' || value === 'highlights'))
+                actions.setAmazonBooks(value);
+              d.setValue(state().amazonBooks);
+            });
+        });
+      }),
       toggle(
         'startup',
         'Sync on startup',

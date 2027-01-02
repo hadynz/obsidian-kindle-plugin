@@ -81,7 +81,9 @@ export default class SyncManager {
         if (row.status === 'ignored' || planned.has(row.book)) continue;
         row.status = 'unchanged';
         row.reason =
-          row.book.asin && amazonChecks?.[row.book.asin]?.empty
+          row.book.amazonSource === 'library'
+            ? 'This book already has a note and does not appear in Kindle Notebook.'
+            : row.book.asin && amazonChecks?.[row.book.asin]?.empty
             ? 'The last check found no highlights. The annotation date has not changed, so the plugin skipped the download.'
             : 'The annotation date has not changed. The plugin skipped the highlight download.';
       }
@@ -110,7 +112,13 @@ export default class SyncManager {
       if (outcome) outcome.repaired = true;
       return diffs.length;
     }
-    if (!highlights.length) return 0;
+    if (
+      !highlights.length &&
+      ((book.amazonSource !== 'library' && book.amazonSource !== 'both') ||
+        result.kind === 'matched' ||
+        outcome?.unavailable)
+    )
+      return 0;
     if (outcome) outcome.destination = destination(book, result);
     if (result.kind === 'review') {
       throw new BookMatchError(result.reason, result.candidates);

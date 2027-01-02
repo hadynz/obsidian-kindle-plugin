@@ -9,6 +9,8 @@ export type Book = {
   url?: string;
   imageUrl?: string;
   lastAnnotatedDate?: Date;
+  // Discovery for this run only. Never infer membership from an annotation date.
+  amazonSource?: 'notebook' | 'library' | 'both';
 };
 
 export const highlightColors = ['pink', 'blue', 'yellow', 'orange'] as const;

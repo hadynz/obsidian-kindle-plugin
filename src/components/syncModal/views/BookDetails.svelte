@@ -53,7 +53,8 @@
   <dt>Source</dt>
   <dd>
     {run.mode === 'amazon'
-      ? 'Kindle Notebook · ' + run.region
+      ? (book.amazonSource === 'library' ? 'Kindle library · ' : 'Kindle Notebook · ') +
+        run.region
       : run.mode === 'kindle-html'
       ? 'Kindle HTML export'
       : 'My Clippings.txt'}

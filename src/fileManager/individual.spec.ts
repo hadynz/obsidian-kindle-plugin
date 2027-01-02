@@ -332,3 +332,17 @@ it('rejects invalid layout properties and missing import history before writing'
   await expect(sync([first])).rejects.toThrow(/history/);
   expect(children()).toHaveLength(1);
 });
+
+it('embeds the Base for a library-only book and creates its first passage later', async () => {
+  const { sync, file, children } = setup();
+  const kindle = { ...book, asin: 'ABCD' };
+  await sync([], { ...kindle, amazonSource: 'library' });
+  expect(file(path).text).toContain('![[Books/Book highlights.base]]');
+  expect(file(base)).toBeDefined();
+  expect(children()).toHaveLength(0);
+  file(path).text += '\nReading log\n';
+  expect(await sync([first], kindle)).toBe(1);
+  expect(await sync([first], kindle)).toBe(0);
+  expect(file(path).text).toContain('Reading log');
+  expect(children()).toHaveLength(1);
+});

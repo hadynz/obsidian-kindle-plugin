@@ -84,6 +84,7 @@ export async function writeHighlights(
   )
     throw new Error('A different file already uses ' + base + '. Rename it and try again.');
 
+  if (!rows.length) return;
   const parent = normalizePath(prefix + 'Highlights');
   const folder = normalizePath(parent + '/' + layout.folder);
   for (const dir of [parent, folder]) {

@@ -77,3 +77,17 @@ it('gives missing-book guidance specific to the source and scope', () => {
   expect(missingHint(new SyncRun('amazon', 'Books', 'amazon.com', true))).toContain('retry');
   expect(missingHint(new SyncRun('my-clippings', 'Books'))).toContain('My Clippings.txt');
 });
+
+it('reports a new library note even when no highlights were added', () => {
+  const run = new SyncRun('amazon', 'Books');
+  const row = run.record(book(1));
+  row.destination = { via: 'created', path: 'Books/Test.md' };
+  run.saved(row.book, [], 0);
+  expect(row.status).toBe('updated');
+  expect(summarise(run)).toMatchObject({
+    added: 0,
+    emptyNotes: 1,
+    title: '1 book note created',
+  });
+  expect(explain(row, run)).toContain('without highlights');
+});

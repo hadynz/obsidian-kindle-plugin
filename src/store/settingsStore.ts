@@ -28,6 +28,7 @@ export type Settings = {
   amazonChecks: BookChecks;
   bookMatches: SavedMatch[];
   amazonRegion: AmazonAccountRegion;
+  amazonBooks: 'highlights' | 'all';
   highlightsFolder: string;
   // Shelf activity includes single-note resyncs. Only completed imports
   // supply a source-specific timestamp suitable for planning a library sync.
@@ -73,6 +74,7 @@ const DEFAULT_SETTINGS: Settings = {
   amazonChecks: {},
   bookMatches: [],
   amazonRegion: 'global',
+  amazonBooks: 'highlights',
   highlightsFolder: '/',
   lastSyncMode: 'amazon',
   lastSyncBySource: {},
@@ -119,6 +121,7 @@ const createSettingsStore = () => {
 
     const settings: Settings = {
       ...data,
+      amazonBooks: previous?.amazonBooks === 'all' ? 'all' : 'highlights',
       // Only a fresh install opts in. Keep the pending setup across restarts
       // if the reader changes settings before the first import.
       createLibraryOnFirstBook: previous?.createLibraryOnFirstBook ?? previous == null,
@@ -334,6 +337,8 @@ const createSettingsStore = () => {
       setSyncOnBoot,
       setDownloadBookMetadata,
       setAmazonRegion,
+      setAmazonBooks: (amazonBooks: Settings['amazonBooks']) =>
+        store.update((state) => ({ ...state, amazonBooks })),
       setIgnoredBooks,
     },
   };
