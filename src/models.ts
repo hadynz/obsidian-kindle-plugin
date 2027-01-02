@@ -11,13 +11,16 @@ export type Book = {
   lastAnnotatedDate?: Date;
 };
 
+export const highlightColors = ['pink', 'blue', 'yellow', 'orange'] as const;
+export type HighlightColor = (typeof highlightColors)[number];
+
 export type Highlight = {
   id: string;
   text: string;
   location?: string;
   page?: string | null;
   note?: string | null;
-  color?: 'pink' | 'blue' | 'yellow' | 'orange' | null;
+  color?: HighlightColor | null;
   createdDate?: Date;
 };
 
