@@ -13,4 +13,32 @@ function normalizeLabels(labels: string): string {
   return labels.replace(labelPattern, (label) => translations[label.toLowerCase()]);
 }
 
-export const german = { normalizeLabels, page: 'Seite', location: 'Position' };
+const notebookTranslations: Record<string, string> = {
+  markierung: 'Highlight',
+  notiz: 'Note',
+  gelb: 'Yellow',
+  rosa: 'Pink',
+  blau: 'Blue',
+  orange: 'Orange',
+  seite: 'Page',
+  position: 'Location',
+};
+
+const notebookLabelPattern = new RegExp(
+  `\\b(?:${Object.keys(notebookTranslations).join('|')})\\b`,
+  'gi'
+);
+
+function normalizeNotebookHeading(heading: string): string {
+  return heading.replace(
+    notebookLabelPattern,
+    (label) => notebookTranslations[label.toLowerCase()]
+  );
+}
+
+export const german = {
+  normalizeLabels,
+  normalizeNotebookHeading,
+  page: 'Seite',
+  location: 'Position',
+};

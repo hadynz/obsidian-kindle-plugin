@@ -2,6 +2,8 @@ import type { BookHighlight, Highlight } from '~/models';
 import { parseHtml } from '~/scraper/parseHtml';
 import { hash } from '~/utils';
 
+import { normalizeHeading } from './headings';
+
 const label = (el?: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 function position(header: string) {
@@ -53,7 +55,7 @@ export function parseNotebook(html: string): BookHighlight {
       previous = undefined;
     } else if (field.classList.contains('noteHeading')) {
       if (heading) throw new Error('Missing annotation text.');
-      heading = label(field);
+      heading = normalizeHeading(label(field));
       if (!/^(Highlight|Note)\b/i.test(heading))
         throw new Error('Unsupported annotation heading.');
     } else {
