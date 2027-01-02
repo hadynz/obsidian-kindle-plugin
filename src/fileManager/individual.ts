@@ -6,18 +6,25 @@ import {
   highlightsBase,
   highlightStem,
   individualRenderer,
-  renderIndividual,
 } from '~/rendering/individual';
 import type { ImportSettings } from '~/sync/importSettings';
 import { readFrontmatter } from '~/utils/frontmatter';
 
-function baseContent(): string {
+export async function ensureFolder(vault: Vault, path: string): Promise<void> {
+  const item = vault.getAbstractFileByPath(path);
+  if (!item) await vault.createFolder(path);
+  else if (!(item instanceof TFolder)) throw new Error('Expected a folder at ' + path + '.');
+}
+
+function baseContent(legacy = false): string {
   return stringifyYaml({
     filters: {
       and: [
         'file.ext == "md"',
         'file.hasProperty("kindle-highlightId")',
-        'note.book == this.file.asLink()',
+        legacy
+          ? 'note.book == this.file.asLink()'
+          : 'this.file.ext == "base" || note.book == this.file.asLink()',
       ],
     },
     formulas: { Passage: 'file.asLink(note.passage)' },
@@ -36,6 +43,15 @@ function baseContent(): string {
       },
     ],
   });
+}
+
+// Upgrade only the exact original generated file. Readers own their views.
+export async function upgradeHighlightsBase(vault: Vault, destination: string): Promise<void> {
+  const file = vault.getFileByPath(normalizePath(destination + '/' + highlightsBase));
+  if (!file) return;
+  const original = await vault.cachedRead(file);
+  if (original.replace(/\r\n/g, '\n') !== baseContent(true)) return;
+  await vault.process(file, (current) => (current === original ? baseContent() : current));
 }
 
 export function validateLinkPath(path: string): void {
@@ -57,7 +73,8 @@ export async function writeHighlights(
 ): Promise<void> {
   validateLinkPath(path);
   // A direct resync can target a book outside today's destination.
-  const prefix = path.slice(0, path.lastIndexOf('/') + 1);
+  const directory = path.slice(0, path.lastIndexOf('/') + 1);
+  const prefix = layout.inBooks ? directory.replace(/(^|\/)Books\/$/, '$1') : directory;
   const base = normalizePath(prefix + highlightsBase);
   const existing = vault.getAbstractFileByPath(base);
   if (!existing) await vault.create(base, baseContent());
@@ -71,12 +88,10 @@ export async function writeHighlights(
   const folder = normalizePath(parent + '/' + layout.folder);
   for (const dir of [parent, folder]) {
     if (cancelled()) return;
-    const item = vault.getAbstractFileByPath(dir);
-    if (!item) await vault.createFolder(dir);
-    else if (!(item instanceof TFolder)) throw new Error('Expected a folder at ' + dir + '.');
+    await ensureFolder(vault, dir);
   }
 
-  const highlightRenderer = individualRenderer(settings);
+  const renderNote = individualRenderer(settings);
   const saved = new Set<string>();
   const suffixes = new Map<string, number>();
   for (const row of rows) {
@@ -95,7 +110,7 @@ export async function writeHighlights(
         if (typeof id === 'string') saved.add(id);
         if (id !== row.id) continue;
       } else {
-        await vault.create(target, renderIndividual(book, path, row, highlightRenderer));
+        await vault.create(target, renderNote(book, path, row));
       }
       suffixes.set(stem, n + 1);
       break;

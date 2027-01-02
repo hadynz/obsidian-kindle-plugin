@@ -71,7 +71,9 @@ export function libraryPage(app: App, preview: PreviewPanel, refresh: Refresh): 
         const update = () => {
           s.setDesc(
             isVaultFolder(app.vault, folder())
-              ? 'New notes go to ' + folderName() + '. Existing files stay in place.'
+              ? 'New books go to ' +
+                  normalizePath(folder() + '/Books') +
+                  '. Existing files stay in place.'
               : folderName() + ' (missing)'
           );
         };

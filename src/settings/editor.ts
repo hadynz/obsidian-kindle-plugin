@@ -10,6 +10,7 @@ export const labels: Record<TemplateKey, string> = {
   fileNameTemplate: 'Filename',
   fileTemplate: 'Book',
   highlightTemplate: 'Highlight',
+  individualTemplate: 'Highlight note',
 };
 
 import { variables } from '~/rendering/fields';
@@ -60,6 +61,8 @@ export class TemplateEditor {
         'Use {{ title }} for the formatted title or {{ longTitle }} for the original. The plugin adds .md.',
       fileTemplate:
         'Include {{ highlights }} where the passages belong. This layout applies to new files.',
+      individualTemplate:
+        'Use {{ bookLink }} for the book link and {{ highlight }} for the formatted passage, or use {{ text }} and {{ note }} directly. Applies to new individual notes.',
       highlightTemplate:
         'Include {{ text }} and add your own separator. Use {{ note }} for personal notes.',
     };
@@ -69,6 +72,7 @@ export class TemplateEditor {
     const scope = {
       fileNameTemplate: 'Filenames follow your Library settings until you use a template.',
       fileTemplate: 'New notes use the built-in layout until you use a template.',
+      individualTemplate: 'The built-in note shows the book link above the formatted passage.',
       highlightTemplate: 'Highlights follow your formatting choices until you use a template.',
     };
     const edited = () => {

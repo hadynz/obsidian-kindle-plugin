@@ -14,7 +14,7 @@ export const bookFilePath = (
   settings: ImportSettings
 ): string => {
   const fileName = getRenderers(settings).fileNameRenderer.render(book, metadata);
-  return path.join(settings.highlightsFolder, fileName);
+  return path.join(settings.highlightsFolder, 'Books', fileName);
 };
 
 export const bookToFrontMatter = (book: Book, highlightsCount: number): KindleFrontmatter => {

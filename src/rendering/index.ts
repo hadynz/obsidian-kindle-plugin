@@ -2,6 +2,7 @@ import type { Settings, TemplateKey } from '~/store/settingsStore';
 
 import bookTemplate from './templates/bookTemplate.njk';
 import defaultHighlightTemplate from './templates/defaultHighlightTemplate.njk';
+import individualTemplate from './templates/individualTemplate.njk';
 import { filenameTemplates, simpleBookTemplate, simpleHighlightTemplate } from './appearance';
 import { FileNameRenderer, FileRenderer, HighlightRenderer } from './renderer';
 
@@ -20,6 +21,7 @@ export function resolveTemplates(settings: RenderSettings): Record<TemplateKey, 
     fileNameTemplate: fileNameTemplate || filenameTemplates[appearance.format],
     fileTemplate:
       fileTemplate || (appearance.legacyNote ? DefaultFileTemplate : simpleBookTemplate),
+    individualTemplate: settings.individualTemplate || individualTemplate,
     highlightTemplate:
       highlightTemplate ||
       (appearance.legacyHighlight

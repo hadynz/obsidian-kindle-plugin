@@ -6,7 +6,9 @@
 
 Open **Kindle Highlights: Sync highlights** from the command palette. Choose **Save to** to browse your vault or create a folder with **New folder**. Select **Use this folder** to confirm. Changing the destination leaves existing notes where they are.
 
-The plugin looks for existing notes in the selected folder and its subfolders. If you choose **Vault root**, it only checks top-level notes. Keep using the same destination when you switch sources so the plugin can find matching books.
+New book notes go in `Books/` under the selected destination. If you choose `Reading`, for example, you’ll find new books in `Reading/Books/`. Existing notes stay where they are.
+
+The plugin looks for existing notes in the selected folder and its subfolders. If you choose **Vault root**, it checks top-level notes and notes directly inside `Books/`. Keep using the same destination when you switch sources so the plugin can find matching books.
 
 ### Amazon Kindle
 
@@ -58,9 +60,12 @@ By default, each book gets one Markdown note. To link, tag and annotate passages
 
 This applies to new books across Amazon, My Clippings and Kindle HTML. A book with 100 highlights creates 101 Markdown notes. Existing books keep their layout and naming choice, even if you change the setting later.
 
-- Open the book note to browse its highlights in location order. Click a passage to open its note, edit the tags or add your own writing under **My thoughts**. Link to other books and passages freely. Only the **book** property determines which table contains the passage.
+- Open `Book highlights.base` directly to browse all individual highlights in the vault. A successful sync updates the original, unmodified Base from earlier versions. If you customised it, your filters and views stay intact.
+- Open the book note to browse its highlights in location order. Click a passage to open its note, edit the tags or add your own writing. Link to other books and passages freely. Only the **book** property determines which table contains the passage.
 - Individual notes live under `Highlights/<book note name>/` in the destination. For missing locations, filenames use the page number or “Highlight”. Repeated names get a numbered suffix. An attached Kindle comment stays with its passage.
-- The book template’s `{{ highlights }}` field embeds the shared `Book highlights.base`. The highlight template formats each new passage. The **passage** property supplies the text in the table. Editing the note body leaves that property unchanged.
+- The book template’s `{{ highlights }}` field embeds the shared `Book highlights.base`. The **passage** property supplies the text in the table. Editing the note body leaves that property unchanged.
+- **Templates → Highlight note** controls the body of each new individual note. The built-in template places the book link (`{{ bookLink }}`) above the formatted passage (`{{ highlight }}`). For a custom layout, use `{{ text }}`, `{{ note }}`, `{{ location }}` and other fields directly. **Use built-in format** restores the default layout. Changes apply only to newly created notes.
+- Keep the properties at the top of book and highlight notes. Sync uses them to identify notes, and Bases uses them to link passages to books. Obsidian controls how these properties appear.
 - Sync adds unseen passages and leaves existing highlight files alone, including your edits and deletions. Keep the book’s Kindle properties and [local tracking history](#back-up-your-import-history) intact. **Ignore and delete this book** leaves the individual files in your vault.
 
 ## Check a sync result

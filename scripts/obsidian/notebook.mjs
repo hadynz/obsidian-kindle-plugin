@@ -171,7 +171,7 @@ export default async (o) => {
     const initial = await notes();
     assert.equal(initial.length, 2);
     for (const x of initial) {
-      const id = x.path.split('-')[0];
+      const id = path.basename(x.path).split('-')[0];
       assert(x.content.includes('Text for ' + id + ' 1'));
     }
     console.log('two editions saved independently, pages fetched', requests);
@@ -232,7 +232,7 @@ export default async (o) => {
     console.log('files after cold cache', after.length);
     assert.equal(after.length, 2);
     for (const x of after) {
-      const id = x.path.split('-')[0];
+      const id = path.basename(x.path).split('-')[0];
       assert(x.content.includes('owner: sample') && x.content.includes('My own notes'));
       assert(x.content.includes('Text for ' + id + ' 2'));
       assert.equal(x.content.split('Text for ' + id + ' 1').length, 2);
@@ -307,10 +307,11 @@ export default async (o) => {
 
     // Simulate a note created by the older plugin. Preserve the user's block links.
     await o.evaluate(String.raw`
-      const f = app.vault.getMarkdownFiles().find(f => f.path.startsWith('ONE-'));
+      const f = app.vault.getMarkdownFiles().find(f => f.path.startsWith('Books/ONE-'));
       await app.vault.modify(f, (await app.vault.read(f)).replace(/(\^ref-\d+)-[\w-]+$/gm, '$1'));
     `);
-    const one = async () => (await notes()).find((n) => n.path.startsWith('ONE-')).content;
+    const one = async () =>
+      (await notes()).find((n) => n.path.startsWith('Books/ONE-')).content;
     const legacy = (await one()).match(/\^ref-\d+$/gm);
     assert.equal(legacy.length, 2);
     for (revision = 1; revision <= 3; revision++) {
@@ -331,7 +332,7 @@ export default async (o) => {
 
     // A copied Kindle note is ambiguous even when the titles and ASIN agree.
     await o.evaluate(`
-      const original = app.vault.getMarkdownFiles().find(f => f.path.startsWith('ONE-'));
+      const original = app.vault.getMarkdownFiles().find(f => f.path.startsWith('Books/ONE-'));
       await app.vault.create('Duplicate.md', await app.vault.read(original));
     `);
     const duplicated = await notes();
@@ -351,7 +352,7 @@ export default async (o) => {
     await click('Review matches');
     await o.expect('matching · 0 new');
     await o.evaluate(
-      `const select=document.querySelector('.book-review select'); if(select.options.length!==2)throw Error('Expected two targets');select.selectedIndex=[...select.options].findIndex(e=>e.textContent.startsWith('ONE-')); select.dispatchEvent(new Event('change'));`
+      `const select=document.querySelector('.book-review select'); if(select.options.length!==2)throw Error('Expected two targets');select.selectedIndex=[...select.options].findIndex(e=>e.textContent.includes('ONE-')); select.dispatchEvent(new Event('change'));`
     );
     await o.expect('matching · 0 new');
     // Let the previous direct-resync notices disappear before capturing the modal.
@@ -383,7 +384,8 @@ export default async (o) => {
     await o.expect('Retry failed books');
     await o.expect('Location 1237');
     assert.equal(await one(), original);
-    const two = async () => (await notes()).find((n) => n.path.startsWith('TWO-')).content;
+    const two = async () =>
+      (await notes()).find((n) => n.path.startsWith('Books/TWO-')).content;
     const later = await two();
     assert(later.includes('Text for TWO 6'));
     await o.until(

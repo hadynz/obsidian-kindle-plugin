@@ -1,11 +1,6 @@
 import type { BookHighlight } from '~/models';
 import { getRenderers } from '~/rendering';
-import {
-  baseEmbed,
-  highlightStem,
-  individualRenderer,
-  renderIndividual,
-} from '~/rendering/individual';
+import { baseEmbed, highlightStem, individualRenderer } from '~/rendering/individual';
 import type { Settings, TemplateKey } from '~/store/settingsStore';
 import { HighlightIdBlockRefPrefix } from '~/utils/kindleId';
 
@@ -27,6 +22,7 @@ export function renderSample(
     const { book, metadata, highlights } = entry;
     const details = settings.downloadBookMetadata ? metadata : undefined;
     const filename = fileNameRenderer.render(book, details);
+    const bookPath = 'Books/' + filename;
     const md = fileRenderer.render({ ...entry, metadata: details });
     const draft = editing && settings[editing];
     if (draft !== undefined && !draft.trim())
@@ -50,7 +46,10 @@ export function renderSample(
     )
       throw Error('Include {{ text }} so sync can identify each highlight.');
 
-    if (settings.individualHighlights && highlights.length) {
+    if (
+      (settings.individualHighlights || editing === 'individualTemplate') &&
+      highlights.length
+    ) {
       const folder = settings.highlightsFolder === '/' ? '' : settings.highlightsFolder + '/';
       const note = fileRenderer.renderWithHighlights(
         { ...entry, metadata: details },
@@ -64,16 +63,16 @@ export function renderSample(
         settings.appearance.cleanup
       );
       return {
-        filename,
+        filename: bookPath,
         md: note,
         error: '',
         highlight: {
           filename: 'Highlights/' + filename.slice(0, -3) + '/' + stem + '.md',
-          md: renderIndividual(book, folder + filename, first, individualRenderer(settings)),
+          md: individualRenderer(settings)(book, folder + bookPath, first),
         },
       };
     }
-    return { filename, md, error: '' };
+    return { filename: bookPath, md, error: '' };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

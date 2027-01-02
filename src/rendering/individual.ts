@@ -1,9 +1,8 @@
 import type { Book, Highlight, HighlightFilename } from '~/models';
-import { getRenderers } from '~/rendering';
+import { getRenderers, resolveTemplates } from '~/rendering';
 import { withoutParentheses } from '~/rendering/appearance';
-import type { HighlightRenderer } from '~/rendering/renderer';
 import { sanitizeForObsidian } from '~/rendering/renderer/fileNameRenderer';
-import type { ImportSettings } from '~/sync/importSettings';
+import type { Settings, TemplateKey } from '~/store/settingsStore';
 import { writeFrontmatter } from '~/utils/frontmatter';
 import { startLocation } from '~/utils/highlightIdentity';
 
@@ -37,37 +36,29 @@ export function bookLink(path: string): string {
 }
 
 export function individualRenderer(
-  settings: Pick<
-    ImportSettings,
-    'appearance' | 'fileNameTemplate' | 'fileTemplate' | 'highlightTemplate'
-  >
-): HighlightRenderer {
-  return getRenderers({
+  settings: Pick<Settings, TemplateKey | 'appearance'>
+): (book: Book, path: string, highlight: Highlight) => string {
+  const template = resolveTemplates(settings).individualTemplate;
+  const { highlightRenderer } = getRenderers({
     ...settings,
     appearance: { ...settings.appearance, separator: 'Space' },
     includeBlockIds: false,
-  }).highlightRenderer;
-}
-
-export function renderIndividual(
-  book: Book,
-  path: string,
-  h: Highlight,
-  renderer: HighlightRenderer
-): string {
-  const link = bookLink(path);
-  const passage = (h.text || h.note || '').replace(/\s+/g, ' ').trim();
-  const location = startLocation(h.location);
-  const body = renderer.render(h, book).trim();
-  const label = sanitizeForObsidian(book.title) || 'Book';
-  const backlink = link.slice(0, -2) + '|' + label + ']]';
-  return writeFrontmatter(backlink + '\n\n' + body + '\n\n## My thoughts\n\n', {
-    'kindle-highlightId': h.id,
-    book: link,
-    author: book.author || '',
-    passage,
-    location: location ? Number(location) : null,
-    ...(h.page ? { page: h.page } : {}),
-    tags: [],
   });
+  return (book: Book, path: string, h: Highlight): string => {
+    const link = bookLink(path);
+    const passage = (h.text || h.note || '').replace(/\s+/g, ' ').trim();
+    const location = startLocation(h.location);
+    const label = sanitizeForObsidian(book.title) || 'Book';
+    const backlink = link.slice(0, -2) + '|' + label + ']]';
+    const body = highlightRenderer.renderNote(template, backlink, h, book);
+    return writeFrontmatter(body, {
+      'kindle-highlightId': h.id,
+      book: link,
+      author: book.author || '',
+      passage,
+      location: location ? Number(location) : null,
+      ...(h.page ? { page: h.page } : {}),
+      tags: [],
+    });
+  };
 }

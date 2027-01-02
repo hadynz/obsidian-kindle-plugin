@@ -156,7 +156,15 @@ export class PreviewPanel {
           const settings = editor ? editor.preview(current) : current;
           const sample = renderSample(this.preview.entry, settings, editor?.key);
           editor?.validate(sample.error);
-          if (target) this.preview.display(target, settings, refresh, sample, editor?.changed);
+          if (target)
+            this.preview.display(
+              target,
+              settings,
+              refresh,
+              sample,
+              editor?.changed,
+              editor?.key === 'individualTemplate'
+            );
         };
         this.refresh = refresh;
         if (controls) {

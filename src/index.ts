@@ -7,6 +7,7 @@ import SyncModal from '~/components/syncModal';
 import { store as syncModalStore } from '~/components/syncModal/store';
 import { ee } from '~/eventEmitter';
 import FileManager from '~/fileManager';
+import { upgradeHighlightsBase } from '~/fileManager/individual';
 import { basesEnabled, setupLibrary } from '~/library';
 import { registerNotifications } from '~/notifications';
 import { SettingsTab } from '~/settings';
@@ -59,6 +60,13 @@ export default class KindlePlugin extends Plugin {
         console.warn('Kindle: Live Preview block ID hiding unavailable', error);
       }
     }
+
+    ee.on('syncSessionSuccess', ({ folder }) => {
+      if (!basesEnabled(this.app)) return;
+      void upgradeHighlightsBase(this.app.vault, folder).catch(() => {
+        new Notice('Could not update Book highlights.base. Check the file and sync again.');
+      });
+    });
 
     this.syncAmazon = new SyncAmazon(this.syncManager);
     this.syncClippings = new SyncClippings(this.syncManager);

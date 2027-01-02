@@ -28,9 +28,23 @@ const common = [
 type Tokens = {
   [K in TemplateKey]: (
     | TemplateFields[K]
-    | (K extends 'highlightTemplate' ? 'createdDate | date("DD-MM-YYYY")' : never)
+    | (K extends 'highlightTemplate' | 'individualTemplate'
+        ? 'createdDate | date("DD-MM-YYYY")'
+        : never)
   )[];
 };
+const highlightFields: Tokens['highlightTemplate'] = [
+  'text',
+  'note',
+  'location',
+  'page',
+  'appLink',
+  'color',
+  'createdDate',
+  'createdDate | date("DD-MM-YYYY")',
+  'id',
+  ...common,
+];
 export const variables: Tokens = {
   fileNameTemplate: [...common, 'shortTitle', 'asin', ...fileNameFields],
   fileTemplate: [
@@ -43,16 +57,6 @@ export const variables: Tokens = {
     'imageUrl',
     ...noteFields,
   ],
-  highlightTemplate: [
-    'text',
-    'note',
-    'location',
-    'page',
-    'appLink',
-    'color',
-    'createdDate',
-    'createdDate | date("DD-MM-YYYY")',
-    'id',
-    ...common,
-  ],
+  highlightTemplate: highlightFields,
+  individualTemplate: ['bookLink', 'highlight', ...highlightFields],
 };

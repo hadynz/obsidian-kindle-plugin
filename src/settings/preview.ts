@@ -30,7 +30,8 @@ export class Preview {
     settings: Settings,
     refresh: () => void,
     sample: Sample,
-    draft = false
+    draft = false,
+    highlightOnly = false
   ): void {
     this.clear();
     parent.empty();
@@ -80,17 +81,18 @@ export class Preview {
       paper.createDiv({ cls: 'ks-problem', text: sample.error });
       return;
     }
-    this.renderFile(
-      paper,
-      settings,
-      sample.filename,
-      this.source || !sample.highlight
-        ? sample.md
-        : sample.md.replace(
-            baseEmbed(settings.highlightsFolder),
-            '*Book highlights · ' + String(this.entry.highlights.length) + ' rows*'
-          )
-    );
+    if (!highlightOnly || !sample.highlight)
+      this.renderFile(
+        paper,
+        settings,
+        sample.filename,
+        this.source || !sample.highlight
+          ? sample.md
+          : sample.md.replace(
+              baseEmbed(settings.highlightsFolder),
+              '*Book highlights · ' + String(this.entry.highlights.length) + ' rows*'
+            )
+      );
     if (sample.highlight)
       this.renderFile(paper, settings, sample.highlight.filename, sample.highlight.md);
   }

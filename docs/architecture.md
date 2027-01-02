@@ -15,7 +15,7 @@
 
 The sync window reads cached note counts for the selected destination. It shows up to five recently modified books with local illustrations when Kindle cover images are missing. Clicking the Re:read link opens its homepage with the fixed referral tag `utm_source=obsidian`. The link includes no vault or user data. Dismissal applies only to Shelf. The settings home always includes the re:read banner above the navigation rows. The About group links to the release notes, documentation and support options.
 
-**Save to** and **Settings → Browse** use the same picker. Search matches full paths across the vault. **New folder** creates a child in the current folder and enters it. **Use this folder** saves the destination for future syncs and clears per-book checks and the previous sync time when the path changes. Cancelling leaves created folders in place. Existing notes stay where they are. As before, vault root includes only top-level notes, while a named destination includes nested notes.
+**Save to** and **Settings → Browse** use the same picker. Search matches full paths across the vault. **New folder** creates a child in the current folder and enters it. **Use this folder** saves the destination for future syncs and clears per-book checks and the previous sync time when the path changes. Cancelling leaves created folders in place. Existing notes stay where they are. New book notes go in the destination’s `Books/` folder. A vault-root import scans top-level notes and the immediate children of `Books/`. Named destinations include nested notes.
 
 Run `node scripts/obsidian/run.mjs obsidian-screenshots scripts/obsidian/shelf.mjs` after building to check populated shelves, folder changes, dismissal and missing folders with a disposable vault.
 
@@ -75,7 +75,9 @@ My Clippings keeps standalone notes, including extra notes on the same passage. 
 
 ### Individual highlight files
 
-New books can opt into individual Markdown files with a shared `Book highlights.base`. The parent keeps its normal book identity and local tracking revision, plus `kindle-highlightLayout` (filename style) and `kindle-highlightFolder` (a single folder name). Children carry `kindle-highlightId` and a wikilink in `book`. They have no book identity properties, so library and sync scans ignore them. The Base compares that link with the embedding note. Other links in a passage cannot change its membership.
+New books can opt into individual Markdown files with a shared `Book highlights.base`. The parent keeps its normal book identity and local tracking revision, plus `kindle-highlightLayout` (filename style) and `kindle-highlightFolder` (`Highlights/<name>` for books in `Books/`, a single name for older books next to `Highlights/`). Children carry `kindle-highlightId` and a wikilink in `book`. They have no book identity properties, so library and sync scans ignore them. The Base compares that link with the embedding note. Other links in a passage cannot change its membership. Opening the Base directly shows all individual passages. A successful sync upgrades the original generated Base only if its contents still match the original definition.
+
+The individual note template wraps the formatted passage and the book backlink. It can also render highlight fields directly. Sync writes the required properties separately, so omitting the backlink in the body leaves the book relationship intact.
 
 The writer stages the ID list first, creates the missing files, then commits the parent note and tracking pointer. A failed run can leave individual files on disk. A retry checks the target filenames for the same book link and highlight ID before choosing a numbered alternative. Existing files are never overwritten. The preview uses the same renderer and substitutes a row count for the embed in Live Preview.
 

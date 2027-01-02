@@ -60,11 +60,13 @@ function setup(...texts: string[]) {
   return { files, books, folder, vault, manager, cache, sync: new SyncManager(manager) };
 }
 
-it('skips non-Markdown entries and keeps the root selection shallow', async () => {
+it('checks root notes and direct children of Books without descending into other folders', async () => {
   const rootNote = Object.assign(new TFile(), { path: 'root.md', extension: 'md' });
   const ignored = Object.assign(new TFile(), { path: 'book.pdf', extension: 'pdf' });
   const { folder, books, vault } = setup(note('kindle-asin: NESTED'));
-  const root = folder([rootNote, ignored, books]);
+  const newBook = Object.assign(new TFile(), { path: 'Books/new.md', extension: 'md' });
+  const library = Object.assign(folder([newBook, books]), { path: 'Books' });
+  const root = folder([rootNote, ignored, books, library]);
   mockFolder = '/';
   try {
     const manager = new FileManager(
@@ -74,7 +76,7 @@ it('skips non-Markdown entries and keeps the root selection shallow', async () =
       } as unknown as MetadataCache
     );
     const notes = await manager.scanForSync();
-    expect(notes.map((entry) => entry.file.path)).toEqual(['root.md']);
+    expect(notes.map((entry) => entry.file.path)).toEqual(['root.md', 'Books/new.md']);
     expect(vault.getAbstractFileByPath).not.toHaveBeenCalled();
   } finally {
     mockFolder = 'Books';
@@ -258,7 +260,7 @@ it('leaves duplicate notes untouched and reports a per-book failure', async () =
 
 it('never overwrites an occupied filename or adds a timestamp', async () => {
   const { vault, sync, files } = setup('Unrelated note');
-  files[0].path = 'Books/Example.md';
+  files[0].path = 'Books/Books/Example.md';
   const plan = await sync.planAmazonSync([book]);
   await expect(sync.syncBook(book, highlights, plan.files)).rejects.toThrow('already exists');
   expect(vault.process).not.toHaveBeenCalled();

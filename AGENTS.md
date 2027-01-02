@@ -11,6 +11,12 @@ Working conventions and decisions for AI-assisted development on this repo.
 - **Stars**: 1,200+ | **Forks**: 86 | **Status**: Revived (Feb 2026 after ~3 year hiatus)
 - **Owner**: hadynz (GitHub SSH) — note: `gh` CLI may be authenticated as a different account
 
+## Guiding principles
+
+Use built-in Obsidian features, standard Markdown and documented public APIs. If Obsidian has no supported way to provide a behaviour, explain the limitation and leave it out. Do not recreate it with CSS selectors targeting Obsidian’s interface, DOM manipulation or private APIs. Keep plugin styles scoped to the plugin’s own interface.
+
+Leave property visibility to Obsidian. Never hide frontmatter on the reader’s behalf, change their display settings or provide CSS workarounds. See [Native Obsidian behaviour](docs/decisions.md#native-obsidian-behaviour).
+
 ## Quick Reference
 
 | Command         | Expected               |

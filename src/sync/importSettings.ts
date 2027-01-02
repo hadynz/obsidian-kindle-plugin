@@ -35,5 +35,6 @@ export function captureImportSettings(): ImportSettings {
     fileTemplate: s.fileTemplate,
     fileNameTemplate: s.fileNameTemplate,
     highlightTemplate: s.highlightTemplate,
+    individualTemplate: s.individualTemplate,
   };
 }

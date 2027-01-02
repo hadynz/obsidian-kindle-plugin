@@ -9,7 +9,11 @@ import type { SavedMatch } from '~/sync/syncManager/matches';
 
 import { ClippingsHandle, LocalClippingsFile } from './clippingsFile';
 
-export type TemplateKey = 'fileNameTemplate' | 'fileTemplate' | 'highlightTemplate';
+export type TemplateKey =
+  | 'fileNameTemplate'
+  | 'fileTemplate'
+  | 'highlightTemplate'
+  | 'individualTemplate';
 
 export type Settings = {
   appearance: Appearance;
@@ -34,6 +38,7 @@ export type Settings = {
   isLoggedIn: boolean;
   fileTemplate?: string;
   highlightTemplate?: string;
+  individualTemplate?: string;
   fileNameTemplate?: string;
   syncOnBoot: boolean;
   downloadBookMetadata: boolean;

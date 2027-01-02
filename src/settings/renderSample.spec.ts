@@ -22,7 +22,9 @@ it.each([true, false])(
       expect(result.error).toBe('');
       expect(result.md).toBe(fileRenderer.render(entry));
       expect(result.md).not.toContain('not active');
-      expect(result.filename).toBe(fileNameRenderer.render(entry.book, entry.metadata));
+      expect(result.filename).toBe(
+        'Books/' + fileNameRenderer.render(entry.book, entry.metadata)
+      );
       expect(result.md.includes('^ref-')).toBe(includeBlockIds);
     }
     const entry = {
@@ -69,9 +71,30 @@ it('previews the book table and a linked sample highlight without importing file
   expect(result.md).toContain('![[Reading/Book highlights.base]]');
   expect(result.md).not.toContain(entry.highlights[0].text);
   expect(result.highlight.filename).toContain('/The Way of Kings 842.md');
-  expect(result.highlight.md).toContain('[[Reading/Brandon Sanderson – The Way of Kings]]');
+  expect(result.highlight.md).toContain(
+    '[[Reading/Books/Brandon Sanderson – The Way of Kings]]'
+  );
   expect(result.highlight.md).toContain(entry.highlights[0].text);
   expect(result.highlight.md).not.toContain('^ref-');
   const alternate = renderSample(entry, { ...settings, highlightFilename: 'location' });
   expect(alternate.highlight.filename).toContain('/Loc. 842.md');
+});
+
+it('previews an individual note draft even when new books use one file', () => {
+  const settings = {
+    ...get(settingsStore),
+    individualHighlights: false,
+    individualTemplate: '{{ bookLink }}\n## My notes\n{{ highlight }}',
+  };
+  const { entry } = samples[0];
+  const result = renderSample(entry, settings, 'individualTemplate');
+  expect(result.error).toBe('');
+  expect(result.highlight.md).toContain('## My notes');
+  expect(result.highlight.md).toContain(entry.highlights[0].text);
+  expect(result.highlight.md.match(/^## .+$/gm)).toEqual(['## My notes']);
+  expect(renderSample(entry, settings).highlight).toBeUndefined();
+  expect(
+    renderSample(entry, { ...settings, individualTemplate: '{{ broken' }, 'individualTemplate')
+      .error
+  ).toBeTruthy();
 });

@@ -54,6 +54,7 @@ export type TemplateFields = {
   fileTemplate: keyof FileTemplateVariables;
   fileNameTemplate: keyof FileNameTemplateVariables;
   highlightTemplate: keyof HighlightTemplateVariables;
+  individualTemplate: keyof HighlightTemplateVariables | 'bookLink' | 'highlight';
 };
 
 export const authorsTemplateVariables = (author: string): AuthorsTemplateVariables => {
