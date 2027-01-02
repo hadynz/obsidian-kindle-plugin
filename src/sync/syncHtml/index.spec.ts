@@ -45,6 +45,42 @@ it('parses a Kindle export without carrying over HTML, scripts or styles', () =>
   ]);
 });
 
+it('parses localized German notebook headings, colors, pages and locations', () => {
+  const entry = parseNotebook(
+    book(
+      row(
+        'Markierung(<span class="annotation_yellow">Gelb</span>) - Seite 100 · Position 1195',
+        'Erster Text'
+      ) +
+        row('Notiz - Seite 100 · Position 1195', 'Meine Notiz') +
+        row(
+          'Markierung(<span class="annotation_pink">Rosa</span>) - Seite 101 · Position 1200',
+          'Zweiter Text'
+        ) +
+        row(
+          'Markierung(<span class="annotation_blue">Blau</span>) - Seite 102 · Position 1205',
+          'Dritter Text'
+        ) +
+        row(
+          'Markierung(<span class="annotation_orange">Orange</span>) - Seite 103 · Position 1210',
+          'Vierter Text'
+        )
+    )
+  );
+  expect(entry.highlights).toMatchObject([
+    {
+      text: 'Erster Text',
+      page: '100',
+      location: '1195',
+      color: 'yellow',
+      note: 'Meine Notiz',
+    },
+    { text: 'Zweiter Text', page: '101', location: '1200', color: 'pink' },
+    { text: 'Dritter Text', page: '102', location: '1205', color: 'blue' },
+    { text: 'Vierter Text', page: '103', location: '1210', color: 'orange' },
+  ]);
+});
+
 it('keeps page-only, first and unrelated notes without inventing locations', () => {
   const entry = parseNotebook(
     book(

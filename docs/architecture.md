@@ -115,7 +115,7 @@ The settings action and command both open `MigrationModal`. Only this tool scans
 
 ### Kindle HTML imports
 
-The Source menu opens a multiple-file picker. The plugin reads the selected files locally with `File.text()`, without changing the remembered My Clippings file. Each document must have a single book title and complete heading and text pairs. `src/sync/syncHtml/parseNotebook.ts` extracts text from detached documents, recognises English annotation labels and keeps page and location separate. An adjacent note with a matching location or page attaches to the passage. Other notes stay independent.
+The Source menu opens a multiple-file picker. The plugin reads the selected files locally with `File.text()`, without changing the remembered My Clippings file. Each document must have a single book title and complete heading and text pairs. `src/sync/syncHtml/parseNotebook.ts` extracts text from detached documents, recognises English and German annotation labels through language rules and keeps page and location separate. An adjacent note with a matching location or page attaches to the passage. Other notes stay independent.
 
 Within a selection, group by the existing `sourceKey` and merge overlapping snapshots using `withBlockIds`. Repeat occurrences within one export keep distinct identities. An unreadable export skips that file and marks the batch partial. My Clippings and HTML share `src/sync/importFiles.ts` for ignoring books, matching, cancellation, writes and results. Run `node scripts/obsidian/run.mjs out scripts/obsidian/html.mjs` to test a mixed selection and repeat import.
 
