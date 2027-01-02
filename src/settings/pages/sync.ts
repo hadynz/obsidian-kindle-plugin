@@ -104,7 +104,9 @@ export function syncPage(
       row('Download book details', (s) => {
         s.settingEl.dataset.key = 'metadata';
         s.addToggle((t) =>
-          t.setValue(state().downloadBookMetadata).onChange(actions.setDownloadBookMetadata)
+          t
+            .setValue(state().metadata.amazon)
+            .onChange((amazon) => actions.setMetadata({ amazon }))
         );
         return settingsStore.subscribe(() => {
           s.setDesc(

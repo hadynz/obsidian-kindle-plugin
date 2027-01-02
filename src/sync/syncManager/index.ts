@@ -3,9 +3,9 @@ import { get } from 'svelte/store';
 import type FileManager from '~/fileManager';
 import { damagedProperties } from '~/fileManager/recovery';
 import { ignoredTitle } from '~/ignoredBooks';
+import { Catalogue } from '~/metadata/catalogue';
 import type { Book, BookMetadata, Highlight, KindleFile } from '~/models';
 import { getRenderers, resolveTemplates } from '~/rendering';
-import { scrapeBookMetadata } from '~/scraper';
 import { settingsStore } from '~/store';
 import { syncCancellation } from '~/sync/syncCancellation';
 import { startLocation, withBlockIds } from '~/utils/highlightIdentity';
@@ -18,10 +18,11 @@ import { BookOutcome, destination, SyncRun } from '../outcomes';
 import { BookIndex } from './bookIndex';
 import { diffBooks } from './diffBooks';
 import { BookMatchError, PendingMatch, useSavedMatches } from './matches';
-import { templatesRequireBookMetadata } from './metadataTemplates';
+import { templateProviders } from './metadataTemplates';
 import { applyChoices, Choice, compare, Comparison, Outcome } from './review';
 
 export default class SyncManager {
+  readonly catalogue = new Catalogue();
   constructor(
     private fileManager: FileManager,
     private onBookCreated?: (folder: string) => Promise<void>
@@ -252,18 +253,28 @@ export default class SyncManager {
     book: Book,
     settings: ImportSettings
   ): Promise<BookMetadata | undefined> {
-    let metadata: BookMetadata | undefined;
-
-    try {
-      if (!settings.downloadBookMetadata || !book.asin) return;
-      const { fileTemplate, fileNameTemplate } = resolveTemplates(settings);
-      if (templatesRequireBookMetadata(fileTemplate, fileNameTemplate)) {
-        metadata = await scrapeBookMetadata(book, settings.region);
-      }
-    } catch (error) {
-      console.error(`Couldn't download metadata for ${book.title}`, error);
-    }
-
-    return metadata;
+    const templates = resolveTemplates(settings);
+    const required = templateProviders(templates.fileTemplate, templates.fileNameTemplate);
+    const apple = settings.metadata.apple && required.apple;
+    const amazon = !!book.asin && settings.metadata.amazon && required.amazon;
+    if (!apple && !amazon) return;
+    const cancelled = syncCancellation.capture();
+    const valid = () => {
+      const current = get(settingsStore);
+      return (
+        !cancelled() &&
+        (!apple || current.metadata.apple) &&
+        (!amazon || current.metadata.amazon) &&
+        settings.amazonRegion === current.amazonRegion
+      );
+    };
+    const result = await this.catalogue.lookup(
+      book,
+      settings.amazonRegion,
+      { apple, amazon },
+      valid,
+      true
+    );
+    return valid() ? result.value : undefined;
   }
 }

@@ -33,6 +33,12 @@ export type BookHighlight = {
 };
 
 export type BookMetadata = {
+  genres?: string[];
+  rating?: number;
+  ratingCount?: number;
+  publicationYear?: number;
+  description?: string;
+  appleBooksUrl?: string;
   isbn?: string;
   pages?: string;
   publicationDate?: string;

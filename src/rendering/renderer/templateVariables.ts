@@ -25,19 +25,15 @@ type FileNameTemplateVariables = CommonTemplateVariables & {
   publicationDate?: string;
 };
 
-type FileTemplateVariables = CommonTemplateVariables & {
-  asin?: string;
-  url?: string;
-  imageUrl?: string;
-  appLink?: string | null;
-  isbn?: string;
-  pages?: string;
-  publicationDate?: string;
-  publisher?: string;
-  authorUrl?: string;
-  highlightsCount: number;
-  highlights: string;
-};
+type FileTemplateVariables = CommonTemplateVariables &
+  BookMetadata & {
+    asin?: string;
+    url?: string;
+    imageUrl?: string;
+    appLink?: string | null;
+    highlightsCount: number;
+    highlights: string;
+  };
 
 type HighlightTemplateVariables = CommonTemplateVariables & {
   id: string;
@@ -126,11 +122,7 @@ export const fileTemplateVariables = (
     url: book.url,
     imageUrl: book.imageUrl,
     appLink: generateAppLink(book.asin),
-    isbn: metadata?.isbn,
-    pages: metadata?.pages,
-    publicationDate: metadata?.publicationDate,
-    publisher: metadata?.publisher,
-    authorUrl: metadata?.authorUrl,
+    ...metadata,
     highlightsCount: highlights.length,
     highlights: renderedHighlights,
   };

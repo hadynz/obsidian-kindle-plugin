@@ -196,3 +196,22 @@ it('keeps library-wide imports opt-in for new and upgraded vaults and remembers 
   await load(plugin.saveData.mock.calls[0][0]);
   expect(get(settingsStore).amazonBooks).toBe('all');
 });
+
+it('uses Apple Books only on fresh installs and retains the previous Amazon choice', async () => {
+  await load(null);
+  expect(get(settingsStore).metadata).toMatchObject({ apple: true, amazon: false });
+  for (const previous of [true, false, undefined]) {
+    await load({ downloadBookMetadata: previous } as Partial<Settings>);
+    expect(get(settingsStore).metadata).toMatchObject({
+      apple: false,
+      amazon: previous !== false,
+    });
+  }
+  actions.setMetadata({ apple: true, amazon: true, genreFormat: 'tags' });
+  await load(get(settingsStore));
+  expect(get(settingsStore).metadata).toMatchObject({
+    apple: true,
+    amazon: true,
+    genreFormat: 'tags',
+  });
+});
