@@ -7,7 +7,7 @@ import { syncCancellation } from '~/sync/syncCancellation';
 
 import type { Catalogue } from './catalogue';
 import { allFields, available, MetadataOptions, providerLabel } from './options';
-import { addMetadata } from './properties';
+import { addMetadata, missingProperties } from './properties';
 
 type Config = Pick<
   Settings,
@@ -40,7 +40,10 @@ function providers(book: Book, options: MetadataOptions) {
   const { genres, rating, publicationYear, publisher, pages } = options.fields;
   return {
     apple: options.apple && (genres || rating || publicationYear),
-    amazon: options.amazon && !!book.asin && (pages || publisher || publicationYear),
+    amazon:
+      options.amazon &&
+      /^[A-Z0-9]{10}$/i.test(book.asin ?? '') &&
+      (pages || publisher || publicationYear),
   };
 }
 
@@ -266,7 +269,12 @@ export class MetadataQueue {
         valid
       );
       if (!valid()) throw Error();
-      if (result.value) {
+      // A provider may return only a product link or template fields. Count
+      // matches against the reader's selection even if the note already has it.
+      const matched =
+        result.value &&
+        Object.keys(missingProperties({}, result.value, config.metadata)).length > 0;
+      if (matched) {
         const next = (text: string) =>
           addMetadata(file, text, book, result.value, config.metadata);
         const source = await this.app.vault.read(file);
@@ -283,7 +291,7 @@ export class MetadataQueue {
         job.attempts++;
         return;
       }
-      job.outcome = result.failed ? 'failed' : result.value ? 'matched' : 'unmatched';
+      job.outcome = result.failed ? 'failed' : matched ? 'matched' : 'unmatched';
     } catch {
       job.outcome = 'failed';
     }
