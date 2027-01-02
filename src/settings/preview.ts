@@ -1,6 +1,7 @@
-import { App, Component, MarkdownRenderer, setIcon } from 'obsidian';
+import { App, Component, MarkdownRenderer, setIcon, stringifyYaml } from 'obsidian';
 
 import { ignoredTitle } from '~/ignoredBooks';
+import { missingProperties } from '~/metadata/properties';
 import type { BookHighlight } from '~/models';
 import { baseEmbed } from '~/rendering/individual';
 import type { Settings } from '~/store/settingsStore';
@@ -91,7 +92,8 @@ export class Preview {
           : sample.md.replace(
               baseEmbed(settings.highlightsFolder),
               '*Book highlights · ' + String(this.entry.highlights.length) + ' rows*'
-            )
+            ),
+        missingProperties({}, this.entry.metadata ?? {}, settings.metadata)
       );
     if (sample.highlight)
       this.renderFile(paper, settings, sample.highlight.filename, sample.highlight.md);
@@ -101,12 +103,25 @@ export class Preview {
     paper: HTMLElement,
     settings: Settings,
     filename: string,
-    md: string
+    md: string,
+    props?: Record<string, unknown>
   ): void {
     const path = paper.createDiv({ cls: 'ks-path' });
     setIcon(path.createSpan({ cls: 'ks-icon' }), 'file-text');
     const folder = settings.highlightsFolder;
     path.createSpan({ text: (folder === '/' ? '' : folder + '/') + filename });
+    if (props && Object.keys(props).length) {
+      if (this.source) md = '---\n' + stringifyYaml(props) + '---\n' + md;
+      else {
+        const properties = paper.createDiv({ cls: 'ks-properties' }).createEl('dl');
+        for (const [key, value] of Object.entries(props)) {
+          properties.createEl('dt', { text: key });
+          properties.createEl('dd', {
+            text: Array.isArray(value) ? value.join(' · ') : String(value),
+          });
+        }
+      }
+    }
     if (this.source || !MarkdownRenderer.render) paper.createEl('pre', { text: md });
     else {
       const body = paper.createDiv({ cls: 'markdown-rendered ks-markdown' });

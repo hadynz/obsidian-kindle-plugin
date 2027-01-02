@@ -3,6 +3,8 @@
   import { openFolderPicker } from '~/components/folderPicker';
   import { isVaultFolder } from '~/components/folderPicker/folders';
   import type { SyncMode } from '~/models';
+  import { metadata } from '~/metadata';
+  import MetadataProgress from './MetadataProgress.svelte';
   import { fileStore, settingsStore } from '~/store';
   import { store } from '../store';
   import SyncStats from './SyncStats.svelte';
@@ -17,13 +19,23 @@
   $: ignored = $settingsStore.ignoredBooks?.length ?? 0;
   $: amazon = selectedMode === 'amazon';
 
+  let showActivity = false;
+  $: if ($metadata.completed < $metadata.total) showActivity = true;
+
   function start() {
     missing = !isVaultFolder(app.vault, folder);
     if (!missing) onSync(selectedMode);
   }
 </script>
 
-<SyncStats {showResults} />
+<SyncStats {showResults} compact={showActivity} />
+{#if showActivity}
+  <MetadataProgress />
+{:else if $metadata.failed.length || $metadata.unmatched.length}
+  <p class="disclosure">
+    <button on:click={() => (showActivity = true)}>View metadata activity</button>
+  </p>
+{/if}
 <div class="choices">
   <label class="row">
     <span use:setIcon={'cloud'} /> Source
@@ -52,6 +64,12 @@
 {/if}
 {#if ignored}
   <p>{ignored} {ignored === 1 ? 'book is' : 'books are'} excluded in settings.</p>
+{/if}
+{#if $metadata.apple && !$settingsStore.hasStartedSync}
+  <p class="disclosure">
+    To find metadata, the plugin sends only book titles and authors to Apple Books.
+    <button on:click={() => metadata.settings()}>Metadata settings</button>
+  </p>
 {/if}
 <button class="mod-cta sync" disabled={missing} on:click={start}>
   {#if amazon}
@@ -193,6 +211,22 @@
   }
   p[role='alert'] {
     color: var(--text-error);
+  }
+  .disclosure {
+    line-height: 1.45;
+    margin-bottom: 0;
+  }
+  .disclosure button {
+    padding: 0;
+    height: auto;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-accent);
+    font-size: inherit;
+    cursor: pointer;
+  }
+  .disclosure button:hover {
+    text-decoration: underline;
   }
   .promo {
     margin-top: 21px;

@@ -2,6 +2,7 @@
   import { settingsStore, fileStore } from '~/store';
   import { isKindleCover } from './cover';
 
+  export let compact = false;
   export let showResults: (() => void) | undefined;
   const positions = [3, 1, 0, 2, 4];
   $: books = positions.map((index) => $fileStore.books[index]);
@@ -10,6 +11,7 @@
   $: last = $settingsStore.lastSyncDate;
 </script>
 
+{#if !compact}
 <div class="shelf" aria-hidden="true">
   {#each books as book, i}
     <div class="jacket" title={book?.title}>
@@ -82,6 +84,7 @@
     </div>
   {/each}
 </div>
+{/if}
 <div class="stats">
   {#if total}
     <h2>

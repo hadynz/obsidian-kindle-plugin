@@ -1,4 +1,4 @@
-import type { BookHighlight } from '~/models';
+import type { BookHighlight, BookMetadata } from '~/models';
 import { getRenderers } from '~/rendering';
 import { baseEmbed, highlightStem, individualRenderer } from '~/rendering/individual';
 import type { Settings, TemplateKey } from '~/store/settingsStore';
@@ -20,7 +20,40 @@ export function renderSample(
   try {
     const { fileNameRenderer, fileRenderer } = getRenderers(settings);
     const { book, metadata, highlights } = entry;
-    const details = settings.metadata.amazon ? metadata : undefined;
+    const details: BookMetadata = {};
+    if (metadata) {
+      const {
+        genres,
+        rating,
+        ratingCount,
+        description,
+        appleBooksUrl,
+        publicationYear,
+        isbn,
+        pages,
+        authorUrl,
+        publisher,
+        publicationDate,
+      } = metadata;
+      if (settings.metadata.amazon)
+        Object.assign(details, {
+          isbn,
+          pages,
+          authorUrl,
+          publisher,
+          publicationDate,
+          publicationYear,
+        });
+      if (settings.metadata.apple)
+        Object.assign(details, {
+          genres,
+          rating,
+          ratingCount,
+          description,
+          appleBooksUrl,
+          publicationYear,
+        });
+    }
     const filename = fileNameRenderer.render(book, details);
     const bookPath = 'Books/' + filename;
     const md = fileRenderer.render({ ...entry, metadata: details });

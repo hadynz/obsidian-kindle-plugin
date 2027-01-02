@@ -1,5 +1,5 @@
 import { addIcon, editorLivePreviewField, Notice, Plugin } from 'obsidian';
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 
 import kindleIcon from '~/assets/kindleIcon.svg';
 import { ConfirmDeleteModal } from '~/components/confirmDeleteModal';
@@ -9,9 +9,11 @@ import { ee } from '~/eventEmitter';
 import FileManager from '~/fileManager';
 import { upgradeHighlightsBase } from '~/fileManager/individual';
 import { basesEnabled, setupLibrary } from '~/library';
+import { metadata } from '~/metadata';
 import { registerNotifications } from '~/notifications';
 import { SettingsTab } from '~/settings';
 import { MigrationModal } from '~/settings/migration';
+import { MetadataModal } from '~/settings/pages/metadata';
 import { initializeStores, settingsStore } from '~/store';
 import { SyncAmazon, syncCancellation, SyncClippings, SyncManager } from '~/sync';
 
@@ -31,6 +33,7 @@ export default class KindlePlugin extends Plugin {
   private syncClippings!: SyncClippings;
   private ribbonIconEl!: HTMLElement;
   private statusBarEl!: HTMLElement;
+  private stopMetadata?: () => void;
   private storeUnsubscribe: (() => void) | undefined;
 
   public async onload(): Promise<void> {
@@ -81,7 +84,16 @@ export default class KindlePlugin extends Plugin {
       this.showSyncModal();
     });
 
-    this.storeUnsubscribe = syncModalStore.subscribe((state) => {
+    this.stopMetadata = metadata.start(
+      this.app,
+      this.fileManager,
+      this.syncManager.catalogue,
+      () => new MetadataModal(this.app).open()
+    );
+    this.storeUnsubscribe = derived([syncModalStore, metadata], ([state, activity]) => ({
+      state,
+      activity,
+    })).subscribe(({ state, activity }) => {
       const isSyncing = state.status in SYNC_STATUS_MESSAGES;
       const statusMessage = SYNC_STATUS_MESSAGES[state.status];
 
@@ -90,6 +102,11 @@ export default class KindlePlugin extends Plugin {
         this.statusBarEl.setText(`Kindle: Syncing ${progress}`);
       } else if (statusMessage) {
         this.statusBarEl.setText(statusMessage);
+      } else if (activity.completed < activity.total) {
+        const label = activity.paused ? 'Metadata paused' : 'Metadata';
+        this.statusBarEl.setText(
+          'Kindle: ' + label + ' ' + String(activity.completed) + '/' + String(activity.total)
+        );
       } else {
         this.statusBarEl?.setText('');
       }
@@ -250,6 +267,7 @@ export default class KindlePlugin extends Plugin {
 
   public onunload(): void {
     this.storeUnsubscribe?.();
+    this.stopMetadata?.();
     syncCancellation.shutdown();
     this.ribbonIconEl?.removeClass('kindle-ribbon-syncing');
     this.statusBarEl?.setText('');

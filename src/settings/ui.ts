@@ -2,7 +2,7 @@ import { App, ButtonComponent, Modal, setIcon, Setting, TextAreaComponent } from
 
 import { settingsStore } from '~/store';
 
-import { Group, group, row } from './navigation';
+import { Group, group, Row, row } from './navigation';
 
 export function button(
   parent: HTMLElement,
@@ -19,8 +19,8 @@ export function button(
   return control.buttonEl;
 }
 
-export function companion(): Group {
-  return group(undefined, {
+export function companion(): Row {
+  return {
     name: 're:read for iPhone',
     searchable: false,
     render: ({ settingEl }) => {
@@ -45,7 +45,7 @@ export function companion(): Group {
       });
       setIcon(link.createSpan({ cls: 'ks-external' }), 'external-link');
     },
-  });
+  };
 }
 
 function external(setting: Setting, title: string, url: string): void {

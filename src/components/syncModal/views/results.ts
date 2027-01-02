@@ -11,7 +11,7 @@ export const categories: Record<BookStatus, { label: string; icon: string }> = {
 
 export const method: Record<Destination['via'], string> = {
   created: 'Created a new note',
-  title: 'Matched by title and book details',
+  title: 'Matched by title and, when available, author',
   asin: 'Matched by Amazon ASIN',
   saved: 'Used a saved choice',
   chosen: 'Selected during review',

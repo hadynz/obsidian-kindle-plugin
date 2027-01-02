@@ -102,8 +102,8 @@ export function notesPage(
       ),
       toggle(
         'legacyNote',
-        'Include book details',
-        'Add a metadata section to new notes.',
+        'Include a metadata section',
+        'Show the Amazon link, author and available publication information in the body of new notes.',
         () => !!state().appearance.legacyNote,
         (legacyNote) => actions.setAppearance({ legacyNote }),
         () => !state().fileTemplate

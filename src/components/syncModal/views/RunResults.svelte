@@ -1,6 +1,8 @@
 <script lang="ts">
   import { setIcon } from 'obsidian';
   import { tick } from 'svelte';
+  import { metadata } from '~/metadata';
+  import MetadataProgress from './MetadataProgress.svelte';
   import type { BookOutcome, BookStatus, SyncRun } from '~/sync/outcomes';
   import { store } from '../store';
   import type { Book } from '~/models';
@@ -16,6 +18,7 @@
   $: previousMatches = matches.filter((m) => !run.results.has(m.book)).length;
   $: selectedMatch = matches.find((m) => m.book === selected?.book);
   export let onDone: () => void;
+  export let onBackground: () => void;
   export let onRetry: (() => void) | undefined = undefined;
   export let openNote: (path: string) => void;
 
@@ -34,7 +37,7 @@
   $: group = summary.groups.find((g) => g.status === filter);
   $: entries = search(group?.rows ?? summary.rows, query);
   $: browsing = !!(group || query.trim());
-  $: title = selected ? 'Book details' : browsing ? 'Sync results' : backTitle;
+  $: title = selected ? 'Book sync result' : browsing ? 'Sync results' : backTitle;
   $: store.title(title);
   $: canRetry =
     onRetry && !run.cancelled && !run.error && (summary.failures.length > 0 || !!run.warning);
@@ -227,10 +230,15 @@
         </div>
       {/if}
       <slot />
+      <MetadataProgress />
       <div class="actions">
-        <button class:mod-cta={!pending && !canRetry} on:click={onDone}
-          >{pending && !canRetry ? 'Review later' : 'Done'}</button
-        >
+        {#if !pending && !canRetry && !$metadata.paused && $metadata.completed < $metadata.total}
+          <button class="mod-cta" on:click={onBackground}>Continue in background</button>
+        {:else}
+          <button class:mod-cta={!pending && !canRetry} on:click={onDone}
+            >{pending && !canRetry ? 'Review later' : 'Done'}</button
+          >
+        {/if}
         {#if canRetry}<button class="mod-cta" on:click={onRetry}
             >{amazon
               ? run.warning
