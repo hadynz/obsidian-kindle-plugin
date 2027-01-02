@@ -3,6 +3,16 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.13.0
+
+### Import Kindle books without highlights
+
+Choose **Settings → Kindle Highlights → Sync → Books to import → All books in my Kindle library** to create notes for ebooks you haven’t highlighted yet, including unread books. The library search skips samples. Kindle Notebook still supplies highlights from samples and returned books.
+
+You can start writing in a book note right away. When you make your first highlight, the next sync adds it to the same book and keeps your edits. This works with both note layouts.
+
+**Books with highlights** remains the default. Switching back keeps the notes you’ve already imported.
+
 ## 3.12.1
 
 ### German Kindle HTML exports

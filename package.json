@@ -1,6 +1,6 @@
 {
   "name": "obsidian-kindle-plugin",
-  "version": "3.12.1",
+  "version": "3.13.0",
   "description": "Sync Kindle highlights and notes from Amazon or import them from My Clippings.txt and Kindle HTML exports.",
   "main": "src/index.ts",
   "repository": {
