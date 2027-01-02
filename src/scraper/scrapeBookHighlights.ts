@@ -2,8 +2,9 @@ import { currentAmazonRegion } from '~/amazonRegion';
 import { ee } from '~/eventEmitter';
 import { english } from '~/languages/english';
 import { german } from '~/languages/german';
+import type { PositionLabels } from '~/languages/notebook';
 import { polish } from '~/languages/polish';
-import type { Book, Highlight } from '~/models';
+import { Book, Highlight, highlightColors } from '~/models';
 import { br2ln, hash } from '~/utils';
 
 import {
@@ -15,11 +16,13 @@ import {
 } from './notebook';
 
 export const mapTextToColor = (highlightClasses = ''): Highlight['color'] => {
-  const matches = /\bkp-notebook-highlight-(yellow|pink|orange|blue)\b/.exec(highlightClasses);
-  return matches ? (matches[1] as Highlight['color']) : null;
+  const classes = highlightClasses.split(/\s+/);
+  return (
+    highlightColors.find((color) => classes.includes('kp-notebook-highlight-' + color)) ?? null
+  );
 };
 
-const labels = [english, german, polish];
+const labels: PositionLabels[] = [english, german, polish];
 const pageLabel = new RegExp(
   '^(?:' +
     labels.map((l) => l.page).join('|') +
