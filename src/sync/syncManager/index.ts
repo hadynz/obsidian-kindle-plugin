@@ -253,6 +253,7 @@ export default class SyncManager {
     book: Book,
     settings: ImportSettings
   ): Promise<BookMetadata | undefined> {
+    if (!settings.metadata.apple && !settings.metadata.amazon) return;
     const templates = resolveTemplates(settings);
     const required = templateProviders(templates.fileTemplate, templates.fileNameTemplate);
     const apple = settings.metadata.apple && required.apple;

@@ -24,7 +24,7 @@ let mockFolder = 'Books';
 jest.mock('~/store', () => ({
   settingsStore: {
     subscribe: (fn: (s: Record<string, unknown>) => void) => {
-      fn({ highlightsFolder: mockFolder });
+      fn({ highlightsFolder: mockFolder, metadata: { apple: false, amazon: false } });
       return jest.fn();
     },
   },
