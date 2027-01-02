@@ -65,10 +65,16 @@ export default async function (o) {
     );
     await o.sleep(850);
   };
-  const base = () =>
-    o.evaluate(
+  const base = async () => {
+    // Bases renders rows as they enter the viewport. Scroll past the book properties.
+    await o.evaluate(
+      "document.querySelector('.markdown-preview-view .bases-embed')?.scrollIntoView({block:'center'})"
+    );
+    await o.sleep(350);
+    return o.evaluate(
       "return document.querySelector('.markdown-preview-view .bases-embed')?.innerText"
     );
+  };
   const read = (p) => fs.readFileSync(path.join(o.vault, p), 'utf8');
   const first =
     entry(
@@ -103,9 +109,8 @@ export default async function (o) {
   assert.doesNotMatch(read(child), /## My thoughts/);
   assert.match(read(title), /!\[\[books\/Book highlights.base\]\]/);
   assert.match(read(child), /\[\[books\/Books\/Ada Vale – Field Notes\]\]/);
-  await o.evaluate("app.vault.setConfig('propertiesInDocument','hidden')");
   await open(title);
-  console.log(await base());
+  await o.screenshot('book-properties');
   assert.match(await base(), /2 results[\s\S]+landmark[\s\S]+trail/);
   await o.evaluate(`const f=app.vault.getFileByPath(${JSON.stringify(child)});
     await app.fileManager.processFrontMatter(f, data=>data.tags=['attention','practice']);

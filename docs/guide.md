@@ -63,7 +63,7 @@ This applies to new books across Amazon, My Clippings and Kindle HTML. A book wi
 - Individual notes live under `Highlights/<book note name>/` in the destination. For missing locations, filenames use the page number or “Highlight”. Repeated names get a numbered suffix. An attached Kindle comment stays with its passage.
 - The book template’s `{{ highlights }}` field embeds the shared `Book highlights.base`. The **passage** property supplies the text in the table. Editing the note body leaves that property unchanged.
 - **Templates → Highlight note** controls the body of each new individual note. Move or remove the **My thoughts** heading and the `{{ bookLink }}` backlink. Keep `{{ highlight }}` to use the existing highlight formatting, or use `{{ text }}`, `{{ note }}`, `{{ location }}` and other fields directly. **Use built-in format** restores the default layout. Changes apply only to newly created notes.
-- Keep the properties at the top of book and highlight notes. Sync uses them to identify notes, and Bases uses them to link passages to books. To hide properties across the vault, choose **Settings → Editor → Properties in document → Hidden**. You can still inspect them in the sidebar.
+- Keep the properties at the top of book and highlight notes. Sync uses them to identify notes, and Bases uses them to link passages to books. Obsidian controls how these properties appear.
 - Sync adds unseen passages and leaves existing highlight files alone, including your edits and deletions. Keep the book’s Kindle properties and [local tracking history](#back-up-your-import-history) intact. **Ignore and delete this book** leaves the individual files in your vault.
 
 ## Check a sync result
