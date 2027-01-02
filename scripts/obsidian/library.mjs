@@ -80,6 +80,20 @@ export default async function (o) {
     /Old Book[\s\S]*New Book[\s\S]*The Test Book[\s\S]*Another Book/
   );
   await o.screenshot('most-highlighted');
+  await o.evaluate(`await app.vault.create('Archive/Fantasy.md','---\\nkindle-asin: A111111112\\nkindle-title: The Way of Kings\\nkindle-author: Brandon Sanderson\\nkindle-rating: 4.8\\nkindle-publicationYear: 2010\\nkindle-genres: ["[[Fantasy]]", "[[Adventure]]"]\\n---\\n');
+    await app.vault.create('Archive/History.md','---\\nkindle-asin: A111111113\\nkindle-title: Midnight in Cairo\\nkindle-author: Raphael Cormack\\nkindle-rating: 4.5\\nkindle-publicationYear: 2021\\ntags: [books/history, reading]\\n---\\n');
+    await app.vault.create('Archive/Business.md','---\\nkindle-asin: A111111114\\nkindle-title: Getting Things Done\\nkindle-author: David Allen\\nkindle-genres: [Business, Productivity]\\n---\\n');`);
+  await o.expect('7 results');
+  assert.match(await view('By author'), /Ada Example/);
+  const genres = await view('By genre');
+  await o.screenshot('by-genre');
+  for (const genre of ['Fantasy', 'Adventure', 'books/history', 'Business', 'Productivity'])
+    assert.ok(genres.includes(genre), genres);
+  assert.doesNotMatch(genres, /reading|Old Book|New Book/);
+  assert.match(await view('Highest rated'), /The Way of Kings[\s\S]*Midnight in Cairo/);
+  await o.screenshot('highest-rated');
+  assert.match(await view('Recently published'), /Midnight in Cairo[\s\S]*The Way of Kings/);
+  await view('All books');
   await o.evaluate(
     `await app.fileManager.renameFile(app.vault.getFileByPath(${JSON.stringify(
       library
@@ -93,6 +107,6 @@ export default async function (o) {
       .replaceAll('The Test Book', 'Extra Book')
   );
   await sync(extra);
-  await o.expect('5 results');
+  await o.expect('8 results');
   assert.equal(exists(), false);
 }

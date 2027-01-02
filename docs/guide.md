@@ -55,6 +55,10 @@ Open the file and select a view from the menu at the top.
 - **Bookshelf** shows cards with covers when available. Opening this view can load cover images from Amazon.
 - **Recently highlighted** lists books with a known highlight date, newest first.
 - **Most highlighted** sorts books by highlight count.
+- **By author** groups books by author. **By genre** groups them by the first saved genre and shows the full list alongside it. With genre tags, it uses tags under `books/`.
+- **Highest rated** and **Recently published** sort books with a known rating or publication year, highest or newest first.
+
+If your library predates these views, rename the existing Base and choose **Create library** to generate a fresh copy. Your customised Base and notes stay intact.
 
 Bases finds book notes by their Kindle properties across your vault, including older notes and books you move. Change the views or add your own. The plugin leaves the file alone after creation, even if you rename, move or delete it. **Create library** always looks in the current highlights folder and can create another copy if you moved the original.
 
@@ -99,13 +103,45 @@ Choose **Review choices**, check the summary, then select **Apply choices**. Cle
 Open **Settings → Kindle Highlights**. Settings search is available in Obsidian 1.13.0 and later.
 
 - **Library** controls the folder and filename. You can remove text in parentheses, including full-width parentheses. To ignore books, enter one title or phrase per line. Matching ignores case and includes partial titles. You can also right-click a synced book to ignore it.
-- **Sync** controls the Amazon region, books to import, startup sync and remembered clippings file. **Download book details** fetches the ISBN, publisher and page count from Amazon product pages when a template needs them.
-- **Notes and highlights** controls the style and spacing of passages, personal notes, Kindle links, book details, Chinese line breaks and block IDs. For a blank line between passages, set **Between highlights** to **Space**.
+- **Sync** controls the Amazon region, books to import, startup sync and remembered clippings file.
+- **[Book metadata](#book-metadata)** controls the providers and properties used to organise your books.
+- **Notes and highlights** controls the style and spacing of passages, personal notes, Kindle links, a metadata section in the note body, Chinese line breaks and block IDs. For a blank line between passages, set **Between highlights** to **Space**.
 - **Templates** lets you customise filenames, book notes and individual highlights with [Nunjucks](https://mozilla.github.io/nunjucks/). Choose **Use template** to activate your draft. **Use built-in format** switches back to the standard controls. **Load saved template** reopens your custom draft.
 
 Choose **Preview** to experiment with a sample book. Switch between **Live Preview** and **Markdown**, or choose **Pop out** to keep the preview visible as you change sections. Closing settings also closes the preview.
 
 Filename and book layout changes apply to new notes. Highlight formatting applies to newly imported passages. Existing notes stay in place.
+
+## Book metadata
+
+Open **Settings → Kindle Highlights → Book metadata**. **Preview** shows a sample note and the properties your selection would add.
+
+| Provider    | How it finds a book                                                                          | Available properties                                        |
+| ----------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Apple Books | Searches by title and author in the region selected under Sync. Works with file imports too. | Genres, average reader rating out of five, publication year |
+| Amazon      | Looks up the ASIN in your regional Kindle store. Skips books without one.                    | Publisher, page count, publication year                     |
+
+New installations start with Apple Books enabled and Amazon off. Upgrades keep your previous Amazon choice, including **Off**, and leave Apple Books off. When both providers return a year, Apple Books takes priority. Turn both off to skip metadata lookups.
+
+### Choose how to save genres
+
+- **Properties** adds a list such as `Fantasy` and `Adventure` to `kindle-genres`.
+- **Tags** adds tags such as `#books/fantasy` to the note’s tags and keeps existing tags.
+- **Links** puts links such as `[[Fantasy]]` in `kindle-genres`. You can follow a link to create a genre note.
+
+The other properties are `kindle-rating`, `kindle-publicationYear`, `kindle-publisher` and `kindle-pages`. The plugin adds missing properties to book notes only. It leaves existing values, note text and individual highlight files alone. Changing a format does not convert previous values or remove old tags.
+
+### Check progress
+
+After an import or a change to your metadata choices, the plugin checks eligible book notes in your destination, including existing books. You can also choose **Fetch metadata** in settings. Ignored titles are skipped. The sync window shows the current book and progress. Choose **Continue in background** and click the Kindle status in the footer to reopen it. **Pause** and **Resume** control metadata independently of highlights. Unfinished work resumes when you reopen Obsidian.
+
+**View activity** lists unmatched books and failures. A book may have no confident match or only some properties available. The plugin retries provider errors twice. Choose **Retry failed** to try failed lookups again or **Refresh all** to recheck the library, including books without matches. Refreshing still preserves existing values.
+
+### Use metadata in a template
+
+Book note templates can use `{{ genres | default([]) | join(", ") }}`, `{{ rating }}`, `{{ ratingCount }}`, `{{ description }}`, `{{ appleBooksUrl }}` and `{{ publicationYear }}`. Amazon also supplies `isbn`, `pages`, `publicationDate`, `publisher` and `authorUrl` when available. Test optional fields with a condition such as `{% if rating %}Rated {{ rating }}/5{% endif %}`.
+
+Property switches control what gets added to the top of each note. A template can still request fields from enabled providers. Creating a new note waits for lookups the template needs. Background checks never regenerate the note body or filename.
 
 ## How Kindle Highlights remembers imports
 
@@ -144,7 +180,9 @@ If you [report an issue](https://github.com/hadynz/obsidian-kindle-plugin/issues
 
 ## Network and file access
 
-- **Amazon.** The plugin signs in to the selected regional store and reads Kindle Notebook. Choosing **All books in my Kindle library** also requests the ebook list from the regional Kindle reader. The plugin can also load book covers and optional details from Amazon. Other plugins, including plugins in other vaults, may be able to access the Amazon session until it expires. Select **Settings → Kindle Highlights → Sync → Sign out** after importing, or use a file import. Read [Obsidian’s guidance on plugin security](https://obsidian.md/help/plugin-security).
+- **Apple Books.** When enabled, the plugin sends the main title and author to Apple’s search service with a storefront country based on your region. This includes local imports. It does not send highlights, annotations, vault paths or account credentials.
+- **Metadata progress.** Obsidian stores a checkpoint on this device with book identifiers, title, author, file path and creation time, lookup outcomes, settings, pause state and last check time. It contains no passages or personal notes.
+- **Amazon.** The plugin signs in to the selected regional store and reads Kindle Notebook. Choosing **All books in my Kindle library** also requests the ebook list from the regional Kindle reader. The plugin can also load book covers and optional product metadata from Amazon. Other plugins, including plugins in other vaults, may be able to access the Amazon session until it expires. Select **Settings → Kindle Highlights → Sync → Sign out** after importing, or use a file import. Read [Obsidian’s guidance on plugin security](https://obsidian.md/help/plugin-security).
 - **Local files.** File imports read the files you choose, which can be outside your vault. If you enable **Remember the last file** for My Clippings, the plugin stores a file handle locally on that device. It requests read access only. The handle stays out of synced settings. The plugin searches your selected destination for existing notes.
 - **Logs and templates.** **Copy log** writes to your clipboard only when you choose it. The plugin does not read the clipboard. Templates compile locally. Only use templates you trust.
 - **re:read.** The sync window and settings link to the iPhone app’s website with `utm_source=obsidian`. The link contains no book, vault or account details.

@@ -40,7 +40,31 @@ it('creates one standalone Base for concurrent saves and leaves a deleted librar
     'Bookshelf',
     'Recently highlighted',
     'Most highlighted',
+    'By author',
+    'By genre',
+    'Highest rated',
+    'Recently published',
   ]);
+});
+
+it('groups and sorts metadata without excluding older notes from the main library', async () => {
+  const { app, create } = vault();
+  await getOrCreateLibrary(app, '/');
+  const [, text] = create.mock.calls[0] as [string, string];
+  const config = parseYaml(text) as { views: { name: string }[] };
+  const view = (name: string) => config.views.find((v) => v.name === name);
+  expect(view('All books')).not.toHaveProperty('filters');
+  expect(view('By author')).toMatchObject({ groupBy: { property: 'formula.Author' } });
+  expect(view('By genre')).toMatchObject({ groupBy: { property: 'formula.Genre' } });
+  for (const [name, property] of [
+    ['Highest rated', 'formula.Rating'],
+    ['Recently published', 'formula.Year'],
+  ]) {
+    expect(view(name)).toMatchObject({
+      filters: { and: [property + ' != null'] },
+      sort: [{ property, direction: 'DESC' }],
+    });
+  }
 });
 
 it('reuses an existing Base without writing to it', async () => {

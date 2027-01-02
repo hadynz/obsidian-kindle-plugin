@@ -169,3 +169,31 @@ it('never applies a delayed result after unloading', async () => {
   await tick();
   expect(process).not.toHaveBeenCalled();
 });
+
+it('does not count a provider link alone as a library match', async () => {
+  const { queue, lookup, status, process } = setup('A');
+  lookup.mockResolvedValue({
+    value: { appleBooksUrl: 'https://books.apple.com/' },
+    failed: false,
+  });
+  queue.refresh();
+  await tick();
+  expect(status()).toMatchObject({ completed: 1, unmatched: ['A'] });
+  expect(process).not.toHaveBeenCalled();
+});
+
+it('only requests Amazon product pages for valid ASINs from existing notes', async () => {
+  const { queue, files, lookup } = setup('A', 'B');
+  files[0].book.asin = 'B012345678';
+  files[1].book.asin = 'invalid/id';
+  lookup.mockResolvedValue({ failed: false });
+  queue.configure({ ...config, metadata: metadataOptions({}) });
+  await tick();
+  expect(lookup).toHaveBeenCalledTimes(1);
+  expect(lookup).toHaveBeenCalledWith(
+    files[0].book,
+    'global',
+    { apple: false, amazon: true },
+    expect.any(Function)
+  );
+});
