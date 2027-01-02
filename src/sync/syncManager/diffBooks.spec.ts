@@ -99,6 +99,22 @@ describe('per-book Amazon checks', () => {
   const check = { annotated: '2024-03-09', checked: '2024-03-11', empty: false };
   const now = new Date('2024-06-08T23:59:00Z');
 
+  it('plans a missing library note despite an old empty check and skips existing library-only books', () => {
+    const both = { ...remote, amazonSource: 'both' as const };
+    const library = {
+      ...remote,
+      amazonSource: 'library' as const,
+      lastAnnotatedDate: undefined,
+    };
+    const empty = { A: { ...check, empty: true } };
+    for (const incoming of [both, library]) {
+      expect(selectBooks([incoming], () => undefined, now, empty, now)).toEqual([incoming]);
+      expect(selectBooks([incoming], () => null, now, empty, now)).toEqual([incoming]);
+    }
+    expect(selectBooks([library], () => library, now, {}, now)).toEqual([]);
+    expect(selectBooks([remote], () => library, now, {}, now)).toEqual([remote]);
+  });
+
   it('skips a confirmed empty notebook until its date changes in either direction', () => {
     const empty = { A: { ...check, empty: true } };
     expect(selectBooks([remote], () => undefined, now, empty, now)).toEqual([]);

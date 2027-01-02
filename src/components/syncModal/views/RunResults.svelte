@@ -115,7 +115,8 @@
         <div>
           <h2>{summary.title}</h2>
           <p>
-            {count(summary.rows.length, 'book')} · {source} · {time}{#if run.cancelled || run.error || !summary.added}
+            {count(summary.rows.length, 'book')} · {source} · {time}{#if summary.emptyNotes && summary.added}
+              · {count(summary.emptyNotes, 'book note')} without highlights{:else if !summary.emptyNotes && (run.cancelled || run.error || !summary.added)}
               · {summary.added.toLocaleString()} added{/if}
           </p>
         </div>
@@ -232,7 +233,9 @@
         >
         {#if canRetry}<button class="mod-cta" on:click={onRetry}
             >{amazon
-              ? 'Retry failed books'
+              ? run.warning
+                ? 'Retry sync'
+                : 'Retry failed books'
               : html
               ? 'Choose HTML files'
               : 'Choose file again'}</button

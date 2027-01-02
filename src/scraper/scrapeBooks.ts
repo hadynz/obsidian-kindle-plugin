@@ -5,7 +5,7 @@ import { hash } from '~/utils';
 
 import { checkNextPage, cursor, notebookPage, requireNotebook } from './notebook';
 
-type AmazonBook = Book & { asin: string };
+export type AmazonBook = Book & { asin: string };
 
 export const parseAuthor = (scrapedAuthor: string): string => {
   return scrapedAuthor.replace(/.*: /, '')?.trim();

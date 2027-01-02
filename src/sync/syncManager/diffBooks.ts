@@ -74,11 +74,18 @@ export const diffBooks = (
 
   for (const book of remoteBooks) {
     const existing = find(book);
+    // A library listing has no annotation history. Only create missing notes.
+    // Never suppress the first import after opting in because of an empty check.
+    if (book.amazonSource === 'library') {
+      if (!existing) newBooks.push(book);
+      continue;
+    }
     const day = annotationDay(book.lastAnnotatedDate);
     if (book.asin && Object.prototype.hasOwnProperty.call(checks, book.asin)) {
       const check = checks[book.asin];
       if (
         existing === null ||
+        (book.amazonSource === 'both' && !existing && check?.empty) ||
         !check ||
         !matchesCheck(check, day, existing) ||
         check.checked > today

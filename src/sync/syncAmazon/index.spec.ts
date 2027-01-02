@@ -13,10 +13,12 @@ import SyncAmazon from './index';
 
 const mockLogin = jest.fn();
 const mockBooks = jest.fn();
+const mockLibrary = jest.fn();
 const mockRows = jest.fn();
 jest.mock('electron', () => ({ remote: {} }));
 jest.mock('~/components/amazonLoginModal', () => jest.fn(() => ({ doLogin: mockLogin })));
 jest.mock('~/scraper', () => ({
+  kindleLibrary: (...args: unknown[]) => mockLibrary(...args) as Promise<unknown>,
   scrapeBooks: async (discover: (entry: typeof book, page: number) => void) => {
     const books = (await mockBooks()) as (typeof book)[];
     books.forEach((b, i) => discover(b, i + 1));
@@ -36,6 +38,7 @@ const amazon = new SyncAmazon(manager as unknown as SyncManager);
 beforeEach(() => {
   jest.clearAllMocks();
   settingsStore.actions.logout();
+  settingsStore.actions.setAmazonBooks('highlights');
   manager.syncBook.mockResolvedValue(0);
   manager.planAmazonSync.mockResolvedValue({ books: [book], files: {} });
   mockLogin.mockResolvedValue(true);
@@ -366,6 +369,62 @@ it('stops after a delayed login when cancelled', async () => {
   await sync;
   expect(mockBooks).not.toHaveBeenCalled();
   expect(syncCancellation.isActive).toBe(false);
+});
+
+describe('optional Kindle library', () => {
+  const extra = { ...book, asin: 'NEW', amazonSource: 'library' as const };
+  it('does not contact the library by default', async () => {
+    await amazon.startSync();
+    expect(mockLibrary).not.toHaveBeenCalled();
+  });
+
+  it('keeps the notebook edition on overlap, retains returned books and skips annotation requests for library additions', async () => {
+    settingsStore.actions.setAmazonBooks('all');
+    const notebook = { ...book };
+    const returned = { ...book, asin: 'RETURNED' };
+    mockBooks.mockResolvedValueOnce([notebook, returned]);
+    mockLibrary.mockResolvedValueOnce(
+      new Map([
+        [book.asin, { ...extra, asin: book.asin, title: 'Other' }],
+        [extra.asin, extra],
+      ])
+    );
+    manager.planAmazonSync.mockImplementationOnce((books: unknown[]) => ({
+      books,
+      files: {},
+    }));
+    await amazon.startSync();
+    expect(mockRows.mock.calls.map(([item]): unknown => item)).toEqual([notebook, returned]);
+    expect(manager.syncBook).toHaveBeenCalledTimes(3);
+    expect(get(settingsStore).amazonChecks).not.toHaveProperty('NEW');
+    const results = get(store).run.results;
+    expect([...results.keys()]).toEqual([notebook, returned, extra]);
+    expect(results.get(extra).notebookPage).toBeUndefined();
+    expect(results.get(notebook).notebookPage).toBe(1);
+  });
+
+  it('continues notebook imports and reports an incomplete run on a library failure', async () => {
+    settingsStore.actions.setAmazonBooks('all');
+    mockLibrary.mockRejectedValueOnce(new Error('private response'));
+    const previous = get(settingsStore).lastSyncBySource.amazon;
+    await amazon.startSync();
+    expect(mockRows).toHaveBeenCalledTimes(1);
+    expect(manager.syncBook).toHaveBeenCalledTimes(1);
+    expect(get(store).run.warning).toContain('Retry sync');
+    expect(get(store).run.warning).not.toContain('private');
+    expect(get(settingsStore).lastSyncBySource.amazon).toBe(previous);
+  });
+
+  it('stops before planning on cancellation during library discovery', async () => {
+    settingsStore.actions.setAmazonBooks('all');
+    mockLibrary.mockImplementationOnce(() => {
+      syncCancellation.cancel();
+      return new Map();
+    });
+    await amazon.startSync();
+    expect(manager.planAmazonSync).not.toHaveBeenCalled();
+    expect(get(store).run.cancelled).toBe(true);
+  });
 });
 
 it('discards late notebook results and checks on plugin unload', async () => {

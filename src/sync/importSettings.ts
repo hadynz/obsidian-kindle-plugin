@@ -9,6 +9,7 @@ export type ImportSettings = Pick<
   Settings,
   | TemplateKey
   | 'highlightsFolder'
+  | 'amazonBooks'
   | 'downloadBookMetadata'
   | 'appearance'
   | 'individualHighlights'
@@ -24,6 +25,7 @@ export function captureImportSettings(): ImportSettings {
   const s = get(settingsStore);
   return {
     highlightsFolder: s.highlightsFolder,
+    amazonBooks: s.amazonBooks,
     region: AmazonRegions[s.amazonRegion] ?? AmazonRegions.global,
     ignoredBooks: [...(s.ignoredBooks ?? [])],
     bookMatches: [...(s.bookMatches ?? [])],
