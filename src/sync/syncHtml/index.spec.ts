@@ -81,6 +81,19 @@ it('parses localized German notebook headings, colors, pages and locations', () 
   ]);
 });
 
+it('keeps an English note attached when a chapter looks like a German location', () => {
+  const entry = parseNotebook(
+    book(
+      row('Highlight (Yellow) - Position 7 &gt; Page 10', 'Passage') +
+        row('Note - Page 10', 'Comment')
+    )
+  );
+
+  expect(entry.highlights).toMatchObject([
+    { text: 'Passage', page: '10', location: undefined, note: 'Comment' },
+  ]);
+});
+
 it('keeps page-only, first and unrelated notes without inventing locations', () => {
   const entry = parseNotebook(
     book(

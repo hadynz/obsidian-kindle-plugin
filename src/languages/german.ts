@@ -30,6 +30,8 @@ const notebookLabelPattern = new RegExp(
 );
 
 function normalizeNotebookHeading(heading: string): string {
+  // English chapter titles such as "Position 7" can look like German metadata.
+  if (!/^(?:Markierung|Notiz)\b/i.test(heading)) return heading;
   return heading.replace(
     notebookLabelPattern,
     (label) => notebookTranslations[label.toLowerCase()]
