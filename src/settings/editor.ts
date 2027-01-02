@@ -72,8 +72,7 @@ export class TemplateEditor {
     const scope = {
       fileNameTemplate: 'Filenames follow your Library settings until you use a template.',
       fileTemplate: 'New notes use the built-in layout until you use a template.',
-      individualTemplate:
-        'The built-in note includes a book link, the passage and a My thoughts heading.',
+      individualTemplate: 'The built-in note shows the book link above the formatted passage.',
       highlightTemplate: 'Highlights follow your formatting choices until you use a template.',
     };
     const edited = () => {

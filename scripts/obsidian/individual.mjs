@@ -87,15 +87,20 @@ export default async function (o) {
   const title = 'books/Books/Ada Vale – Field Notes.md';
   const child = 'books/Highlights/Ada Vale – Field Notes/Field Notes 48.md';
   await toggle(true);
+  await sync(first);
+  assert.match(read(child).trimEnd(), /landmark\. Loc\. 48$/);
+  await open(child);
+  await o.screenshot('default-highlight');
   await o.openSettings();
   const settings = await o.settingsWindow();
   try {
     await o.settingsPage(settings, 'Templates');
     await settings.click('.ks-types button:last-child');
     const code = await settings.evaluate("return document.querySelector('.ks-code').value");
-    assert.match(code, /## My thoughts/);
+    assert.equal(code.trimEnd(), '{{ bookLink }}\n\n{{ highlight }}');
+    await settings.screenshot('default-template');
     await settings.evaluate(
-      "const el=document.querySelector('.ks-code');el.value=el.value.replace('## My thoughts','## Questions');el.dispatchEvent(new Event('input',{bubbles:true}));"
+      "const el=document.querySelector('.ks-code');el.value=el.value.trimEnd()+'\\n\\n## Questions';el.dispatchEvent(new Event('input',{bubbles:true}));"
     );
     await settings.click('.ks-controls .mod-cta');
     await o.sleep(400);
@@ -104,9 +109,6 @@ export default async function (o) {
     settings.close();
     await o.closeSettings();
   }
-  await sync(first);
-  assert.match(read(child), /## Questions/);
-  assert.doesNotMatch(read(child), /## My thoughts/);
   assert.match(read(title), /!\[\[books\/Book highlights.base\]\]/);
   assert.match(read(child), /\[\[books\/Books\/Ada Vale – Field Notes\]\]/);
   await open(title);
@@ -125,6 +127,10 @@ export default async function (o) {
   await sync(next);
   await sync(next);
   assert.equal(read(child), edited);
+  assert.match(
+    read('books/Highlights/Ada Vale – Field Notes/Field Notes 14.md'),
+    /## Questions/
+  );
   assert.match(read('books/Books/Ada Vale – Letters.md'), /A single book note/);
   await open(title);
   assert.match(await base(), /3 results[\s\S]+birds[\s\S]+landmark[\s\S]+trail/);

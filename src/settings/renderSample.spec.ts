@@ -91,7 +91,7 @@ it('previews an individual note draft even when new books use one file', () => {
   expect(result.error).toBe('');
   expect(result.highlight.md).toContain('## My notes');
   expect(result.highlight.md).toContain(entry.highlights[0].text);
-  expect(result.highlight.md).not.toContain('My thoughts');
+  expect(result.highlight.md.match(/^## .+$/gm)).toEqual(['## My notes']);
   expect(renderSample(entry, settings).highlight).toBeUndefined();
   expect(
     renderSample(entry, { ...settings, individualTemplate: '{{ broken' }, 'individualTemplate')

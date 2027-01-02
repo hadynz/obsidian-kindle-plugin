@@ -101,9 +101,9 @@ it('embeds one shared Base and keeps child notes out of book matching', async ()
     location: 40,
     tags: [],
   });
-  expect(child.content).toContain('Attached');
-  expect(child.content).toContain('## My thoughts');
-  expect(child.content).not.toContain('^ref-');
+  expect(child.content.trimEnd()).toBe(
+    '[[Books/Books/Ada – Field Notes|Field Notes]]\n\nA trail Loc. 40-42\n\n> [!note] My note\n> Attached'
+  );
   expect((await manager().indexVault([book])).match(book)).toMatchObject({
     kind: 'matched',
     item: { file: { path } },
@@ -204,7 +204,7 @@ it('uses the captured settings, including templates, for a whole import', async 
   expect(get(settingsStore).individualHighlights).toBe(false);
 });
 
-it('lets the note template replace the backlink and heading without changing existing notes', async () => {
+it('restores the built-in note layout without changing existing notes', async () => {
   const { sync, children } = setup();
   settingsStore.actions.setTemplate(
     'individualTemplate',
@@ -229,7 +229,9 @@ it('lets the note template replace the backlink and heading without changing exi
   );
   settingsStore.actions.setTemplate('individualTemplate');
   await sync([middle, first, tied]);
-  expect(children()[2].text).toContain('## My thoughts');
+  expect(readFrontmatter(children()[2].text).content.trimEnd()).toBe(
+    '[[Books/Books/Ada – Field Notes|Field Notes]]\n\nMore Loc. 40'
+  );
 });
 
 it('keeps standalone notes, page numbers, and unlocated passages distinct', async () => {
