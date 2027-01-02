@@ -34,7 +34,7 @@
     "prepare": "husky install"
   },
   "dependencies": {
-    "@hadynz/kindle-clippings": "2.0.9",
+    "@hadynz/kindle-clippings": "2.1.0",
     "fletcher": "0.0.3",
     "nunjucks": "3.2.5",
     "nunjucks-date-filter": "0.1.1",
