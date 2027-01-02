@@ -39,6 +39,7 @@
     onDone();
   }
   export let onDone: () => void;
+  export let onBackground: () => void;
   export let onRetry: () => void;
   export let onClick: (mode: SyncMode) => void;
 </script>
@@ -53,6 +54,7 @@
       {review}
       {openNote}
       onDone={done}
+      {onBackground}
       backTitle={showLast ? lastTitle : undefined}
       onRetry={finished ? onRetry : undefined}
     >

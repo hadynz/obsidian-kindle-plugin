@@ -100,22 +100,7 @@ export function syncPage(
         'Check Amazon when Obsidian opens.',
         () => state().syncOnBoot,
         actions.setSyncOnBoot
-      ),
-      row('Download book details', (s) => {
-        s.settingEl.dataset.key = 'metadata';
-        s.addToggle((t) =>
-          t
-            .setValue(state().metadata.amazon)
-            .onChange((amazon) => actions.setMetadata({ amazon }))
-        );
-        return settingsStore.subscribe(() => {
-          s.setDesc(
-            'Get the ISBN, publisher and page count from product pages on ' +
-              region().hostname +
-              ' when a template needs them.'
-          );
-        });
-      })
+      )
     ),
     group(
       'My Clippings',

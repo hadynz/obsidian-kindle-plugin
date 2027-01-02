@@ -60,6 +60,7 @@ export default class SyncModal extends Modal {
             );
         },
         onDone: store.dismiss,
+        onBackground: () => this.close(),
         openNote: (path: string) => {
           const note = this.app.vault.getFileByPath(path);
           if (!note) {

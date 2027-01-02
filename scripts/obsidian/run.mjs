@@ -333,6 +333,12 @@ async function main() {
   await o.closeSettings();
   console.log(await evaluate(`return navigator.userAgent.match(/obsidian\\/[\\d.]+/)?.[0]`));
 
+  // Keep fixture titles offline. Metadata scenarios can inject a local catalogue.
+  if (!scenario.liveMetadata) {
+    await evaluate(
+      `app.plugins.plugins[${JSON.stringify(PLUGIN)}].syncManager.catalogue.providers = []`
+    );
+  }
   await scenario.default(o);
 }
 

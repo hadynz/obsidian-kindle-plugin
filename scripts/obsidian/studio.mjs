@@ -114,16 +114,19 @@ export default async function (o) {
       'Poland (amazon.pl)'
     );
     assert((await text('.ks-region')).includes('read.amazon.com/notebook'));
-    assert((await text('[data-key="metadata"]')).includes('amazon.com'));
     await shot('sync-poland');
     await fit();
     await set('.ks-region select', 'france', 'change');
     assert((await text('.ks-region')).includes('lire.amazon.fr/notebook'));
-    assert((await text('[data-key="metadata"]')).includes('amazon.fr'));
     await shot('sync');
     await fit();
     await back();
     assert(await run("return document.body.innerText.includes('amazon.fr')"));
+    await go('Book metadata');
+    assert((await text('[data-key="metadata"]')).includes('amazon.fr'));
+    await shot('metadata');
+    await fit();
+    await back();
     await go('Templates');
     await set('.ks-code', '{{ title');
     assert(await disabled());

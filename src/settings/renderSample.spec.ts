@@ -98,3 +98,22 @@ it('previews an individual note draft even when new books use one file', () => {
       .error
   ).toBeTruthy();
 });
+
+it.each([
+  [true, false, 'Fantasy, Epic Fantasy / 4.8 / 2010 / '],
+  [false, true, ' /  / 2010 / Example Press'],
+  [false, false, ' /  /  / '],
+] as const)(
+  'previews templates with Apple Books %s and Amazon %s',
+  (apple, amazon, expected) => {
+    const settings = get(settingsStore);
+    const result = renderSample(samples[0].entry, {
+      ...settings,
+      metadata: { ...settings.metadata, apple, amazon },
+      fileTemplate:
+        'Start {{ genres | default([]) | join(", ") }} / {{ rating }} / {{ publicationYear }} / {{ publisher }} End\n{{ highlights }}',
+    });
+    expect(result.error).toBe('');
+    expect(result.md).toContain('Start ' + expected + ' End');
+  }
+);

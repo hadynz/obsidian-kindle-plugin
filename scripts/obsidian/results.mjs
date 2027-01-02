@@ -87,7 +87,7 @@ export default async function (o) {
   await o.screenshot('updated');
   await click('.results-list .entry');
   await o.expect('Line 1');
-  await o.expect('Book details');
+  await o.expect('Book sync result');
   assert((await visible()).includes('books/Books/The Way of Kings.md'));
   assert((await visible()).includes('Already tracked'));
   await o.screenshot('detail');

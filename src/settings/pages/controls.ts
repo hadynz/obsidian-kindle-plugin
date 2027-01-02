@@ -68,7 +68,7 @@ export function custom(key: TemplateKey, refresh: Refresh): Row {
             key === 'fileNameTemplate'
               ? 'Filename'
               : key === 'fileTemplate'
-              ? 'Include book details'
+              ? 'Include a metadata section'
               : 'Highlight style'
           );
         })

@@ -4,6 +4,7 @@ import type KindlePlugin from '~/.';
 import type FileManager from '~/fileManager';
 
 import { libraryPage } from './pages/library';
+import { metadataPage } from './pages/metadata';
 import { notesPage } from './pages/notes';
 import { syncPage } from './pages/sync';
 import { templatesPage } from './pages/templates';
@@ -48,12 +49,13 @@ export class SettingsTab extends PluginSettingTab {
   private home(): Group[] {
     const refresh = (focus: string) => this.refreshVisibility(focus);
     return [
-      companion(),
       group(
         undefined,
+        companion(),
         this.preview.row('Settings'),
         libraryPage(this.app, this.preview, refresh),
         syncPage(this.fileManager, this.preview, refresh),
+        metadataPage(refresh, this.preview),
         notesPage(this.app, this.reviewBlockIds, this.preview, refresh),
         templatesPage(this.preview)
       ),

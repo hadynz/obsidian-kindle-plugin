@@ -473,6 +473,24 @@ button.ks-page,
   padding: 16px 16px 0;
   overflow-wrap: anywhere;
 }
+.ks-preview .ks-properties {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ks-border);
+  font-size: var(--font-ui-small);
+}
+.ks-properties dl {
+  display: grid;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ks-properties dt {
+  color: var(--text-muted);
+}
+.ks-properties dd {
+  margin: 0;
+}
 .ks-preview .ks-markdown,
 .ks-preview .ks-paper pre {
   margin: 0;

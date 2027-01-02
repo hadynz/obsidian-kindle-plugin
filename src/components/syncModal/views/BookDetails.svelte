@@ -2,7 +2,7 @@
   import { setIcon } from 'obsidian';
   import type { BookOutcome, SyncRun } from '~/sync/outcomes';
   import { categories, count, explain, method } from './results';
-  import { isKindleCover } from './cover';
+  import BookCover from './BookCover.svelte';
   export let run: SyncRun;
   export let row: BookOutcome;
   export let openNote: (path: string) => void;
@@ -11,17 +11,7 @@
 </script>
 
 <div class="identity">
-  <div class="cover" aria-hidden="true">
-    <span use:setIcon={'book-open'} />
-    {#if book.imageUrl && isKindleCover(book.imageUrl)}
-      <img
-        src={book.imageUrl}
-        alt=""
-        {...{ referrerpolicy: 'no-referrer' }}
-        on:error={(e) => (e.currentTarget.hidden = true)}
-      />
-    {/if}
-  </div>
+  <BookCover imageUrl={book.imageUrl} />
   <div>
     <h2>{book.title}</h2>
     {#if book.author}<p>{book.author}</p>{/if}
@@ -94,26 +84,6 @@
   }
   .identity > div {
     min-width: 0;
-  }
-  .cover {
-    width: 44px;
-    height: 60px;
-    flex: none;
-    position: relative;
-    display: grid;
-    place-items: center;
-    background: var(--background-secondary);
-    border-left: 3px solid var(--background-modifier-border);
-    border-radius: 4px;
-    overflow: hidden;
-    color: var(--text-muted);
-  }
-  .cover img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
   h2,
   p,
