@@ -3,6 +3,20 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.12.0
+
+### New books go in Books/
+
+Keep using your current **Save to** folder. New book notes now go in a `Books/` subfolder, including books with all their highlights in one note. If you use **One note per highlight**, individual passages go in `Highlights/<book name>/` alongside the `Books/` folder. Existing notes stay where they are.
+
+### Customise individual highlight notes
+
+Open **Settings → Kindle Highlights → Templates → Highlight note** to edit and preview the layout. The default places the book link above the formatted passage. Use `{{ bookLink }}` and `{{ highlight }}` to rearrange them, or build your own layout with fields like `{{ text }}` and `{{ note }}`. Changes apply only to new highlight notes.
+
+### Browse highlights across books
+
+Opening `Book highlights.base` directly now shows all individual highlights in your vault. Each book’s embedded table still shows only its own passages. The next successful sync updates the original Base if you haven’t customised it.
+
 ## 3.11.0
 
 ### Kindle sync for Poland
