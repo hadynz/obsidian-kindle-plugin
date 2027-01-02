@@ -3,6 +3,12 @@
 What users will notice in each version. The notes under a version become its GitHub release.
 Older versions are on the [releases page](https://github.com/hadynz/obsidian-kindle-plugin/releases).
 
+## 3.12.1
+
+### German Kindle HTML exports
+
+You can now import Kindle HTML notebooks with German headings. The plugin recognises highlight colours, pages and locations, and attaches notes to matching passages. If you previously saw “Unsupported annotation heading” for a German export, select the file again to import it.
+
 ## 3.12.0
 
 ### New books go in Books/
