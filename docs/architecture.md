@@ -41,7 +41,7 @@ Run `node scripts/obsidian/run.mjs out scripts/obsidian/results.mjs` after build
 
 - An import captures the selected folder, marketplace, active templates, tracking preference, saved matches and ignored titles before any reads. The vault scan and the filename and content renderers use that snapshot. Changes in settings apply to the next run.
 - The importers record results on `SyncRun` before publishing progress. Only a matching pending review can update those totals. Opening the sync window is optional.
-- `src/amazonRegion.ts` defines each retail hostname, reader, product URL and preferred notebook dates. Language rules live in `src/languages/`. A notebook can fall back to English. Device headers apply rules by field, even when labels and dates use different languages.
+- `src/amazonRegion.ts` defines each retail hostname, reader, product URL and preferred notebook dates. Amazon and HTML importers share the language registry in `src/languages/`. My Clippings language support lives in `@hadynz/kindle-clippings`.
 
 - Each plugin load owns the deferred startup timer and the active import. Unload cancels outstanding work before removing listeners. The caller releases the lock in a finally block. Vault updates check the captured generation inside the write callback as well as after asynchronous reads. A write already handed to the vault may still complete.
 
@@ -115,7 +115,7 @@ The settings action and command both open `MigrationModal`. Only this tool scans
 
 ### Kindle HTML imports
 
-The Source menu opens a multiple-file picker. The plugin reads the selected files locally with `File.text()`, without changing the remembered My Clippings file. Each document must have a single book title and complete heading and text pairs. `src/sync/syncHtml/parseNotebook.ts` extracts text from detached documents, uses `headings.ts` to read English and German annotations directly into typed fields and keeps page and location separate. Register HTML languages with `NotebookLabels`. The Amazon scraper only needs `PositionLabels`. Both importers use the colours defined in `src/models.ts`. An adjacent note with a matching location or page attaches to the passage. Other notes stay independent.
+The Source menu opens a multiple-file picker. The plugin reads the selected files locally with `File.text()`, without changing the remembered My Clippings file. Each document must have a single book title and complete heading and text pairs. `src/sync/syncHtml/parseNotebook.ts` extracts text from detached documents, uses `headings.ts` to read English and German annotations directly into typed fields and keeps page and location separate. Amazon and HTML imports use the colours defined in `src/models.ts`. An adjacent note with a matching location or page attaches to the passage. Other notes stay independent.
 
 Within a selection, group by the existing `sourceKey` and merge overlapping snapshots using `withBlockIds`. Repeat occurrences within one export keep distinct identities. An unreadable export skips that file and marks the batch partial. My Clippings and HTML share `src/sync/importFiles.ts` for ignoring books, matching, cancellation, writes and results. Run `node scripts/obsidian/run.mjs out scripts/obsidian/html.mjs` to test a mixed selection and repeat import.
 
@@ -150,6 +150,12 @@ See the [roadmap](roadmap.md) for known gaps and validation before release.
 - Migration is a **manual command**: `Kindle: Migrate properties to new format`
 - Backward compatible — plugin reads both old and new format
 - No automatic migration prompt on startup (potential future enhancement)
+
+## Adding a notebook language
+
+1. Put the definition and its spec together in `src/languages/`. Use `satisfies` with the types in `types.ts` to check the fields at the definition. Combine types with `&` when the language supports both dates and labels.
+2. Register the definition once in `src/languages/index.ts`. The Amazon scraper uses every definition with `PositionLabels` (page and location). HTML imports require `NotebookLabels`, which also includes highlight, note and colour labels. Supply plural forms when the export uses them.
+3. For regional dates, implement `NotebookDates` and pass the registered language to the relevant marketplace in `src/amazonRegion.ts`. Return an invalid date for unrecognised input so the registry can try English. Cover the marketplace in `amazonRegion.spec.ts`.
 
 ## Amazon Regions
 

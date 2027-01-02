@@ -1,3 +1,6 @@
-import { monthFirstDate } from './english';
+import { monthFirstDate } from './dates';
+import type { NotebookDates } from './types';
 
-export const french = { notebookDate: (date: string): Date => monthFirstDate(date, 'fr') };
+export const french = {
+  notebookDate: (date) => monthFirstDate(date, 'fr'),
+} satisfies NotebookDates;

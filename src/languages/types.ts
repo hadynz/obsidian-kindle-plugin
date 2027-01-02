@@ -12,3 +12,7 @@ export type NotebookLabels = PositionLabels & {
   pages?: string;
   locations?: string;
 };
+
+export type NotebookDates = {
+  notebookDate: (text: string) => Date;
+};

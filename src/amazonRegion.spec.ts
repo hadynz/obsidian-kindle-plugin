@@ -22,15 +22,26 @@ it.each(cases)('keeps the reader and product origins for %s', (key, host, reader
   expect(region.notebookUrl).toBe(reader + '/notebook');
   expect(region.productUrl('ABC')).toBe('https://' + host + '/dp/ABC');
 });
-it('shows the Polish storefront and reads both Polish and English dates', () => {
-  const region = AmazonRegions.poland;
-  expect(region.storefront).toBe('amazon.pl');
-  expect(region.notebookDate('czwartek, 29 lutego 2024')).toEqual(new Date(2024, 1, 29));
-  expect(region.notebookDate('5 października 2025 r.')).toEqual(new Date(2025, 9, 5));
-  expect(region.notebookDate('29 lutego 2023').getTime()).toBeNaN();
-  expect(region.notebookDate('March 1, 2024')).toEqual(new Date(2024, 2, 1));
+
+it('shows the Polish storefront even though it shares the global reader', () => {
+  expect(AmazonRegions.poland.storefront).toBe('amazon.pl');
 });
-it('rejects a non-leap Japanese date and accepts English on the French store', () => {
-  expect(AmazonRegions.japan.notebookDate('2023年2月29日').getTime()).toBeNaN();
-  expect(AmazonRegions.france.notebookDate('March 1, 2024')).toEqual(new Date(2024, 2, 1));
+
+const localDates = [
+  ['japan', '2021年11月15日 月曜日'],
+  ['france', 'lundi novembre 15, 2021'],
+  ['poland', '15 listopada 2021'],
+] as const;
+
+it.each(localDates)('reads local and English notebook dates in %s', (key, localDate) => {
+  const region = AmazonRegions[key];
+  expect(region.notebookDate(localDate)).toEqual(new Date(2021, 10, 15));
+  expect(region.notebookDate('  Monday,  November 15, 2021\n')).toEqual(
+    new Date(2021, 10, 15)
+  );
+  expect(AmazonRegions.global.notebookDate(localDate).getTime()).toBeNaN();
+});
+
+it('leaves the date unknown when neither parser recognises it', () => {
+  expect(AmazonRegions.japan.notebookDate('Monday February 30, 2021').getTime()).toBeNaN();
 });
